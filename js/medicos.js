@@ -63,19 +63,24 @@ export function registrarOActualizarMedico(medico) {
 
   const lista = obtenerMedicos();
   const index = lista.findIndex(m => (cedula && m.cedula === cedula) || (nombre && m.nombreCompleto === nombre));
+  const previo = index >= 0 ? lista[index] : {};
+
+  const espProvided = (medico.especialidad || '').trim().toUpperCase();
+  const cedFinal = cedula || previo.cedula || '';
+  const regFinal = (medico.registroMsp || cedula || previo.registroMsp || '').trim();
 
   const nuevo = {
-    id: cedula || `med_${Date.now()}`,
-    nombreCompleto: nombre || (cedula ? `DR. ${cedula}` : 'MÉDICO'),
-    primerNombre: (medico.primerNombre || '').toUpperCase(),
-    segundoNombre: (medico.segundoNombre || '').toUpperCase(),
-    primerApellido: (medico.primerApellido || '').toUpperCase(),
-    segundoApellido: (medico.segundoApellido || '').toUpperCase(),
-    cedula: cedula,
-    registroMsp: (medico.registroMsp || cedula).trim(),
-    especialidad: (medico.especialidad || 'MEDICO RESIDENTE').toUpperCase(),
-    institucion: (medico.institucion || 'IESS').toUpperCase(),
-    establecimiento: (medico.establecimiento || 'HOSPITAL GENERAL PORTOVIEJO').toUpperCase()
+    id: cedFinal || previo.id || `med_${Date.now()}`,
+    nombreCompleto: nombre || previo.nombreCompleto || (cedFinal ? `DR. ${cedFinal}` : 'MÉDICO'),
+    primerNombre: (medico.primerNombre || previo.primerNombre || '').toUpperCase(),
+    segundoNombre: (medico.segundoNombre || previo.segundoNombre || '').toUpperCase(),
+    primerApellido: (medico.primerApellido || previo.primerApellido || '').toUpperCase(),
+    segundoApellido: (medico.segundoApellido || previo.segundoApellido || '').toUpperCase(),
+    cedula: cedFinal,
+    registroMsp: regFinal,
+    especialidad: espProvided || previo.especialidad || 'MEDICO',
+    institucion: (medico.institucion || previo.institucion || 'IESS').toUpperCase(),
+    establecimiento: (medico.establecimiento || previo.establecimiento || 'HOSPITAL GENERAL PORTOVIEJO').toUpperCase()
   };
 
   // Si no se desglosaron primer/segundo nombre, intentar derivarlos del nombreCompleto
@@ -98,7 +103,7 @@ export function registrarOActualizarMedico(medico) {
   }
 
   if (index >= 0) {
-    lista[index] = { ...lista[index], ...nuevo };
+    lista[index] = { ...previo, ...nuevo };
   } else {
     lista.unshift(nuevo);
   }
@@ -138,12 +143,11 @@ export function configurarAutocompletadoMedicos(inputId, opciones = {}) {
 
   input.addEventListener('change', () => {
     const val = input.value.trim().toUpperCase();
+    if (!val) return;
     const medicos = obtenerMedicos();
-    const encontrado = medicos.find(m => 
-      m.nombreCompleto.toUpperCase() === val || 
-      (m.cedula && m.cedula === val) ||
-      m.nombreCompleto.toUpperCase().includes(val)
-    );
+    const encontrado =
+      medicos.find(m => m.nombreCompleto.toUpperCase() === val || (m.cedula && m.cedula === val)) ||
+      (val.length >= 5 ? medicos.find(m => m.nombreCompleto.toUpperCase().includes(val)) : null);
 
     if (encontrado) {
       input.value = encontrado.nombreCompleto;
@@ -166,15 +170,21 @@ export function abrirGestionMedicos() {
     html += `<div class="p-3 text-center text-muted">No hay médicos registrados aún.</div>`;
   } else {
     medicos.forEach(m => {
+      const espShown = m.especialidad || 'MEDICO';
       html += `
-        <div class="list-group-item d-flex justify-content-between align-items-center">
+        <div class="list-group-item d-flex justify-content-between align-items-center gap-2">
           <div>
             <strong>${m.nombreCompleto}</strong><br>
-            <small class="text-muted">C.I: ${m.cedula || 'S/N'} | ${m.especialidad || 'General'}</small>
+            <small class="text-muted">C.I: ${m.cedula || 'S/N'} | Cargo: ${espShown}</small>
           </div>
-          <button class="btn btn-sm btn-outline-danger btn-borrar-medico" data-id="${m.id}" title="Eliminar">
-            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
-          </button>
+          <div class="d-flex gap-1">
+            <button type="button" class="btn btn-sm btn-outline-primary btn-editar-medico" data-id="${m.id}" title="Editar Cargo / Datos">
+              <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
+            </button>
+            <button type="button" class="btn btn-sm btn-outline-danger btn-borrar-medico" data-id="${m.id}" title="Eliminar">
+              <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
+            </button>
+          </div>
         </div>
       `;
     });
@@ -183,11 +193,11 @@ export function abrirGestionMedicos() {
   html += `
       </div>
       <div class="card p-2 bg-light border">
-        <h6 class="mb-2" style="font-size: 0.85rem; font-weight: bold;">+ Agregar Médico Nuevo:</h6>
+        <h6 class="mb-2" id="titulo_form_medico_modal" style="font-size: 0.85rem; font-weight: bold;">+ Agregar / Actualizar Médico:</h6>
         <div class="row g-2">
           <div class="col-12"><input type="text" id="nuevo_med_nombre" class="form-control form-control-sm" placeholder="Nombre Completo (Ej: DR. YANDRY SALTOS MEZA)"></div>
           <div class="col-6"><input type="text" id="nuevo_med_cedula" class="form-control form-control-sm" placeholder="Cédula / Registro MSP"></div>
-          <div class="col-6"><input type="text" id="nuevo_med_esp" class="form-control form-control-sm" placeholder="Especialidad (Ej: MEDICO RESIDENTE)"></div>
+          <div class="col-6"><input type="text" id="nuevo_med_esp" class="form-control form-control-sm" placeholder="Cargo / Esp. (Ej: MEDICO)"></div>
         </div>
       </div>
     </div>
@@ -201,6 +211,23 @@ export function abrirGestionMedicos() {
     cancelButtonText: 'Cerrar',
     confirmButtonColor: 'var(--apple-blue)',
     didOpen: () => {
+      document.querySelectorAll('.btn-editar-medico').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          const id = e.currentTarget.getAttribute('data-id');
+          const m = obtenerMedicos().find(item => item.id === id || item.cedula === id);
+          if (m) {
+            const iNom = document.getElementById('nuevo_med_nombre');
+            const iCed = document.getElementById('nuevo_med_cedula');
+            const iEsp = document.getElementById('nuevo_med_esp');
+            const tit = document.getElementById('titulo_form_medico_modal');
+            if (iNom) iNom.value = m.nombreCompleto || '';
+            if (iCed) iCed.value = m.cedula || '';
+            if (iEsp) iEsp.value = m.especialidad || 'MEDICO';
+            if (tit) tit.textContent = '✏️ Editando médico seleccionado:';
+            if (iEsp) iEsp.focus();
+          }
+        });
+      });
       document.querySelectorAll('.btn-borrar-medico').forEach(btn => {
         btn.addEventListener('click', (e) => {
           const id = e.currentTarget.getAttribute('data-id');
@@ -214,12 +241,21 @@ export function abrirGestionMedicos() {
       const ced = document.getElementById('nuevo_med_cedula')?.value.trim();
       const esp = document.getElementById('nuevo_med_esp')?.value.trim();
       if (nom || ced) {
-        registrarOActualizarMedico({
+        const guardado = registrarOActualizarMedico({
           nombreCompleto: nom,
           cedula: ced,
           registroMsp: ced,
-          especialidad: esp
+          especialidad: esp || 'MEDICO'
         });
+        const medTrat = document.getElementById('medico_tratante');
+        const medCargo = document.getElementById('medico_cargo');
+        if (guardado && medTrat && medTrat.value.trim().toUpperCase() === guardado.nombreCompleto) {
+          if (medCargo) {
+            medCargo.value = guardado.especialidad || 'MEDICO';
+            medCargo.dispatchEvent(new Event('input', { bubbles: true }));
+            medCargo.dispatchEvent(new Event('change', { bubbles: true }));
+          }
+        }
       }
     }
   });

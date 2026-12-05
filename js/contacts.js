@@ -1,6 +1,7 @@
 // js/contacts.js
 import { toggleElementos, toggleDondeEnfermos } from './formLogic.js';
 import { enfocarElementoSeguro } from './ui.js';
+import { esFormatoRodriguezZambrano } from './epiUtils.js';
 
 export function toggleContactoRow(trElement) {
   if (window.innerWidth <= 768) {
@@ -24,9 +25,11 @@ export function updSummary(el) {
 
 export function agregarContacto() {
   const tbody = document.getElementById('contactsBody');
+  const estab = document.getElementById('establecimiento')?.value || '';
+  const maxContactos = esFormatoRodriguezZambrano(estab) ? 18 : 12;
 
-  if (tbody.children.length >= 18) { 
-    Swal.fire('Límite alcanzado', 'Se ha alcanzado el límite máximo de 18 contactos.', 'warning'); 
+  if (tbody.children.length >= maxContactos) { 
+    Swal.fire('Límite alcanzado', `Se ha alcanzado el límite máximo de ${maxContactos} contactos para este establecimiento.`, 'warning'); 
     return; 
   }
 

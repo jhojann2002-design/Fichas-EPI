@@ -2,10 +2,10 @@
 // Orquestador de catálogos, inicialización y descarga de Fichas EPI (delegando PDF a epiPdf.js y Excel a epiExcel.js)
 import { API_URL, dbCie10Sppat } from './constants.js';
 import { mostrarLoader, ocultarLoader, enfocarElementoSeguro } from './ui.js';
-import { setCatData, catData, fillCantones, fillParroquias, getVal, recopilarDatos, calcularZonaDistrito } from './formLogic.js';
+import { setCatData, catData, fillCantones, fillParroquias, getVal, recopilarDatos, calcularZonaDistrito, actualizarFormatoSegunEstablecimiento } from './formLogic.js';
 import { loadFormData } from './storage.js';
 import { registrarFichaGenerada, mostrarModalEstadisticas } from './counter.js';
-import { calcularSemanaEpidemiologica, splitDireccion } from './epiUtils.js';
+import { calcularSemanaEpidemiologica, splitDireccion, esFormatoRodriguezZambrano } from './epiUtils.js';
 import { aplanarFormularioSeguro, generarPdfFichaEpi } from './epiPdf.js';
 import { procesarFichaEpiExcelLocalmente } from './epiExcel.js';
 
@@ -58,6 +58,7 @@ export function initData(dataStr) {
       });
     }
     estabSelect.innerHTML = ""; estabSelect.appendChild(fragEstab);
+    actualizarFormatoSegunEstablecimiento();
   });
 
   document.getElementById('establecimiento').addEventListener('change', e => {
@@ -72,6 +73,7 @@ export function initData(dataStr) {
         calcularZonaDistrito(u.provincia, u.canton);
       }
     }
+    actualizarFormatoSegunEstablecimiento();
   });
 
   let provs = Object.keys(catData.ubicaciones);
@@ -236,6 +238,9 @@ export async function obtenerBlobDocumento(formato) {
       const blobLocal = await procesarFichaEpiExcelLocalmente(datosObj);
       return { blob: blobLocal, fileName: fileNameLocal };
     } catch (errLocal) {
+      if (!esFormatoRodriguezZambrano(datosObj.establecimiento)) {
+        throw errLocal;
+      }
       console.warn('Fallback a generación remota de Excel:', errLocal);
       const payloadFinal = JSON.stringify(datosObj);
       const response = await fetch(API_URL, {

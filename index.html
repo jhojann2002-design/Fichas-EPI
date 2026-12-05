@@ -440,27 +440,35 @@
                 <input type="text" id="ocupacion" class="form-control save-state">
               </div>
 
-              <div class="col-6 col-md-4 ocultar-en-sppat">
+              <div class="col-6 col-md-3 ocultar-en-sppat">
                 <label>Madre o Responsable:</label>
                 <input type="text" id="nombre_madre" class="form-control save-state">
+              </div>
+              <div class="col-6 col-md-3 ocultar-en-sppat solo-formato-general" id="col_cedula_representante">
+                <label>Cédula Representante:</label>
+                <input type="tel" id="cedula_representante" class="form-control save-state numeric-input" maxlength="15" placeholder="Opcional...">
               </div>
               <div class="col-6 col-md-4 ocultar-en-sppat" id="col_medico_tratante">
                 <label>Médico Tratante:</label>
                 <input type="text" id="medico_tratante" class="form-control save-state" oninput="const resp = document.getElementById('tb_responsable'); if(resp) { resp.value = this.value; resp.dispatchEvent(new Event('input', {bubbles:true})); }">
               </div>
-              <div class="col-12 col-md-4 ocultar-en-sppat" id="col_cie10">
+              <div class="col-6 col-md-2 ocultar-en-sppat" id="col_medico_cargo">
+                <label>Cargo:</label>
+                <input type="text" id="medico_cargo" class="form-control save-state" value="MEDICO" placeholder="MEDICO">
+              </div>
+              <div class="col-12 col-md-6 ocultar-en-sppat" id="col_cie10">
                 <label>Diagnóstico CIE-10:</label>
                 <select id="diagnostico_cie10" class="form-select save-state" placeholder="Buscar diagnóstico..."></select>
               </div>
 
-              <div class="col-6 col-md-2 ocultar-en-sppat">
+              <div class="col-6 col-md-3 ocultar-en-sppat">
                 <label>¿Embarazada?:</label>
                 <select id="embarazada" class="form-select save-state">
                   <option value="NO">NO</option>
                   <option value="SI">SI</option>
                 </select>
               </div>
-              <div class="col-6 col-md-2 ocultar-en-sppat">
+              <div class="col-6 col-md-3 ocultar-en-sppat">
                 <label>Sem. Gestación:</label>
                 <input type="text" inputmode="decimal" id="semanas_gestacion" class="form-control save-state decimal-input" disabled>
               </div>
@@ -593,7 +601,10 @@
               </thead>
               <tbody id="contactsBody"></tbody>
             </table>
-            <button type="button" class="btn btn-sm text-primary fw-bold mt-2 border-0 bg-transparent" onclick="agregarContacto()">+ Añadir Contacto</button>
+            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mt-2">
+              <button type="button" class="btn btn-sm text-primary fw-bold border-0 bg-transparent" onclick="agregarContacto()">+ Añadir Contacto</button>
+              <small id="lblMaxContactos" class="text-muted" style="font-size: 0.78rem;">Máximo: 12 contactos (formato general)</small>
+            </div>
           </div>
         </div>
       </div>
@@ -715,9 +726,13 @@
                 </select>
               </div>
               
-              <div class="col-12 col-md-8">
+              <div class="col-12 col-md-5">
                 <label>Especifique cuál (tratamiento):</label>
                 <input type="text" id="especificar_tratamiento" class="form-control save-state" placeholder="Especifique medicamento o medida..." disabled>
+              </div>
+              <div class="col-6 col-md-3 solo-formato-general">
+                <label>Cuánto tiempo:</label>
+                <input type="text" id="tiempo_tratamiento" class="form-control save-state" placeholder="Ej: 7 DÍAS" disabled>
               </div>
 
               <div class="col-6 col-md-4">
@@ -737,6 +752,10 @@
               <div class="col-3 col-md-2">
                 <label>¿Cuántos?:</label>
                 <input type="number" id="cuantos_controles" class="form-control save-state numeric-input" min="0" placeholder="0" disabled>
+              </div>
+              <div class="col-12 col-md-4 solo-formato-general">
+                <label>Quién le recetó:</label>
+                <input type="text" id="quien_receto" class="form-control save-state" placeholder="Ej: MÉDICO PARTICULAR / MSP" disabled>
               </div>
             </div>
           </div>
@@ -785,6 +804,14 @@
               <div class="col-6 col-md-4">
                 <label>Servicio Hospitalario:</label>
                 <input type="text" id="servicio_hosp" class="form-control save-state" disabled>
+              </div>
+              <div class="col-6 col-md-4 solo-formato-general">
+                <label>¿Pertenece a Red Privada?:</label>
+                <select id="hospital_red_privada" class="form-select save-state" disabled>
+                  <option value="" selected>Sel...</option>
+                  <option value="NO">NO</option>
+                  <option value="SI">SI</option>
+                </select>
               </div>
 
               <div class="col-12"><hr class="my-2" style="border-color: var(--apple-border);"></div>
@@ -929,23 +956,39 @@
                   <option value="Autóctono">Autóctono</option>
                   <option value="Importado">Importado</option>
                   <option value="Introducido">Introducido</option>
+                  <option value="Indicativo" class="solo-formato-general">Indicativo</option>
+                  <option value="Inducido" class="solo-formato-general">Inducido</option>
+                  <option value="No Aplica" class="solo-formato-general">No Aplica</option>
                 </select>
               </div>
               
               <div class="col-12 col-md-8 pt-1">
                 <label class="d-block mb-2">¿Dónde? (Seleccione uno):</label>
                 <div class="form-check form-check-inline mt-1">
-                  <input class="form-check-input rad-donde save-state" type="radio" name="rad_donde" value="Casa" id="donde_casa" disabled>
+                  <input class="form-check-input rad-donde save-state" type="radio" name="rad_donde" value="Casa" id="donde_casa" onchange="toggleDondeEnfermosOtro()" disabled>
                   <label class="form-check-label" for="donde_casa">Casa</label>
                 </div>
                 <div class="form-check form-check-inline mt-1">
-                  <input class="form-check-input rad-donde save-state" type="radio" name="rad_donde" value="Barrio" id="donde_barrio" disabled>
+                  <input class="form-check-input rad-donde save-state" type="radio" name="rad_donde" value="Barrio" id="donde_barrio" onchange="toggleDondeEnfermosOtro()" disabled>
                   <label class="form-check-label" for="donde_barrio">Barrio</label>
                 </div>
                 <div class="form-check form-check-inline mt-1">
-                  <input class="form-check-input rad-donde save-state" type="radio" name="rad_donde" value="Lugar de trabajo" id="donde_trabajo" disabled>
+                  <input class="form-check-input rad-donde save-state" type="radio" name="rad_donde" value="Lugar de trabajo" id="donde_trabajo" onchange="toggleDondeEnfermosOtro()" disabled>
                   <label class="form-check-label" for="donde_trabajo">Lugar de trabajo</label>
                 </div>
+                <div class="form-check form-check-inline mt-1 solo-formato-general">
+                  <input class="form-check-input rad-donde save-state" type="radio" name="rad_donde" value="Establecimiento de salud" id="donde_estab" onchange="toggleDondeEnfermosOtro()" disabled>
+                  <label class="form-check-label" for="donde_estab">Estab. de salud</label>
+                </div>
+                <div class="form-check form-check-inline mt-1 solo-formato-general">
+                  <input class="form-check-input rad-donde save-state" type="radio" name="rad_donde" value="Desconocido" id="donde_desc" onchange="toggleDondeEnfermosOtro()" disabled>
+                  <label class="form-check-label" for="donde_desc">Desconocido</label>
+                </div>
+                <div class="form-check form-check-inline mt-1 solo-formato-general">
+                  <input class="form-check-input rad-donde save-state" type="radio" name="rad_donde" value="Otro" id="donde_otro" onchange="toggleDondeEnfermosOtro()" disabled>
+                  <label class="form-check-label" for="donde_otro">Otro</label>
+                </div>
+                <input type="text" id="donde_enfermos_otro" class="form-control form-control-sm text-uppercase mt-2 save-state solo-formato-general" placeholder="Especifique otro lugar donde hubo más enfermos..." disabled style="max-width: 420px;">
               </div>
 
               <div class="col-12 col-md-3">
@@ -1064,6 +1107,100 @@
           </div>
         </div>
       </div>
+
+      <!-- MÓDULOS OPCIONALES EXCLUSIVOS DEL FORMATO GENERAL (ESAVI Y HEPATITIS B/C) -->
+      <div class="card mb-4 solo-formato-general" id="secEsaviModulo">
+        <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2" style="background: rgba(25, 135, 84, 0.08); border-bottom: 1px solid rgba(25, 135, 84, 0.25);">
+          <div class="d-flex align-items-center gap-2">
+            <span class="badge bg-success text-white">OPCIONAL</span>
+            <span class="section-title mb-0" style="border:none;">ESAVI Grave (Evento Supuestamente Atribuido a Vacunación)</span>
+          </div>
+          <div style="min-width: 240px;">
+            <select id="esavi_aplica" class="form-select form-select-sm save-state" onchange="toggleModuloEsavi()">
+              <option value="NO">No aplica (Caso no ESAVI)</option>
+              <option value="SI">Sí aplica (Registrar ESAVI)</option>
+            </select>
+          </div>
+        </div>
+        <div class="card-body" id="esavi_campos_wrap" style="display: none;">
+          <div class="row g-3">
+            <div class="col-12 col-md-4">
+              <label>30. ¿ESAVI Grave?</label>
+              <select id="esavi_grave" class="form-select save-state">
+                <option value="">(Sin especificar)</option>
+                <option value="SI">SI</option>
+                <option value="NO">NO</option>
+              </select>
+            </div>
+            <div class="col-12 col-md-8">
+              <label>55. Clasificación final ESAVI grave:</label>
+              <select id="esavi_clasificacion" class="form-select save-state">
+                <option value="">(Sin clasificación ESAVI)</option>
+                <option value="Relacionado a la vacuna">Relacionado a la vacuna</option>
+                <option value="Relacionado con la estrategia">Relacionado con la estrategia / programa</option>
+                <option value="Coincidente">Coincidente</option>
+                <option value="No concluyente">No concluyente</option>
+              </select>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card mb-4 solo-formato-general" id="secHepatitisModulo">
+        <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2" style="background: rgba(13, 110, 253, 0.08); border-bottom: 1px solid rgba(13, 110, 253, 0.25);">
+          <div class="d-flex align-items-center gap-2">
+            <span class="badge bg-primary text-white">OPCIONAL</span>
+            <span class="section-title mb-0" style="border:none;">Hepatitis B / C (Factores de Riesgo y Modo de Transmisión)</span>
+          </div>
+          <div style="min-width: 240px;">
+            <select id="hep_aplica" class="form-select form-select-sm save-state" onchange="toggleModuloHepatitis()">
+              <option value="NO">No aplica (Caso no Hepatitis B/C)</option>
+              <option value="SI">Sí aplica (Registrar factores)</option>
+            </select>
+          </div>
+        </div>
+        <div class="card-body" id="hep_campos_wrap" style="display: none;">
+          <div class="row g-3 mb-3">
+            <div class="col-12 col-md-6">
+              <label>Exposición a factor de riesgo (Hepatitis B/C):</label>
+              <select id="hep_exposicion_riesgo" class="form-select save-state">
+                <option value="">(Sin especificar)</option>
+                <option value="Con riesgo">Con exposición a factor de riesgo</option>
+                <option value="Sin riesgo">Sin exposición a factor de riesgo</option>
+              </select>
+            </div>
+          </div>
+          <label class="d-block fw-bold mb-2">37. Factores de Riesgo (6 meses anteriores):</label>
+          <div class="row g-2 mb-3">
+            <div class="col-6 col-md-4"><div class="form-check"><input class="form-check-input hep-fr save-state" type="checkbox" id="hep_fr_madre_vhb"><label class="form-check-label" for="hep_fr_madre_vhb">Hijo de madre con VHB</label></div></div>
+            <div class="col-6 col-md-4"><div class="form-check"><input class="form-check-input hep-fr save-state" type="checkbox" id="hep_fr_transfusiones"><label class="form-check-label" for="hep_fr_transfusiones">Antecedente transfusiones</label></div></div>
+            <div class="col-6 col-md-4"><div class="form-check"><input class="form-check-input hep-fr save-state" type="checkbox" id="hep_fr_hemodialisis"><label class="form-check-label" for="hep_fr_hemodialisis">Hemodiálisis</label></div></div>
+            <div class="col-6 col-md-4"><div class="form-check"><input class="form-check-input hep-fr save-state" type="checkbox" id="hep_fr_trasplante"><label class="form-check-label" for="hep_fr_trasplante">Trasplante de órganos</label></div></div>
+            <div class="col-6 col-md-4"><div class="form-check"><input class="form-check-input hep-fr save-state" type="checkbox" id="hep_fr_drogas"><label class="form-check-label" for="hep_fr_drogas">Drogas intravenosas</label></div></div>
+            <div class="col-6 col-md-4"><div class="form-check"><input class="form-check-input hep-fr save-state" type="checkbox" id="hep_fr_tatuajes"><label class="form-check-label" for="hep_fr_tatuajes">Tatuajes / piercing</label></div></div>
+            <div class="col-6 col-md-4"><div class="form-check"><input class="form-check-input hep-fr save-state" type="checkbox" id="hep_fr_sexo_hombres"><label class="form-check-label" for="hep_fr_sexo_hombres">Rel. sexuales con hombres</label></div></div>
+            <div class="col-6 col-md-4"><div class="form-check"><input class="form-check-input hep-fr save-state" type="checkbox" id="hep_fr_sexo_mujeres"><label class="form-check-label" for="hep_fr_sexo_mujeres">Rel. sexuales con mujeres</label></div></div>
+            <div class="col-6 col-md-4"><div class="form-check"><input class="form-check-input hep-fr save-state" type="checkbox" id="hep_fr_sexo_hm"><label class="form-check-label" for="hep_fr_sexo_hm">Rel. sexuales H y M</label></div></div>
+            <div class="col-6 col-md-4"><div class="form-check"><input class="form-check-input hep-fr save-state" type="checkbox" id="hep_fr_pinchazos"><label class="form-check-label" for="hep_fr_pinchazos">Pinchazos / cortaduras material</label></div></div>
+            <div class="col-6 col-md-4"><div class="form-check"><input class="form-check-input hep-fr save-state" type="checkbox" id="hep_fr_cepillos"><label class="form-check-label" for="hep_fr_cepillos">Cepillos / afeitadoras / agujas</label></div></div>
+            <div class="col-6 col-md-4"><div class="form-check"><input class="form-check-input hep-fr save-state" type="checkbox" id="hep_fr_madre_vhc"><label class="form-check-label" for="hep_fr_madre_vhc">Hijo de madre VHC</label></div></div>
+            <div class="col-6 col-md-4"><div class="form-check"><input class="form-check-input hep-fr save-state" type="checkbox" id="hep_fr_cirugias"><label class="form-check-label" for="hep_fr_cirugias">Cirugías</label></div></div>
+            <div class="col-6 col-md-4"><div class="form-check"><input class="form-check-input hep-fr save-state" type="checkbox" id="hep_fr_dentales"><label class="form-check-label" for="hep_fr_dentales">Procedimientos dentales</label></div></div>
+          </div>
+          <label class="d-block fw-bold mb-2">Modo de Transmisión:</label>
+          <div class="row g-2 mb-3">
+            <div class="col-6 col-md-4"><div class="form-check"><input class="form-check-input hep-mt save-state" type="checkbox" id="hep_mt_materno"><label class="form-check-label" for="hep_mt_materno">Materno-infantil</label></div></div>
+            <div class="col-6 col-md-4"><div class="form-check"><input class="form-check-input hep-mt save-state" type="checkbox" id="hep_mt_horizontal"><label class="form-check-label" for="hep_mt_horizontal">Horizontal familiar</label></div></div>
+            <div class="col-6 col-md-4"><div class="form-check"><input class="form-check-input hep-mt save-state" type="checkbox" id="hep_mt_sexual"><label class="form-check-label" for="hep_mt_sexual">Sexual</label></div></div>
+            <div class="col-6 col-md-4"><div class="form-check"><input class="form-check-input hep-mt save-state" type="checkbox" id="hep_mt_transfusiones"><label class="form-check-label" for="hep_mt_transfusiones">Transfusiones</label></div></div>
+            <div class="col-6 col-md-4"><div class="form-check"><input class="form-check-input hep-mt save-state" type="checkbox" id="hep_mt_percutanea"><label class="form-check-label" for="hep_mt_percutanea">Percutánea (drogas IV)</label></div></div>
+            <div class="col-6 col-md-4"><div class="form-check"><input class="form-check-input hep-mt save-state" type="checkbox" id="hep_mt_nosocomial"><label class="form-check-label" for="hep_mt_nosocomial">Nosocomial</label></div></div>
+          </div>
+          <label for="hep_otros_txt">Caracterizar factores de riesgo / Modo transmisión (Otros / Detalle):</label>
+          <textarea id="hep_otros_txt" class="form-control text-uppercase save-state" rows="2" placeholder="Detalle adicional de factores de riesgo o modo de transmisión..."></textarea>
+        </div>
+      </div>
+
     <!-- PREGUNTA OPCIONAL PARA TUBERCULOSIS -->
       <div class="card mb-4" id="tb_pregunta_container" style="display: none; border: 2px solid var(--apple-red) !important; background-color: rgba(255, 59, 48, 0.03);">
         <div class="card-body">

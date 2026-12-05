@@ -1,5 +1,5 @@
 // Service Worker para Fichas EPI - Capacidad Offline y PWA
-const CACHE_NAME = 'fichas-epi-cache-v49';
+const CACHE_NAME = 'fichas-epi-cache-v50';
 
 const STATIC_ASSETS = [
   './',
@@ -11,9 +11,11 @@ const STATIC_ASSETS = [
   './catalogos.json',
   './cie10.json',
   './plantilla_epi_nuevo.xlsx',
+  './plantilla_epi_general.xlsx',
   './plantilla_epicrisis.xlsx',
   './plantilla_epicrisis.pdf',
   './formato_epi.pdf',
+  './formato_epi_general.pdf',
   './formato_tb.pdf',
   './plantillas_sppat/acta_y_autorizacion.pdf',
   './plantillas_sppat/form_024_consentimiento.pdf',
@@ -29,6 +31,7 @@ const STATIC_ASSETS = [
   './js/api.js',
   './js/epiUtils.js',
   './js/epiPdf.js',
+  './js/epiPdfGeneral.js',
   './js/epiExcel.js',
   './js/cloud.js',
   './js/medicos.js',

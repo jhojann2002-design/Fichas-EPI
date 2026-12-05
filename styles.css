@@ -1111,7 +1111,12 @@ body[data-modo="epicrisis"] #colHoraEpicrisis {
 }
 
 body[data-modo="epicrisis"] #col_medico_tratante,
+body[data-modo="epicrisis"] #col_medico_cargo,
 body[data-modo="epicrisis"] #col_cie10 {
+  display: none !important;
+}
+
+body[data-formato-epi="zambrano"] .solo-formato-general {
   display: none !important;
 }
 

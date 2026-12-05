@@ -3,10 +3,10 @@ import { agregarContacto, agregarContactoRestaurado } from './contacts.js';
 import { 
   toggleElementos, setUnidadPredeterminada, fillCantones, fillParroquias, 
   actualizarGeneroDropdowns, actualizarEstadoEmbarazo, toggleTratamientoCampos, 
-  toggleExposicion, validarProcedenciaAgua, toggleDondeEnfermos, 
+  toggleExposicion, validarProcedenciaAgua, toggleDondeEnfermos, toggleDondeEnfermosOtro,
   toggleLaboratorio, forzarCalculoDias,
   toggleFormularioTB, revisarCie10ParaTB, toggleServiciosTB, toggleCondicionesEspeciales, toggleCaracterizarSignos,
-  sincronizarCopiasTB
+  sincronizarCopiasTB, actualizarFormatoSegunEstablecimiento, toggleModuloEsavi, toggleModuloHepatitis
 } from './formLogic.js';
 
 let saveTimeout;
@@ -119,8 +119,16 @@ function resetearCamposBaseEnDOM(modo) {
   if (modo === 'sppat' || modo === 'epicrisis') {
     const medEpi = document.getElementById('medico_tratante');
     if (medEpi) medEpi.value = '';
+    const medCargo = document.getElementById('medico_cargo');
+    if (medCargo) medCargo.value = '';
     const tbResp = document.getElementById('tb_responsable');
     if (tbResp) tbResp.value = '';
+  } else {
+    const medCargo = document.getElementById('medico_cargo');
+    if (medCargo && !medCargo.value) medCargo.value = 'MEDICO';
+    toggleModuloEsavi();
+    toggleModuloHepatitis();
+    actualizarFormatoSegunEstablecimiento();
   }
 
   const fAte = document.getElementById('fecha_atencion');
@@ -364,12 +372,16 @@ export function loadFormData(modoExplicito = null, desdeCambioModo = false) {
       toggleExposicion(document.getElementById('exp_ninguno').checked);
       validarProcedenciaAgua();
       toggleDondeEnfermos(document.getElementById('otros_enfermos').value);
+      toggleDondeEnfermosOtro();
+
+      const medCargoEl = document.getElementById('medico_cargo');
+      if (medCargoEl && !medCargoEl.value) medCargoEl.value = 'MEDICO';
 
       const isHospYes = document.getElementById('hospitalizado').value === 'SI';
       toggleElementos([
         document.getElementById('fecha_hosp'), document.getElementById('hc_hosp'),
         document.getElementById('nombre_hospital'), document.getElementById('servicio_hosp'),
-        document.getElementById('ingreso_uci')
+        document.getElementById('hospital_red_privada'), document.getElementById('ingreso_uci')
       ], isHospYes);
 
       const isVacSi = document.getElementById('antecedente_vacunal').value === 'SI';
@@ -419,6 +431,9 @@ export function loadFormData(modoExplicito = null, desdeCambioModo = false) {
 
       const cieAct = document.getElementById('diagnostico_cie10').value;
       revisarCie10ParaTB(cieAct);
+      toggleModuloEsavi();
+      toggleModuloHepatitis();
+      actualizarFormatoSegunEstablecimiento();
       toggleFormularioTB(true);
     } else if (modo === 'sppat') {
       const quienFirma = data.sppat_quien_firma || (data.sppat_acom_nombre ? 'REPRESENTANTE' : 'PACIENTE');

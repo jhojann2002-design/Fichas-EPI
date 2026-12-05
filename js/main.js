@@ -340,8 +340,18 @@ document.addEventListener('DOMContentLoaded', () => {
   if(hosp) {
     hosp.addEventListener('change', e => {
       const isYes = e.target.value === 'SI';
-      toggleElementos([ document.getElementById('fecha_hosp'), document.getElementById('hc_hosp'), document.getElementById('nombre_hospital'), document.getElementById('servicio_hosp'), document.getElementById('ingreso_uci') ], isYes);
-      if(!isYes) { document.getElementById('fecha_hosp').value = ''; document.getElementById('hc_hosp').value = ''; document.getElementById('nombre_hospital').value = ''; document.getElementById('servicio_hosp').value = ''; }
+      const elRedPriv = document.getElementById('hospital_red_privada');
+      toggleElementos([ document.getElementById('fecha_hosp'), document.getElementById('hc_hosp'), document.getElementById('nombre_hospital'), document.getElementById('servicio_hosp'), elRedPriv, document.getElementById('ingreso_uci') ], isYes);
+      if(!isYes) {
+        document.getElementById('fecha_hosp').value = '';
+        document.getElementById('hc_hosp').value = '';
+        document.getElementById('nombre_hospital').value = '';
+        document.getElementById('servicio_hosp').value = '';
+        if (elRedPriv) elRedPriv.value = '';
+      } else if (elRedPriv && !elRedPriv.value) {
+        const instUp = (document.getElementById('institucion')?.value || '').toUpperCase();
+        elRedPriv.value = instUp.includes('PRIV') ? 'SI' : 'NO';
+      }
     });
   }
 
@@ -1094,8 +1104,10 @@ export async function descargarExpedienteSppat() {
 function inicializarModuloMedicos() {
   const alSeleccionarMedicoEpi = (medico) => {
     const elMedTrat = document.getElementById('medico_tratante');
+    const elMedCargo = document.getElementById('medico_cargo');
     const elTbResp = document.getElementById('tb_responsable');
     if (elMedTrat) elMedTrat.value = medico.nombreCompleto;
+    if (elMedCargo) elMedCargo.value = (medico.especialidad || 'MEDICO').toUpperCase();
     if (elTbResp) elTbResp.value = medico.nombreCompleto;
   };
 
@@ -1122,8 +1134,9 @@ function inicializarModuloMedicos() {
       }
     } else {
       const nom = (document.getElementById('medico_tratante')?.value || '').trim();
+      const cargo = (document.getElementById('medico_cargo')?.value || 'MEDICO').trim();
       if (nom.length >= 5) {
-        registrarOActualizarMedico({ nombreCompleto: nom });
+        registrarOActualizarMedico({ nombreCompleto: nom, especialidad: cargo || 'MEDICO' });
       }
     }
   };
@@ -1132,8 +1145,10 @@ function inicializarModuloMedicos() {
     const el = document.getElementById(id);
     if (el) el.addEventListener('blur', () => guardarMedicoSilencioso(true));
   });
-  const elMedEpi = document.getElementById('medico_tratante');
-  if (elMedEpi) elMedEpi.addEventListener('blur', () => guardarMedicoSilencioso(false));
+  ['medico_tratante', 'medico_cargo'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener('blur', () => guardarMedicoSilencioso(false));
+  });
 
   const rxInput = document.getElementById('sppat_rx_estudio');
   if (rxInput) {

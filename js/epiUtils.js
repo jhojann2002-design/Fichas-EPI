@@ -69,12 +69,25 @@ export function dividirTextoPorPalabras(texto, numLineas, maxCharsPorLinea) {
 }
 
 let _cacheEpiPdfBytes = null;
+let _cacheEpiGeneralPdfBytes = null;
 let _cacheEpiXlsxBytes = null;
+let _cacheEpiGeneralXlsxBytes = null;
 let _cacheTbPdfBytes = null;
+
+export function esFormatoRodriguezZambrano(establecimiento) {
+  const norm = String(establecimiento || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim()
+    .toUpperCase();
+  return norm.includes('RODRIGUEZ ZAMBRANO');
+}
 
 export async function obtenerBytesPlantilla(url, tipoCache) {
   if (tipoCache === 'epi_pdf' && _cacheEpiPdfBytes) return _cacheEpiPdfBytes;
+  if (tipoCache === 'epi_general_pdf' && _cacheEpiGeneralPdfBytes) return _cacheEpiGeneralPdfBytes;
   if (tipoCache === 'epi_xlsx' && _cacheEpiXlsxBytes) return _cacheEpiXlsxBytes;
+  if (tipoCache === 'epi_general_xlsx' && _cacheEpiGeneralXlsxBytes) return _cacheEpiGeneralXlsxBytes;
   if (tipoCache === 'tb_pdf' && _cacheTbPdfBytes) return _cacheTbPdfBytes;
 
   const res = await fetch(url);
@@ -83,7 +96,303 @@ export async function obtenerBytesPlantilla(url, tipoCache) {
   }
   const buf = await res.arrayBuffer();
   if (tipoCache === 'epi_pdf') _cacheEpiPdfBytes = buf;
+  if (tipoCache === 'epi_general_pdf') _cacheEpiGeneralPdfBytes = buf;
   if (tipoCache === 'epi_xlsx') _cacheEpiXlsxBytes = buf;
+  if (tipoCache === 'epi_general_xlsx') _cacheEpiGeneralXlsxBytes = buf;
   if (tipoCache === 'tb_pdf') _cacheTbPdfBytes = buf;
   return buf;
+}
+
+const DISTRITOS_MANABI = {
+  'PORTOVIEJO': '13D01', 'MANTA': '13D02', 'MONTECRISTI': '13D02', 'JARAMIJO': '13D02',
+  'JIPIJAPA': '13D03', 'PUERTO LOPEZ': '13D03', 'PAJAN': '13D09',
+  'SANTA ANA': '13D04', '24 DE MAYO': '13D04', 'OLMEDO': '13D04',
+  'EL CARMEN': '13D05', 'BOLIVAR': '13D06', 'JUNIN': '13D06',
+  'CHONE': '13D07', 'FLAVIO ALFARO': '13D07', 'PICHINCHA': '13D08',
+  'PEDERNALES': '13D10', 'JAMA': '13D10', 'SUCRE': '13D11', 'SAN VICENTE': '13D11',
+  'ROCAFUERTE': '13D12', 'TOSAGUA': '13D12'
+};
+
+const ZONAS_POR_PROVINCIA = {
+  'CARCHI': 'ZONA 1', 'ESMERALDAS': 'ZONA 1', 'IMBABURA': 'ZONA 1', 'SUCUMBIOS': 'ZONA 1',
+  'NAPO': 'ZONA 2', 'ORELLANA': 'ZONA 2',
+  'CHIMBORAZO': 'ZONA 3', 'COTOPAXI': 'ZONA 3', 'PASTAZA': 'ZONA 3', 'TUNGURAHUA': 'ZONA 3',
+  'MANABI': 'ZONA 4', 'SANTO DOMINGO DE LOS TSACHILAS': 'ZONA 4',
+  'BOLIVAR': 'ZONA 5', 'GALAPAGOS': 'ZONA 5', 'LOS RIOS': 'ZONA 5', 'SANTA ELENA': 'ZONA 5',
+  'AZUAY': 'ZONA 6', 'CANAR': 'ZONA 6', 'MORONA SANTIAGO': 'ZONA 6',
+  'EL ORO': 'ZONA 7', 'LOJA': 'ZONA 7', 'ZAMORA CHINCHIPE': 'ZONA 7'
+};
+
+function normSinTildes(val) {
+  return String(val || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toUpperCase();
+}
+
+export function obtenerZonaDistritoPorUbicacion(provincia, canton) {
+  const prov = normSinTildes(provincia);
+  const cant = normSinTildes(canton);
+  if (!prov) return { zona: '', distrito: '' };
+
+  if (prov === 'MANABI') {
+    return { zona: 'ZONA 4', distrito: DISTRITOS_MANABI[cant] || '' };
+  }
+  if (prov === 'SANTO DOMINGO DE LOS TSACHILAS') {
+    return { zona: 'ZONA 4', distrito: cant === 'LA CONCORDIA' ? '23D03' : '23D01 / 23D02' };
+  }
+  if (prov === 'SANTA ELENA') {
+    return { zona: 'ZONA 5', distrito: '24D01 / 24D02' };
+  }
+  if (prov === 'PICHINCHA') {
+    return { zona: cant === 'QUITO' ? 'ZONA 9' : 'ZONA 2', distrito: '' };
+  }
+  if (prov === 'GUAYAS') {
+    const esZona8 = cant === 'GUAYAQUIL' || cant === 'SAMBORONDON' || cant === 'DURAN';
+    return { zona: esZona8 ? 'ZONA 8' : 'ZONA 5', distrito: '' };
+  }
+  return { zona: ZONAS_POR_PROVINCIA[prov] || '', distrito: '' };
+}
+
+export function dividirNombreEnCuatro(nombreCompleto) {
+  const words = String(nombreCompleto || '').trim().toUpperCase().replace(/\s+/g, ' ').split(' ').filter(Boolean);
+  if (words.length === 0) return { ape1: '', ape2: '', nom1: '', nom2: '' };
+  if (words.length === 1) return { ape1: words[0], ape2: '', nom1: '', nom2: '' };
+  if (words.length === 2) return { ape1: words[0], ape2: '', nom1: words[1], nom2: '' };
+  if (words.length === 3) return { ape1: words[0], ape2: words[1], nom1: words[2], nom2: '' };
+  return { ape1: words[0], ape2: words[1], nom1: words[2], nom2: words.slice(3).join(' ') };
+}
+
+export function resumirVacunasMarcadas(datosObj) {
+  const tabla = [
+    ['bcg', 'BCG'], ['hb', 'HB'], ['rota', 'ROTA'], ['opv', 'OPV'],
+    ['penta', 'PENTA'], ['influenza', 'INFLUENZA'], ['neumococo_conj', 'NEUMOCOCO CONJ.'],
+    ['sr', 'SR'], ['fa', 'FA'], ['dt', 'DT'], ['dpt', 'DPT'],
+    ['dt_adulto', 'd-T'], ['srp', 'SRP'], ['varicela', 'VARICELA'],
+    ['neumococo_poli', 'NEUMOCOCO POLI.']
+  ];
+  const seleccionadas = [];
+  tabla.forEach(([k, label]) => {
+    if (datosObj[k]) seleccionadas.push(label);
+  });
+  const otras = String(datosObj.otras_vacunas || '').trim().toUpperCase();
+  if (otras) seleccionadas.push(otras);
+  return seleccionadas.join(', ');
+}
+
+export function resumirFactoresHepatitis(datosObj) {
+  const factores = [
+    ['hep_fr_madre_vhb', 'HIJO MADRE VHB'],
+    ['hep_fr_transfusiones', 'TRANSFUSIONES'],
+    ['hep_fr_hemodialisis', 'HEMODIÁLISIS'],
+    ['hep_fr_trasplante', 'TRASPLANTE ÓRGANOS'],
+    ['hep_fr_drogas', 'DROGAS IV'],
+    ['hep_fr_tatuajes', 'TATUAJES/PIERCING'],
+    ['hep_fr_sexo_hombres', 'SEXO CON HOMBRES'],
+    ['hep_fr_sexo_mujeres', 'SEXO CON MUJERES'],
+    ['hep_fr_sexo_hm', 'SEXO H Y M'],
+    ['hep_fr_pinchazos', 'PINCHAZOS/CORTE'],
+    ['hep_fr_cepillos', 'CEPILLOS/AFEITADORAS'],
+    ['hep_fr_madre_vhc', 'HIJO MADRE VHC'],
+    ['hep_fr_cirugias', 'CIRUGÍAS'],
+    ['hep_fr_dentales', 'PROC. DENTALES'],
+    ['hep_mt_materno', 'TRANS. MATERNO-INFANTIL'],
+    ['hep_mt_horizontal', 'TRANS. HORIZONTAL'],
+    ['hep_mt_sexual', 'TRANS. SEXUAL'],
+    ['hep_mt_transfusiones', 'TRANS. TRANSFUSIONES'],
+    ['hep_mt_percutanea', 'TRANS. PERCUTÁNEA'],
+    ['hep_mt_nosocomial', 'TRANS. NOSOCOMIAL']
+  ];
+  const marcados = [];
+  factores.forEach(([k, lbl]) => {
+    if (datosObj[k]) marcados.push(lbl);
+  });
+  const txt = String(datosObj.hep_otros_txt || '').trim().toUpperCase();
+  if (txt) marcados.push(txt);
+  return marcados.join(', ');
+}
+
+export function envolverLineasEstricto(texto, maxLineas, maxCharsPorLinea) {
+  const limpio = String(texto || '').trim().toUpperCase().replace(/\s+/g, ' ');
+  if (!limpio) return [];
+  const palabras = limpio.split(' ');
+  const lineas = [];
+  let actual = '';
+  for (let i = 0; i < palabras.length; i++) {
+    let pal = palabras[i];
+    if (pal.length > maxCharsPorLinea) {
+      if (actual) {
+        lineas.push(actual);
+        actual = '';
+        if (lineas.length >= maxLineas) break;
+      }
+      while (pal.length > maxCharsPorLinea && lineas.length < maxLineas) {
+        lineas.push(pal.slice(0, maxCharsPorLinea));
+        pal = pal.slice(maxCharsPorLinea);
+      }
+      actual = pal;
+      continue;
+    }
+    const cand = actual ? `${actual} ${pal}` : pal;
+    if (cand.length <= maxCharsPorLinea) {
+      actual = cand;
+    } else {
+      lineas.push(actual);
+      actual = pal;
+      if (lineas.length >= maxLineas) {
+        actual = '';
+        break;
+      }
+    }
+  }
+  if (actual && lineas.length < maxLineas) lineas.push(actual);
+  return lineas.slice(0, maxLineas);
+}
+
+export function prepararContextoEpiGeneral(datosObj) {
+  const up = (v) => String(v || '').trim().toUpperCase();
+  const splitDate = (dStr) => {
+    if (!dStr) return { dia: '', mes: '', ano: '', diaPad: '', mesPad: '' };
+    const p = String(dStr).trim().split('-');
+    if (p.length !== 3) return { dia: '', mes: '', ano: '', diaPad: '', mesPad: '' };
+    const dNum = parseInt(p[2], 10);
+    const mNum = parseInt(p[1], 10);
+    const aNum = parseInt(p[0], 10);
+    if (isNaN(dNum) || isNaN(mNum) || isNaN(aNum)) return { dia: '', mes: '', ano: '', diaPad: '', mesPad: '' };
+    return {
+      dia: String(dNum),
+      mes: String(mNum),
+      ano: String(aNum),
+      diaPad: String(dNum).padStart(2, '0'),
+      mesPad: String(mNum).padStart(2, '0')
+    };
+  };
+
+  let edadAnos = '', edadMeses = '', edadDias = '';
+  if (datosObj.fecha_nacimiento) {
+    const nac = new Date(datosObj.fecha_nacimiento + 'T12:00:00');
+    const ref = datosObj.fecha_atencion ? new Date(datosObj.fecha_atencion + 'T12:00:00') : new Date();
+    if (!isNaN(nac.getTime()) && !isNaN(ref.getTime()) && ref >= nac) {
+      let a = ref.getFullYear() - nac.getFullYear();
+      let m = ref.getMonth() - nac.getMonth();
+      let d = ref.getDate() - nac.getDate();
+      if (d < 0) {
+        m--;
+        d += new Date(ref.getFullYear(), ref.getMonth(), 0).getDate();
+      }
+      if (m < 0) { a--; m += 12; }
+      edadAnos = String(Math.max(0, a));
+      edadMeses = String(Math.max(0, m));
+      edadDias = String(Math.max(0, d));
+    }
+  }
+
+  const instUp = up(datosObj.institucion);
+  const estabUp = up(datosObj.establecimiento);
+  const provEstUp = up(datosObj.prov_establecimiento);
+  const cantEstUp = up(datosObj.canton_establecimiento);
+  const parrEstUp = up(datosObj.parroquia_establecimiento);
+
+  const zdFallback = obtenerZonaDistritoPorUbicacion(provEstUp, cantEstUp);
+  const zonaRaw = up(datosObj.tb_zona) || up(zdFallback.zona);
+  const zonaNum = zonaRaw.replace(/^ZONA\s*/i, '').trim();
+  const distrito = up(datosObj.tb_distrito) || up(zdFallback.distrito);
+
+  const sexoUp = up(datosObj.sexo);
+  const embUp = sexoUp === 'MASCULINO' ? 'NO' : up(datosObj.embarazada || 'NO');
+  const semGest = (sexoUp !== 'MASCULINO' && embUp === 'SI') ? String(datosObj.semanas_gestacion || '').trim() : '';
+
+  const todosContactos = [...(datosObj.contactos || []), ...(datosObj.contactos_12_14 || [])].slice(0, 12);
+  let totalSintomaticos = 0;
+  todosContactos.forEach(c => { if (up(c?.enfermo) === 'SI') totalSintomaticos++; });
+
+  const provRes = up(datosObj.prov_residencia);
+  const cantRes = up(datosObj.canton_residencia);
+  const parrRes = up(datosObj.parroquia_residencia);
+  const dirRes = up(datosObj.direccion);
+  const paisRes = (provRes || cantRes || parrRes || dirRes) ? 'ECUADOR' : '';
+
+  const viajeSi = up(datosObj.realizo_viaje) === 'SI';
+  const lugarViajeUp = up(datosObj.lugar_viaje);
+  const provProb = viajeSi ? '' : provRes;
+  const cantProb = viajeSi ? lugarViajeUp : cantRes;
+  const parrProb = viajeSi ? '' : parrRes;
+  const dirProb = viajeSi ? up(datosObj.lugar_contacto || lugarViajeUp) : [dirRes, parrRes].filter(Boolean).join(' - ');
+  const paisProb = viajeSi ? '' : paisRes;
+
+  const condEgUp = up(datosObj.condicion_egreso);
+  const esFallecido = condEgUp === 'FALLECIDO' || condEgUp === 'MUERTO';
+  const hepFactoresResumen = resumirFactoresHepatitis(datosObj);
+
+  return {
+    up,
+    ced: String(datosObj.cedula || '').trim(),
+    cedRep: String(datosObj.cedula_representante || '').trim(),
+    hc: String(datosObj.historia_clinica || '').trim(),
+    ape1: up(datosObj.primer_apellido),
+    ape2: up(datosObj.segundo_apellido),
+    nom1: up(datosObj.primer_nombre),
+    nom2: up(datosObj.segundo_nombre),
+    repNomParts: dividirNombreEnCuatro(datosObj.nombre_madre),
+    repNombreCompleto: up(datosObj.nombre_madre),
+    fn: splitDate(datosObj.fecha_nacimiento),
+    fa: splitDate(datosObj.fecha_atencion),
+    fs: splitDate(datosObj.fecha_inicio_sintomas),
+    fr: splitDate(datosObj.fecha_sintoma_relevante),
+    fh: splitDate(datosObj.fecha_hosp),
+    ff: splitDate(datosObj.fecha_fallecimiento),
+    fv: splitDate(datosObj.fecha_ultima_dosis),
+    fvd: splitDate(datosObj.fecha_desde),
+    fvh: splitDate(datosObj.fecha_hasta),
+    fc: splitDate(datosObj.fecha_contacto),
+    fm: splitDate(datosObj.fecha_muestra),
+    edadAnos,
+    edadMeses,
+    edadDias,
+    semanaEpi: calcularSemanaEpidemiologica(datosObj.fecha_inicio_sintomas || datosObj.fecha_atencion),
+    instUp,
+    estabUp,
+    provEstUp,
+    cantEstUp,
+    parrEstUp,
+    zonaNum,
+    distrito,
+    medicoNombre: up(datosObj.medico_tratante),
+    medicoCargo: up(datosObj.medico_cargo || 'MEDICO'),
+    sexoUp,
+    embUp,
+    semGest,
+    paisRes,
+    provRes,
+    cantRes,
+    parrRes,
+    dirRes,
+    dirCompletaRes: [dirRes, parrRes].filter(Boolean).join(' - '),
+    paisProb,
+    provProb,
+    cantProb,
+    parrProb,
+    dirProb,
+    viajeSi,
+    lugarViajeUp,
+    condEgUp,
+    esFallecido,
+    hospUp: up(datosObj.hospitalizado),
+    uciUp: up(datosObj.ingreso_uci),
+    redPrivUp: up(datosObj.hospital_red_privada),
+    muestraSi: up(datosObj.muestra) === 'SI',
+    resUp: up(datosObj.resultado),
+    confUp: up(datosObj.confirmado_por),
+    tipoCasoUp: normSinTildes(datosObj.tipo_caso),
+    tipoBroteUp: up(datosObj.tipo_caso_brote),
+    expNinguno: Boolean(datosObj.exp_ninguno),
+    procAguaVal: datosObj.procedencia_agua === 'Otro' ? up(datosObj.procedencia_agua_otro) : up(datosObj.procedencia_agua),
+    tipoExpVal: datosObj.tipo_exposicion === 'Otras' ? up(datosObj.tipo_exposicion_otro) : up(datosObj.tipo_exposicion),
+    vacunasLista: resumirVacunasMarcadas(datosObj),
+    esaviAplica: up(datosObj.esavi_aplica) === 'SI' || (up(datosObj.esavi_aplica) !== 'NO' && Boolean(datosObj.esavi_grave || datosObj.esavi_clasificacion)),
+    esaviGraveUp: up(datosObj.esavi_grave),
+    esaviClasifUp: normSinTildes(datosObj.esavi_clasificacion),
+    hepAplica: up(datosObj.hep_aplica) === 'SI' || (up(datosObj.hep_aplica) !== 'NO' && Boolean(datosObj.hep_exposicion_riesgo || hepFactoresResumen)),
+    hepExpoUp: normSinTildes(datosObj.hep_exposicion_riesgo),
+    hepFactoresResumen,
+    todosContactos,
+    totalSintomaticos
+  };
 }

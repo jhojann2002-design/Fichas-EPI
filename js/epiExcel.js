@@ -1,11 +1,14 @@
 // js/epiExcel.js
-// Generación local de Fichas EPI en formato Excel (.xlsx ECMA-376, 3 hojas)
+// Generación local de Fichas EPI en formato Excel (.xlsx ECMA-376)
 
 import {
   calcularSemanaEpidemiologica,
   splitDireccion,
   dividirTextoPorPalabras,
-  obtenerBytesPlantilla
+  obtenerBytesPlantilla,
+  esFormatoRodriguezZambrano,
+  prepararContextoEpiGeneral,
+  envolverLineasEstricto
 } from './epiUtils.js';
 
 // ============================================================================
@@ -178,10 +181,7 @@ async function construirZipDesdeEntries(entries) {
   });
 }
 
-export async function procesarFichaEpiExcelLocalmente(datosObj) {
-  const arrayBuffer = await obtenerBytesPlantilla('./plantilla_epi_nuevo.xlsx', 'epi_xlsx');
-  const entries = await leerEntriesZip(arrayBuffer);
-
+function crearContextoXmlExcel() {
   const decoder = new TextDecoder('utf-8');
   const encoder = new TextEncoder();
   const parser = new DOMParser();
@@ -286,6 +286,47 @@ export async function procesarFichaEpiExcelLocalmente(datosObj) {
     }
   };
 
+  const parseSheetXml = async (entries, entryName) => {
+    const entry = entries.find(e => e.name === entryName);
+    if (!entry) return null;
+    const raw = entry.method === 8 ? await inflateRawBytes(entry.compData) : entry.compData;
+    const rawStr = decoder.decode(raw);
+    const doc = parser.parseFromString(rawStr, 'application/xml');
+    return { entry, doc, rawStr };
+  };
+
+  const serializarHojaSegura = (doc, rawXmlOriginal) => {
+    let xmlOut = serializer.serializeToString(doc);
+    const matchOrigOpen = rawXmlOriginal.match(/^[\s\S]*?<worksheet\b[^>]*>/);
+    const matchNewOpen = xmlOut.match(/^[\s\S]*?<worksheet\b[^>]*>/);
+    if (matchOrigOpen && matchNewOpen) {
+      xmlOut = matchOrigOpen[0] + xmlOut.slice(matchNewOpen[0].length);
+    } else if (!xmlOut.startsWith('<?xml')) {
+      xmlOut = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\r\n' + xmlOut;
+    }
+    const matchExtOrig = rawXmlOriginal.match(/<extLst>[\s\S]*?<\/extLst>/);
+    const matchExtNew = xmlOut.match(/<extLst>[\s\S]*?<\/extLst>/);
+    if (matchExtOrig && matchExtNew) {
+      xmlOut = xmlOut.replace(/<extLst>[\s\S]*?<\/extLst>/, matchExtOrig[0]);
+    }
+    return encoder.encode(xmlOut);
+  };
+
+  return { setCellValue, parseSheetXml, serializarHojaSegura };
+}
+
+export async function procesarFichaEpiExcelLocalmente(datosObj) {
+  if (esFormatoRodriguezZambrano(datosObj?.establecimiento)) {
+    return await procesarFichaEpiExcelZambrano(datosObj);
+  }
+  return await procesarFichaEpiExcelGeneral(datosObj);
+}
+
+async function procesarFichaEpiExcelZambrano(datosObj) {
+  const arrayBuffer = await obtenerBytesPlantilla('./plantilla_epi_nuevo.xlsx', 'epi_xlsx');
+  const entries = await leerEntriesZip(arrayBuffer);
+  const { setCellValue, parseSheetXml: parseSheetFromEntries, serializarHojaSegura } = crearContextoXmlExcel();
+
   const splitYMD = (dStr) => {
     if (!dStr) return ['', '', ''];
     const p = String(dStr).trim().split('-');
@@ -373,32 +414,7 @@ export async function procesarFichaEpiExcelLocalmente(datosObj) {
   const condEgUp = up(datosObj.condicion_egreso);
   const esFallecido = condEgUp === 'FALLECIDO' || condEgUp === 'MUERTO';
 
-  const parseSheetXml = async (entryName) => {
-    const entry = entries.find(e => e.name === entryName);
-    if (!entry) return null;
-    const raw = entry.method === 8 ? await inflateRawBytes(entry.compData) : entry.compData;
-    const rawStr = decoder.decode(raw);
-    const doc = parser.parseFromString(rawStr, 'application/xml');
-    return { entry, doc, rawStr };
-  };
-
-  // Preservar intactos el encabezado XML y la etiqueta <worksheet ...> original de Microsoft Excel
-  const serializarHojaSegura = (doc, rawXmlOriginal) => {
-    let xmlOut = serializer.serializeToString(doc);
-    const matchOrigOpen = rawXmlOriginal.match(/^[\s\S]*?<worksheet\b[^>]*>/);
-    const matchNewOpen = xmlOut.match(/^[\s\S]*?<worksheet\b[^>]*>/);
-    if (matchOrigOpen && matchNewOpen) {
-      xmlOut = matchOrigOpen[0] + xmlOut.slice(matchNewOpen[0].length);
-    } else if (!xmlOut.startsWith('<?xml')) {
-      xmlOut = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\r\n' + xmlOut;
-    }
-    const matchExtOrig = rawXmlOriginal.match(/<extLst>[\s\S]*?<\/extLst>/);
-    const matchExtNew = xmlOut.match(/<extLst>[\s\S]*?<\/extLst>/);
-    if (matchExtOrig && matchExtNew) {
-      xmlOut = xmlOut.replace(/<extLst>[\s\S]*?<\/extLst>/, matchExtOrig[0]);
-    }
-    return encoder.encode(xmlOut);
-  };
+  const parseSheetXml = (entryName) => parseSheetFromEntries(entries, entryName);
 
   const s1Obj = await parseSheetXml('xl/worksheets/sheet1.xml'); // Epi individual
   const s2Obj = await parseSheetXml('xl/worksheets/sheet2.xml'); // Clinica Epidemiolo
@@ -797,6 +813,543 @@ export async function procesarFichaEpiExcelLocalmente(datosObj) {
     setCellValue(d3, 'H80', faAno);
 
     s3Obj.entry.rawBytes = serializarHojaSegura(d3, s3Obj.rawStr);
+  }
+
+  return await construirZipDesdeEntries(entries);
+}
+
+async function procesarFichaEpiExcelGeneral(datosObj) {
+  const arrayBuffer = await obtenerBytesPlantilla('./plantilla_epi_general.xlsx', 'epi_general_xlsx');
+  const entries = await leerEntriesZip(arrayBuffer);
+  const { setCellValue, parseSheetXml, serializarHojaSegura } = crearContextoXmlExcel();
+
+  const ctx = prepararContextoEpiGeneral(datosObj || {});
+  const { up } = ctx;
+  const colsCedula = ['S', 'T', 'U', 'V', 'W', 'X', 'Y', 'Z', 'AA', 'AB'];
+
+  const s1Obj = await parseSheetXml(entries, 'xl/worksheets/sheet1.xml'); // EPI_1_INDIVIDUAL
+  const s2Obj = await parseSheetXml(entries, 'xl/worksheets/sheet2.xml'); // FICHA CLINICA EPI
+
+  // -------------------------------------------------------------------------
+  // 1. HOJA 1: EPI_1_INDIVIDUAL
+  // -------------------------------------------------------------------------
+  if (s1Obj) {
+    const d1 = s1Obj.doc;
+    setCellValue(d1, 'Z2', ctx.semanaEpi);
+
+    setCellValue(d1, 'D6', (ctx.instUp === 'MSP' || ctx.instUp.includes('SALUD PUBLICA') || ctx.instUp.includes('SALUD PÚBLICA')) ? 'X' : '');
+    setCellValue(d1, 'E6', (ctx.instUp === 'IESS' || ctx.instUp.includes('SEGURIDAD SOCIAL')) ? 'X' : '');
+    setCellValue(d1, 'F6', (ctx.instUp === 'FFAA' || ctx.instUp === 'ISSFA' || ctx.instUp.includes('FUERZAS ARMADAS')) ? 'X' : '');
+    setCellValue(d1, 'G6', (ctx.instUp === 'POL' || ctx.instUp === 'ISSPOL' || ctx.instUp.includes('POLIC')) ? 'X' : '');
+    setCellValue(d1, 'H6', (ctx.instUp.includes('JBG') || ctx.instUp.includes('BENEFICENCIA')) ? 'X' : '');
+    setCellValue(d1, 'I6', (ctx.instUp === 'MEC' || ctx.instUp.includes('EDUCAC')) ? 'X' : '');
+    setCellValue(d1, 'J6', ctx.instUp === 'DRS' ? 'X' : '');
+    setCellValue(d1, 'K6', ctx.instUp.includes('PRIV') ? 'X' : '');
+    setCellValue(d1, 'L6', (ctx.instUp === 'ONG' || ctx.instUp.includes('FUNDAC')) ? 'X' : '');
+
+    setCellValue(d1, 'V6', ctx.estabUp);
+    setCellValue(d1, 'F8', ctx.zonaNum);
+    setCellValue(d1, 'I8', ctx.provEstUp);
+    setCellValue(d1, 'O8', ctx.cantEstUp);
+    setCellValue(d1, 'S8', ctx.parrEstUp);
+    setCellValue(d1, 'X8', ctx.distrito);
+
+    // 4. Fecha de atención y 5. Fecha de notificación (misma fecha de atención)
+    setCellValue(d1, 'G11', ctx.fa.diaPad);
+    setCellValue(d1, 'I11', ctx.fa.mesPad);
+    setCellValue(d1, 'K11', ctx.fa.ano);
+    setCellValue(d1, 'U11', ctx.fa.diaPad);
+    setCellValue(d1, 'W11', ctx.fa.mesPad);
+    setCellValue(d1, 'Y11', ctx.fa.ano);
+
+    setCellValue(d1, 'G13', ctx.medicoNombre);
+    setCellValue(d1, 'S13', ctx.medicoCargo);
+
+    // 8-9. Datos del paciente + cédula digito por digito
+    setCellValue(d1, 'D16', ctx.ape1);
+    setCellValue(d1, 'G16', ctx.ape2);
+    setCellValue(d1, 'J16', ctx.nom1);
+    setCellValue(d1, 'M16', ctx.nom2);
+    colsCedula.forEach((col, idx) => {
+      setCellValue(d1, `${col}16`, ctx.ced[idx] || '');
+    });
+
+    setCellValue(d1, 'H18', ctx.hc);
+    setCellValue(d1, 'S18', up(datosObj.nacionalidad));
+
+    setCellValue(d1, 'D20', ctx.sexoUp === 'MASCULINO' ? 'X' : '');
+    setCellValue(d1, 'F20', ctx.sexoUp === 'FEMENINO' ? 'X' : '');
+    setCellValue(d1, 'O20', ctx.fn.diaPad);
+    setCellValue(d1, 'P20', ctx.fn.mesPad);
+    setCellValue(d1, 'Q20', ctx.fn.ano);
+    setCellValue(d1, 'W20', ctx.edadAnos);
+    setCellValue(d1, 'Y20', ctx.edadMeses);
+    setCellValue(d1, 'AA20', ctx.edadDias);
+
+    setCellValue(d1, 'F22', up(datosObj.ocupacion));
+    setCellValue(d1, 'T22', up(datosObj.etnia));
+
+    // 17-18. Representante (nombre dividido en 4 casillas + cédula)
+    setCellValue(d1, 'D24', ctx.repNomParts.ape1);
+    setCellValue(d1, 'G24', ctx.repNomParts.ape2);
+    setCellValue(d1, 'J24', ctx.repNomParts.nom1);
+    setCellValue(d1, 'M24', ctx.repNomParts.nom2);
+    colsCedula.forEach((col, idx) => {
+      setCellValue(d1, `${col}24`, ctx.cedRep[idx] || '');
+    });
+
+    // 19-23. Residencia y lugar probable de infección
+    setCellValue(d1, 'F27', ctx.paisRes);
+    setCellValue(d1, 'K27', ctx.provRes);
+    setCellValue(d1, 'Q27', ctx.cantRes);
+    setCellValue(d1, 'U27', ctx.parrRes);
+    setCellValue(d1, 'E29', ctx.dirCompletaRes);
+    setCellValue(d1, 'V29', datosObj.telefono || '');
+
+    setCellValue(d1, 'G31', ctx.paisProb);
+    setCellValue(d1, 'K31', ctx.provProb);
+    setCellValue(d1, 'Q31', ctx.cantProb);
+    setCellValue(d1, 'U31', ctx.parrProb);
+    setCellValue(d1, 'E33', ctx.dirProb);
+
+    // 24-26. Viaje
+    setCellValue(d1, 'F35', ctx.viajeSi ? 'X' : '');
+    setCellValue(d1, 'H35', up(datosObj.realizo_viaje) === 'NO' ? 'X' : '');
+    setCellValue(d1, 'N35', ctx.viajeSi ? ctx.lugarViajeUp : '');
+    setCellValue(d1, 'W35', ctx.viajeSi ? ctx.fvd.diaPad : '');
+    setCellValue(d1, 'Y35', ctx.viajeSi ? ctx.fvd.mesPad : '');
+    setCellValue(d1, 'AA35', ctx.viajeSi ? ctx.fvd.ano : '');
+
+    // 27-28. Inicio síntomas y Diagnóstico
+    setCellValue(d1, 'G37', ctx.fs.diaPad);
+    setCellValue(d1, 'I37', ctx.fs.mesPad);
+    setCellValue(d1, 'K37', ctx.fs.ano);
+    setCellValue(d1, 'Q38', up(datosObj.diagnostico_cie10));
+
+    // 29-35. Vacunas, ESAVI y Embarazo
+    const vacUp = up(datosObj.antecedente_vacunal);
+    setCellValue(d1, 'G41', vacUp === 'SI' ? 'X' : '');
+    setCellValue(d1, 'I41', vacUp === 'NO' ? 'X' : '');
+    setCellValue(d1, 'M41', vacUp === 'DESCONOCE' ? 'X' : '');
+
+    setCellValue(d1, 'R41', (ctx.esaviAplica && ctx.esaviGraveUp === 'SI') ? 'X' : '');
+    setCellValue(d1, 'T41', (ctx.esaviAplica && ctx.esaviGraveUp === 'NO') ? 'X' : '');
+
+    setCellValue(d1, 'E43', vacUp === 'SI' ? ctx.vacunasLista : '');
+    setCellValue(d1, 'M43', vacUp === 'SI' ? up(datosObj.num_dosis) : '');
+    setCellValue(d1, 'S43', vacUp === 'SI' ? ctx.fv.diaPad : '');
+    setCellValue(d1, 'U43', vacUp === 'SI' ? ctx.fv.mesPad : '');
+    setCellValue(d1, 'W43', vacUp === 'SI' ? ctx.fv.ano : '');
+
+    setCellValue(d1, 'G45', (ctx.sexoUp !== 'MASCULINO' && ctx.embUp === 'SI') ? 'X' : '');
+    setCellValue(d1, 'I45', (ctx.sexoUp !== 'MASCULINO' && ctx.embUp === 'NO') ? 'X' : '');
+    setCellValue(d1, 'U45', ctx.semGest);
+
+    // 36-38. Muestra laboratorio (preservar prefijo "1.-")
+    const tipoMuestraUp = ctx.muestraSi ? up(datosObj.tipo_muestra) : '';
+    setCellValue(d1, 'F48', ctx.muestraSi ? 'X' : '');
+    setCellValue(d1, 'H48', up(datosObj.muestra) === 'NO' ? 'X' : '');
+    setCellValue(d1, 'J49', tipoMuestraUp ? `1.- ${tipoMuestraUp}` : '1.-');
+    setCellValue(d1, 'Q49', ctx.muestraSi ? ctx.fm.diaPad : '');
+    setCellValue(d1, 'S49', ctx.muestraSi ? ctx.fm.mesPad : '');
+    setCellValue(d1, 'U49', ctx.muestraSi ? ctx.fm.ano : '');
+    setCellValue(d1, 'W49', ctx.muestraSi ? ctx.fm.diaPad : '');
+    setCellValue(d1, 'Y49', ctx.muestraSi ? ctx.fm.mesPad : '');
+    setCellValue(d1, 'AA49', ctx.muestraSi ? ctx.fm.ano : '');
+    setCellValue(d1, 'C51', ctx.muestraSi ? (ctx.estabUp || ctx.instUp) : '');
+    setCellValue(d1, 'J53', ctx.muestraSi ? ctx.medicoNombre : '');
+    setCellValue(d1, 'T53', '');
+
+    // 39-42. Recepción y Resultado laboratorio (preservar prefijo "1.")
+    setCellValue(d1, 'C57', tipoMuestraUp ? `1. ${tipoMuestraUp}` : '1.');
+    setCellValue(d1, 'H57', ctx.muestraSi ? ctx.fm.diaPad : '');
+    setCellValue(d1, 'J57', ctx.muestraSi ? ctx.fm.mesPad : '');
+    setCellValue(d1, 'L57', ctx.muestraSi ? ctx.fm.ano : '');
+    setCellValue(d1, 'N57', (ctx.muestraSi && up(datosObj.muestra_adecuada) === 'SI') ? 'X' : '');
+    setCellValue(d1, 'O57', (ctx.muestraSi && up(datosObj.muestra_adecuada) === 'NO') ? 'X' : '');
+
+    setCellValue(d1, 'F62', (ctx.muestraSi && ctx.resUp === 'POSITIVO') ? 'X' : '');
+    setCellValue(d1, 'J62', (ctx.muestraSi && ctx.resUp === 'NEGATIVO') ? 'X' : '');
+    setCellValue(d1, 'O62', (ctx.muestraSi && (ctx.resUp === 'DUDOSO' || ctx.resUp === 'INDETERMINADO')) ? 'X' : '');
+    setCellValue(d1, 'H63', (ctx.muestraSi && ctx.resUp === 'NO PROCESADA') ? 'X' : '');
+    setCellValue(d1, 'U62', ctx.muestraSi ? up(datosObj.agente) : '');
+    setCellValue(d1, 'U63', ctx.muestraSi ? up(datosObj.tecnica) : '');
+    setCellValue(d1, 'E64', up(datosObj.obs_epidemiologicas));
+
+    // 43-45. Investigación (43 y 44 quedan vacíos para Epidemiología)
+    setCellValue(d1, 'AB66', String(ctx.totalSintomaticos), 'n');
+
+    // 46-48. Evolución y Condición final
+    setCellValue(d1, 'J69', (ctx.hospUp === 'NO' && datosObj.fecha_atencion) ? 'X' : '');
+    setCellValue(d1, 'J70', (ctx.hospUp === 'SI' && ctx.uciUp !== 'SI') ? 'X' : '');
+    setCellValue(d1, 'J71', (ctx.hospUp === 'SI' && ctx.uciUp === 'SI') ? 'X' : '');
+
+    setCellValue(d1, 'Z69', ctx.condEgUp === 'VIVO' ? 'X' : '');
+    setCellValue(d1, 'Z70', ctx.condEgUp === 'CON DISCAPACIDAD' ? 'X' : '');
+    setCellValue(d1, 'Z71', ctx.esFallecido ? 'X' : '');
+    setCellValue(d1, 'L72', ctx.esFallecido ? ctx.ff.diaPad : '');
+    setCellValue(d1, 'N72', ctx.esFallecido ? ctx.ff.mesPad : '');
+    setCellValue(d1, 'P72', ctx.esFallecido ? ctx.ff.ano : '');
+
+    // 49-55. Cierre del caso (50 y cierre final vacíos para Epidemiología)
+    setCellValue(d1, 'I74', (ctx.resUp === 'POSITIVO' || ctx.confUp !== '') ? 'X' : '');
+    setCellValue(d1, 'L74', ctx.resUp === 'NEGATIVO' ? 'X' : '');
+    setCellValue(d1, 'P74', (ctx.resUp === 'DUDOSO' || ctx.resUp === 'NO CONCLUYENTE') ? 'X' : '');
+    setCellValue(d1, 'T74', '');
+
+    setCellValue(d1, 'F76', (ctx.hepAplica && ctx.hepExpoUp.includes('CON RIESGO')) ? 'X' : '');
+    setCellValue(d1, 'I76', (ctx.hepAplica && ctx.hepExpoUp.includes('SIN RIESGO')) ? 'X' : '');
+    setCellValue(d1, 'S76', '');
+    setCellValue(d1, 'N77', ctx.hepAplica ? envolverLineasEstricto(ctx.hepFactoresResumen, 1, 75)[0] || '' : '');
+
+    setCellValue(d1, 'H78', ctx.confUp.includes('LAB') ? 'X' : '');
+    setCellValue(d1, 'H79', ctx.confUp.includes('CL') ? 'X' : '');
+    setCellValue(d1, 'H80', ctx.confUp.includes('NEXO') ? 'X' : '');
+
+    setCellValue(d1, 'M79', ctx.tipoCasoUp === 'IMPORTADO' ? 'X' : '');
+    setCellValue(d1, 'P79', ctx.tipoCasoUp === 'AUTOCTONO' ? 'X' : '');
+    setCellValue(d1, 'S79', ctx.tipoCasoUp === 'NO APLICA' ? 'X' : '');
+
+    setCellValue(d1, 'M81', (ctx.esaviAplica && ctx.esaviClasifUp.includes('VACUNA')) ? 'X' : '');
+    setCellValue(d1, 'S81', (ctx.esaviAplica && (ctx.esaviClasifUp.includes('ESTRATEGIA') || ctx.esaviClasifUp.includes('PROGRAMA'))) ? 'X' : '');
+    setCellValue(d1, 'W81', (ctx.esaviAplica && ctx.esaviClasifUp.includes('NO CONCL')) ? 'X' : '');
+    setCellValue(d1, 'AA81', (ctx.esaviAplica && ctx.esaviClasifUp.includes('COINCIDENTE')) ? 'X' : '');
+
+    s1Obj.entry.rawBytes = serializarHojaSegura(d1, s1Obj.rawStr);
+  }
+
+  // -------------------------------------------------------------------------
+  // 2. HOJA 2: FICHA CLINICA EPI (ANVERSO R1-88 + REVERSO R89-172)
+  // -------------------------------------------------------------------------
+  if (s2Obj) {
+    const d2 = s2Obj.doc;
+
+    // --- ANVERSO ---
+    setCellValue(d2, 'V4', up(datosObj.diagnostico_cie10));
+    setCellValue(d2, 'N6', ctx.estabUp);
+    setCellValue(d2, 'AC6', ctx.fa.diaPad);
+    setCellValue(d2, 'AF6', ctx.fa.mesPad);
+    setCellValue(d2, 'AJ6', ctx.fa.ano);
+    setCellValue(d2, 'L8', ctx.provEstUp);
+    setCellValue(d2, 'Q8', ctx.cantEstUp);
+    setCellValue(d2, 'Z8', ctx.parrEstUp);
+
+    setCellValue(d2, 'E11', ctx.ape1);
+    setCellValue(d2, 'N11', ctx.ape2);
+    setCellValue(d2, 'T11', ctx.nom1);
+    setCellValue(d2, 'Z11', ctx.nom2);
+    setCellValue(d2, 'AL11', ctx.sexoUp === 'MASCULINO' ? 'X' : '');
+    setCellValue(d2, 'AM11', ctx.sexoUp === 'FEMENINO' ? 'X' : '');
+
+    setCellValue(d2, 'D14', ctx.edadAnos);
+    setCellValue(d2, 'G14', ctx.edadMeses);
+    setCellValue(d2, 'J14', ctx.edadDias);
+    setCellValue(d2, 'Q14', up(datosObj.estado_civil));
+    setCellValue(d2, 'X14', up(datosObj.etnia));
+    setCellValue(d2, 'AF14', up(datosObj.escolaridad));
+    setCellValue(d2, 'F16', up(datosObj.ocupacion));
+    setCellValue(d2, 'AD16', datosObj.telefono || '');
+
+    setCellValue(d2, 'I18', ctx.provRes);
+    setCellValue(d2, 'S18', ctx.cantRes);
+    setCellValue(d2, 'AC18', ctx.parrRes);
+    setCellValue(d2, 'I20', ctx.dirCompletaRes);
+    setCellValue(d2, 'M22', ctx.repNombreCompleto);
+
+    setCellValue(d2, 'S24', datosObj.hora_inicio_sintomas || '');
+    setCellValue(d2, 'V24', ctx.fs.diaPad);
+    setCellValue(d2, 'Y24', ctx.fs.mesPad);
+    setCellValue(d2, 'AB24', ctx.fs.ano);
+
+    setCellValue(d2, 'S26', datosObj.hora_sintoma_relevante || '');
+    setCellValue(d2, 'V26', ctx.fr.diaPad);
+    setCellValue(d2, 'Y26', ctx.fr.mesPad);
+    setCellValue(d2, 'AB26', ctx.fr.ano);
+    setCellValue(d2, 'AG26', datosObj.num_dias_sintomas || '');
+    setCellValue(d2, 'L27', up(datosObj.cual_sintoma));
+
+    const mapSintomasGeneral = {
+      M29: 'adenopatias', M30: 'alt_neuro_periferico', M31: 'alt_neuro_central', M32: 'anorexia',
+      M33: 'apnea', M34: 'artralgia', M35: 'ascitis', M36: 'cefalea',
+      V29: 'cianosis', V30: 'convulsiones', V31: 'deshidratacion', V32: 'diarrea',
+      V33: 'dif_respiratoria', V34: 'dolor_abdominal', V35: 'dolor_garganta', V36: 'erupcion',
+      AE29: 'escalofrios', AE30: 'espasmo', AE31: 'estridor', AE32: 'fiebre',
+      AE33: 'ictericia', AE34: 'mialgias', AE35: 'nauseas', AE36: 'paralisis',
+      AM29: 'prurito', AM30: 'rigidez', AM31: 'sangrados', AM32: 'tos',
+      AM33: 'trismus', AM34: 'vision_borrosa', AM35: 'oncocercomas', AM36: 'sudoracion'
+    };
+    Object.entries(mapSintomasGeneral).forEach(([cellRef, key]) => {
+      setCellValue(d2, cellRef, datosObj[key] ? 'X' : '');
+    });
+    setCellValue(d2, 'H37', up(datosObj.otros_signos));
+
+    // 15. Caracterizar el/los signos/síntomas (C40..C49)
+    const caracTxt = up(datosObj.aplica_caracterizar_signos) === 'SI' ? up(datosObj.caracterizar_signos) : '';
+    const caracLineas = envolverLineasEstricto(caracTxt, 10, 95);
+    for (let i = 0; i < 10; i++) {
+      setCellValue(d2, `C${40 + i}`, caracLineas[i] || '');
+    }
+
+    // 16. Tratamiento
+    const tratSi = up(datosObj.recibio_tratamiento) === 'SI';
+    setCellValue(d2, 'I51', tratSi ? 'X' : '');
+    setCellValue(d2, 'K51', up(datosObj.recibio_tratamiento) === 'NO' ? 'X' : '');
+    setCellValue(d2, 'P51', tratSi ? up(datosObj.especificar_tratamiento) : '');
+    setCellValue(d2, 'AJ51', tratSi ? up(datosObj.tiempo_tratamiento) : '');
+
+    const evoUp = up(datosObj.evolucion);
+    setCellValue(d2, 'L53', (evoUp === 'MEJORÓ' || evoUp === 'MEJORO') ? 'X' : '');
+    setCellValue(d2, 'L54', evoUp === 'IGUALES CONDICIONES' ? 'X' : '');
+    setCellValue(d2, 'L55', (evoUp === 'EMPEORÓ' || evoUp === 'EMPEORO') ? 'X' : '');
+
+    const lugTUp = up(datosObj.lugar_tratamiento);
+    setCellValue(d2, 'Y53', (tratSi && lugTUp === 'DOMICILIO') ? 'X' : '');
+    setCellValue(d2, 'AH53', (tratSi && lugTUp === 'UNIDADES DE SALUD DEL MSP') ? 'X' : '');
+    setCellValue(d2, 'Y54', (tratSi && lugTUp === 'FARMACIA') ? 'X' : '');
+    setCellValue(d2, 'AH54', (tratSi && lugTUp.includes('SECTOR P')) ? 'X' : '');
+    setCellValue(d2, 'AC55', (tratSi && lugTUp === 'UNIDADES DE SALUD PRIVADAS') ? 'X' : '');
+
+    const ctrlUp = up(datosObj.asistio_controles);
+    setCellValue(d2, 'G57', (tratSi && ctrlUp === 'SI') ? 'X' : '');
+    setCellValue(d2, 'J57', (tratSi && ctrlUp === 'NO') ? 'X' : '');
+    setCellValue(d2, 'S57', (tratSi && ctrlUp === 'SI') ? (datosObj.cuantos_controles || '') : '');
+    setCellValue(d2, 'Z57', tratSi ? up(datosObj.quien_receto) : '');
+
+    // 17-19. Hospitalización y Egreso
+    const hospSi = ctx.hospUp === 'SI';
+    setCellValue(d2, 'G60', hospSi ? 'X' : '');
+    setCellValue(d2, 'I60', ctx.hospUp === 'NO' ? 'X' : '');
+    setCellValue(d2, 'Q60', hospSi ? ctx.fh.diaPad : '');
+    setCellValue(d2, 'T60', hospSi ? ctx.fh.mesPad : '');
+    setCellValue(d2, 'W60', hospSi ? ctx.fh.ano : '');
+    setCellValue(d2, 'AB60', hospSi ? up(datosObj.hc_hosp) : '');
+    setCellValue(d2, 'AH60', hospSi ? up(datosObj.servicio_hosp) : '');
+    setCellValue(d2, 'H63', hospSi ? up(datosObj.nombre_hospital) : '');
+    setCellValue(d2, 'X63', (hospSi && ctx.redPrivUp === 'SI') ? 'X' : '');
+    setCellValue(d2, 'Z63', (hospSi && ctx.redPrivUp === 'NO') ? 'X' : '');
+    setCellValue(d2, 'AG63', (hospSi && ctx.uciUp === 'SI') ? 'X' : '');
+    setCellValue(d2, 'AI63', (hospSi && ctx.uciUp === 'NO') ? 'X' : '');
+
+    setCellValue(d2, 'J65', ctx.condEgUp === 'VIVO' ? 'X' : '');
+    setCellValue(d2, 'N65', ctx.esFallecido ? 'X' : '');
+    setCellValue(d2, 'AF65', ctx.esFallecido ? ctx.ff.diaPad : '');
+    setCellValue(d2, 'AI65', ctx.esFallecido ? ctx.ff.mesPad : '');
+    setCellValue(d2, 'AL65', ctx.esFallecido ? ctx.ff.ano : '');
+
+    // 21-24. Vacunas
+    const vacUp = up(datosObj.antecedente_vacunal);
+    setCellValue(d2, 'J67', vacUp === 'SI' ? 'X' : '');
+    setCellValue(d2, 'M67', vacUp === 'NO' ? 'X' : '');
+    setCellValue(d2, 'Q67', vacUp === 'DESCONOCE' ? 'X' : '');
+    const mapVacGen = {
+      D69: 'bcg', F69: 'hb', I69: 'rota', L69: 'opv',
+      O69: 'penta', T69: 'influenza', AG69: 'neumococo_conj', AJ69: 'sr',
+      D71: 'fa', F71: 'dt', I71: 'dpt', L71: 'dt_adulto',
+      O71: 'srp', T71: 'varicela', AG71: 'neumococo_poli'
+    };
+    Object.entries(mapVacGen).forEach(([cRef, k]) => {
+      setCellValue(d2, cRef, datosObj[k] ? 'X' : '');
+    });
+    const otrasVacTxt = up(datosObj.otras_vacunas);
+    setCellValue(d2, 'AJ71', '');
+    setCellValue(d2, 'AK71', otrasVacTxt);
+    setCellValue(d2, 'J73', ctx.fv.diaPad);
+    setCellValue(d2, 'M73', ctx.fv.mesPad);
+    setCellValue(d2, 'P73', ctx.fv.ano);
+    setCellValue(d2, 'AG73', up(datosObj.num_dosis));
+
+    const fInfoUp = up(datosObj.fuente_info);
+    setCellValue(d2, 'P76', fInfoUp.includes('TARJETA') ? 'X' : '');
+    setCellValue(d2, 'AB76', fInfoUp.includes('REGISTRO') ? 'X' : '');
+    setCellValue(d2, 'AH76', fInfoUp === 'VERBAL' ? 'X' : '');
+
+    // 25-27. Antecedentes de contacto/exposición
+    setCellValue(d2, 'K78', (!ctx.expNinguno && datosObj.exp_animal_vivo) ? 'X' : '');
+    setCellValue(d2, 'R78', (!ctx.expNinguno && datosObj.exp_animal_muerto) ? 'X' : '');
+    setCellValue(d2, 'X78', (!ctx.expNinguno && datosObj.exp_agua_suelo) ? 'X' : '');
+    setCellValue(d2, 'AC78', (!ctx.expNinguno && datosObj.exp_basurales) ? 'X' : '');
+    setCellValue(d2, 'AH78', ctx.expNinguno ? 'X' : '');
+
+    setCellValue(d2, 'K80', (!ctx.expNinguno && datosObj.exp_metanol) ? 'X' : '');
+    setCellValue(d2, 'R80', (!ctx.expNinguno && datosObj.exp_persona_sint) ? 'X' : '');
+    setCellValue(d2, 'V80', (!ctx.expNinguno && datosObj.exp_alimentos) ? 'X' : '');
+    setCellValue(d2, 'AC80', (!ctx.expNinguno && datosObj.exp_plaguicidas) ? 'X' : '');
+    setCellValue(d2, 'AG80', !ctx.expNinguno ? up(datosObj.exp_otros) : '');
+
+    setCellValue(d2, 'L82', (!ctx.expNinguno && datosObj.exp_metales_pesados) ? 'X' : '');
+    setCellValue(d2, 'R82', (!ctx.expNinguno && datosObj.exp_solventes) ? 'X' : '');
+
+    setCellValue(d2, 'D84', !ctx.expNinguno ? up(datosObj.lugar_contacto) : '');
+    setCellValue(d2, 'K84', !ctx.expNinguno ? up(datosObj.forma_contacto) : '');
+    setCellValue(d2, 'U84', !ctx.expNinguno ? up(datosObj.origen_objeto) : '');
+    setCellValue(d2, 'H87', !ctx.expNinguno ? ctx.fc.diaPad : '');
+    setCellValue(d2, 'K87', !ctx.expNinguno ? ctx.fc.mesPad : '');
+    setCellValue(d2, 'N87', !ctx.expNinguno ? ctx.fc.ano : '');
+    setCellValue(d2, 'S87', !ctx.expNinguno ? (datosObj.hora_contacto || '') : '');
+
+    // --- REVERSO ---
+    // 28. Procedencia agua/alimentos
+    const habAgua = !ctx.expNinguno && (datosObj.exp_agua_suelo || datosObj.exp_alimentos);
+    const esProcStd = ['CASA', 'RESTAURANTE', 'CALLE', 'REUNIÓN SOCIAL', 'REUNION SOCIAL'].includes(ctx.procAguaVal);
+    setCellValue(d2, 'E90', (habAgua && ctx.procAguaVal === 'CASA') ? 'X' : '');
+    setCellValue(d2, 'K90', (habAgua && ctx.procAguaVal === 'RESTAURANTE') ? 'X' : '');
+    setCellValue(d2, 'O90', (habAgua && ctx.procAguaVal === 'CALLE') ? 'X' : '');
+    setCellValue(d2, 'U90', (habAgua && (ctx.procAguaVal === 'REUNIÓN SOCIAL' || ctx.procAguaVal === 'REUNION SOCIAL')) ? 'X' : '');
+    setCellValue(d2, 'Z90', (habAgua && ctx.procAguaVal && !esProcStd) ? ctx.procAguaVal : '');
+
+    // 29. Tipo de exposición
+    const esTipoStd = [
+      'OCUPACIONAL', 'DESCONOCIDA', 'INTENCIONAL SUICIDA', 'INTENTO SUICIDA',
+      'INTENCIONAL HOMICIDA', 'INTENTO HOMICIDA', 'REACCIÓN ADVERSA', 'REACCION ADVERSA', 'ACCIDENTAL'
+    ].includes(ctx.tipoExpVal);
+    setCellValue(d2, 'L92', (!ctx.expNinguno && ctx.tipoExpVal === 'OCUPACIONAL') ? 'X' : '');
+    setCellValue(d2, 'T92', (!ctx.expNinguno && ctx.tipoExpVal === 'DESCONOCIDA') ? 'X' : '');
+    setCellValue(d2, 'Z92', (!ctx.expNinguno && (ctx.tipoExpVal === 'INTENCIONAL SUICIDA' || ctx.tipoExpVal === 'INTENTO SUICIDA')) ? 'X' : '');
+    setCellValue(d2, 'AF92', (!ctx.expNinguno && (ctx.tipoExpVal === 'INTENCIONAL HOMICIDA' || ctx.tipoExpVal === 'INTENTO HOMICIDA')) ? 'X' : '');
+    setCellValue(d2, 'AK92', (!ctx.expNinguno && (ctx.tipoExpVal === 'REACCIÓN ADVERSA' || ctx.tipoExpVal === 'REACCION ADVERSA')) ? 'X' : '');
+    setCellValue(d2, 'L93', (!ctx.expNinguno && ctx.tipoExpVal === 'ACCIDENTAL') ? 'X' : '');
+    setCellValue(d2, 'R93', (!ctx.expNinguno && ctx.tipoExpVal && !esTipoStd) ? ctx.tipoExpVal : '');
+
+    // 30-32. Transfusión, Embarazo, Quimioterapia
+    setCellValue(d2, 'K95', up(datosObj.transfusion) === 'SI' ? 'X' : '');
+    setCellValue(d2, 'M95', up(datosObj.transfusion) === 'NO' ? 'X' : '');
+    setCellValue(d2, 'S95', (ctx.sexoUp !== 'MASCULINO' && ctx.embUp === 'SI') ? 'X' : '');
+    setCellValue(d2, 'U95', (ctx.sexoUp !== 'MASCULINO' && ctx.embUp === 'NO') ? 'X' : '');
+    setCellValue(d2, 'AA95', ctx.semGest);
+    setCellValue(d2, 'AK95', up(datosObj.quimioterapia) === 'SI' ? 'X' : '');
+    setCellValue(d2, 'AM95', up(datosObj.quimioterapia) === 'NO' ? 'X' : '');
+
+    // 33. Viaje
+    setCellValue(d2, 'J97', ctx.viajeSi ? 'X' : '');
+    setCellValue(d2, 'L97', up(datosObj.realizo_viaje) === 'NO' ? 'X' : '');
+    setCellValue(d2, 'O97', ctx.viajeSi ? ctx.lugarViajeUp : '');
+    setCellValue(d2, 'AB97', ctx.viajeSi ? ctx.fvd.diaPad : '');
+    setCellValue(d2, 'AE97', ctx.viajeSi ? ctx.fvd.mesPad : '');
+    setCellValue(d2, 'AH97', ctx.viajeSi ? ctx.fvd.ano : '');
+    setCellValue(d2, 'AB98', ctx.viajeSi ? ctx.fvh.diaPad : '');
+    setCellValue(d2, 'AE98', ctx.viajeSi ? ctx.fvh.mesPad : '');
+    setCellValue(d2, 'AH98', ctx.viajeSi ? ctx.fvh.ano : '');
+
+    // 34. Otros enfermos
+    const otrosEnfSi = up(datosObj.otros_enfermos) === 'SI';
+    const dondeUp = up(datosObj.donde_enfermos).normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    setCellValue(d2, 'K100', otrosEnfSi ? 'X' : '');
+    setCellValue(d2, 'M100', up(datosObj.otros_enfermos) === 'NO' ? 'X' : '');
+    setCellValue(d2, 'Q100', (otrosEnfSi && dondeUp === 'CASA') ? 'X' : '');
+    setCellValue(d2, 'T100', (otrosEnfSi && dondeUp === 'BARRIO') ? 'X' : '');
+    setCellValue(d2, 'Y100', (otrosEnfSi && dondeUp.includes('TRABAJO')) ? 'X' : '');
+    setCellValue(d2, 'AE100', (otrosEnfSi && dondeUp.includes('ESTABLECIMIENTO')) ? 'X' : '');
+    setCellValue(d2, 'AI100', (otrosEnfSi && dondeUp === 'DESCONOCIDO') ? 'X' : '');
+    setCellValue(d2, 'AL100', (otrosEnfSi && dondeUp === 'OTRO') ? 'X' : '');
+    const otroDondeTxt = (otrosEnfSi && dondeUp === 'OTRO' && datosObj.donde_enfermos_otro) ? up(datosObj.donde_enfermos_otro) : '';
+    setCellValue(d2, 'AA101', otroDondeTxt ? `** ${otroDondeTxt}` : '**');
+
+    // 35. Tipo de caso
+    setCellValue(d2, 'K103', ctx.tipoCasoUp === 'AUTOCTONO' ? 'X' : '');
+    setCellValue(d2, 'P103', ctx.tipoCasoUp === 'IMPORTADO' ? 'X' : '');
+    setCellValue(d2, 'U103', ctx.tipoCasoUp === 'INTRODUCIDO' ? 'X' : '');
+    setCellValue(d2, 'Z103', ctx.tipoCasoUp === 'INDICATIVO' ? 'X' : '');
+    setCellValue(d2, 'AE103', ctx.tipoCasoUp === 'INDUCIDO' ? 'X' : '');
+    setCellValue(d2, 'AJ103', ctx.tipoCasoUp === 'NO APLICA' ? 'X' : '');
+
+    // 36. Comorbilidades
+    const comorSi = up(datosObj.comorbilidades) === 'SI';
+    setCellValue(d2, 'K105', comorSi ? 'X' : '');
+    setCellValue(d2, 'N105', up(datosObj.comorbilidades) === 'NO' ? 'X' : '');
+    setCellValue(d2, 'S105', comorSi ? up(datosObj.especificar_comor) : '');
+
+    // Hepatitis B/C: Factores de riesgo y Modo de transmisión
+    const mapHepGen = {
+      O107: 'hep_fr_madre_vhb', S107: 'hep_fr_transfusiones', W107: 'hep_fr_hemodialisis',
+      AC107: 'hep_fr_trasplante', AI107: 'hep_fr_drogas',
+      L109: 'hep_fr_tatuajes', S109: 'hep_fr_sexo_hombres', Z109: 'hep_fr_sexo_mujeres', AG109: 'hep_fr_sexo_hm',
+      N111: 'hep_fr_pinchazos', W111: 'hep_fr_cepillos', AE111: 'hep_fr_madre_vhc', AH111: 'hep_fr_cirugias',
+      L113: 'hep_fr_dentales',
+      V113: 'hep_mt_materno', AA113: 'hep_mt_horizontal', AE113: 'hep_mt_sexual', AM113: 'hep_mt_transfusiones',
+      V115: 'hep_mt_percutanea', AA115: 'hep_mt_nosocomial'
+    };
+    Object.entries(mapHepGen).forEach(([cRef, k]) => {
+      setCellValue(d2, cRef, (ctx.hepAplica && datosObj[k]) ? 'X' : '');
+    });
+
+    // 37. Caracterizar factores de riesgo / Observaciones (C117..C122)
+    const partesFactores = [
+      up(datosObj.carac_factores),
+      up(datosObj.obs_epidemiologicas),
+      ctx.hepAplica ? up(datosObj.hep_otros_txt) : ''
+    ].filter(Boolean).join(' | ');
+    const factLineas = envolverLineasEstricto(partesFactores, 6, 102);
+    for (let i = 0; i < 6; i++) {
+      setCellValue(d2, `C${117 + i}`, factLineas[i] || '');
+    }
+
+    // 38. Contactos (hasta 12 filas: 126..137)
+    for (let i = 0; i < 12; i++) {
+      const r2 = 126 + i;
+      const c = ctx.todosContactos[i] || {};
+      const hasNom = Boolean(c.nombre && String(c.nombre).trim());
+      const cSexo = up(c.sexo);
+      const dirVal = up(c.dir !== undefined ? c.dir : c.direccion);
+      const enfermoSi = Boolean(hasNom && up(c.enfermo) === 'SI');
+      setCellValue(d2, `C${r2}`, hasNom ? up(c.nombre) : '');
+      setCellValue(d2, `J${r2}`, hasNom ? (c.edad || '') : '');
+      setCellValue(d2, `L${r2}`, (hasNom && cSexo === 'M') ? 'X' : '');
+      setCellValue(d2, `M${r2}`, (hasNom && cSexo === 'F') ? 'X' : '');
+      setCellValue(d2, `N${r2}`, hasNom ? up(c.relacion) : '');
+      setCellValue(d2, `S${r2}`, hasNom ? dirVal : '');
+      setCellValue(d2, `Z${r2}`, hasNom ? up(c.lugar) : '');
+      setCellValue(d2, `AC${r2}`, enfermoSi ? 'X' : '');
+      setCellValue(d2, `AD${r2}`, (hasNom && !enfermoSi) ? 'X' : '');
+      setCellValue(d2, `AE${r2}`, enfermoSi ? (c.fecha || '') : '');
+      setCellValue(d2, `AI${r2}`, enfermoSi ? up(c.obs) : '');
+    }
+
+    // V. Laboratorio (39-42)
+    setCellValue(d2, 'L139', ctx.muestraSi ? 'X' : '');
+    setCellValue(d2, 'N139', up(datosObj.muestra) === 'NO' ? 'X' : '');
+    setCellValue(d2, 'R139', ctx.muestraSi ? ctx.fm.diaPad : '');
+    setCellValue(d2, 'U139', ctx.muestraSi ? ctx.fm.mesPad : '');
+    setCellValue(d2, 'X139', ctx.muestraSi ? ctx.fm.ano : '');
+    setCellValue(d2, 'AH139', (ctx.muestraSi && up(datosObj.antes_tratamiento) === 'SI') ? 'X' : '');
+    setCellValue(d2, 'AJ139', (ctx.muestraSi && up(datosObj.antes_tratamiento) === 'NO') ? 'X' : '');
+
+    setCellValue(d2, 'I141', ctx.muestraSi ? [ctx.resUp, up(datosObj.agente)].filter(Boolean).join(' - ') : '');
+    setCellValue(d2, 'S141', ctx.muestraSi ? up(datosObj.tecnica) : '');
+    setCellValue(d2, 'AE141', ctx.muestraSi ? up(datosObj.tipo_muestra) : '');
+    setCellValue(d2, 'G143', ctx.muestraSi ? ctx.resUp : '');
+
+    // Lugar de la atención
+    setCellValue(d2, 'W143', (ctx.hospUp === 'SI' && ctx.uciUp !== 'SI') ? 'X' : '');
+    setCellValue(d2, 'Y143', (ctx.hospUp === 'SI' && ctx.uciUp === 'SI') ? 'X' : '');
+    setCellValue(d2, 'AC143', (ctx.hospUp === 'NO' && datosObj.fecha_atencion) ? 'X' : '');
+    setCellValue(d2, 'AF143', '');
+
+    // Condición final, Clasificación final, Hepatitis exposición, ESAVI
+    setCellValue(d2, 'R145', ctx.condEgUp === 'VIVO' ? 'X' : '');
+    setCellValue(d2, 'W145', ctx.condEgUp === 'CON DISCAPACIDAD' ? 'X' : '');
+    setCellValue(d2, 'Z145', ctx.esFallecido ? 'X' : '');
+
+    setCellValue(d2, 'AJ145', ctx.resUp === 'NEGATIVO' ? 'X' : '');
+    setCellValue(d2, 'E147', (ctx.resUp === 'DUDOSO' || ctx.resUp === 'NO CONCLUYENTE') ? 'X' : '');
+    setCellValue(d2, 'I147', (ctx.resUp === 'POSITIVO' || ctx.confUp !== '') ? 'X' : '');
+
+    setCellValue(d2, 'L147', (ctx.hepAplica && ctx.hepExpoUp.includes('CON RIESGO')) ? 'X' : '');
+    setCellValue(d2, 'O147', (ctx.hepAplica && ctx.hepExpoUp.includes('SIN RIESGO')) ? 'X' : '');
+
+    setCellValue(d2, 'U147', (ctx.esaviAplica && ctx.esaviClasifUp.includes('VACUNA')) ? 'X' : '');
+    setCellValue(d2, 'Y147', (ctx.esaviAplica && ctx.esaviClasifUp.includes('COINCIDENTE')) ? 'X' : '');
+    setCellValue(d2, 'AC147', (ctx.esaviAplica && ctx.esaviClasifUp.includes('NO CONCL')) ? 'X' : '');
+    setCellValue(d2, 'AK147', (ctx.esaviAplica && (ctx.esaviClasifUp.includes('ESTRATEGIA') || ctx.esaviClasifUp.includes('PROGRAMA'))) ? 'X' : '');
+
+    // VI. Clasif (43-44)
+    setCellValue(d2, 'AE149', ctx.confUp.includes('LAB') ? 'X' : '');
+    setCellValue(d2, 'AE150', ctx.confUp.includes('CL') ? 'X' : '');
+    setCellValue(d2, 'AE151', ctx.confUp.includes('NEXO') ? 'X' : '');
+
+    setCellValue(d2, 'G151', ctx.tipoBroteUp.includes('AISLADO') ? 'X' : '');
+    setCellValue(d2, 'O151', ctx.tipoBroteUp.includes('BROTE') ? 'X' : '');
+
+    s2Obj.entry.rawBytes = serializarHojaSegura(d2, s2Obj.rawStr);
   }
 
   return await construirZipDesdeEntries(entries);

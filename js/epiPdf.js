@@ -7,7 +7,8 @@ import {
   PDFName, PDFRef, PDFDict,
   pushGraphicsState, popGraphicsState, translate, drawObject
 } from 'https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/+esm';
-import { calcularSemanaEpidemiologica, splitDireccion, obtenerBytesPlantilla } from './epiUtils.js';
+import { calcularSemanaEpidemiologica, splitDireccion, obtenerBytesPlantilla, esFormatoRodriguezZambrano } from './epiUtils.js';
+import { procesarFichaEpiGeneralPdf } from './epiPdfGeneral.js';
 
 export function aplanarFormularioSeguro(pdfDoc) {
   try {
@@ -141,7 +142,9 @@ export function aplanarFormularioSeguro(pdfDoc) {
 }
 
 export async function procesarFichaEpiLocalmente(datosObj) {
-  // Todos los establecimientos utilizan un único formato oficial (./formato_epi.pdf)
+  if (!esFormatoRodriguezZambrano(datosObj?.establecimiento)) {
+    return await procesarFichaEpiGeneralPdf(datosObj);
+  }
   const epiPdfBytes = await obtenerBytesPlantilla("./formato_epi.pdf", "epi_pdf");
   const pdfDoc = await PDFDocument.load(epiPdfBytes, { ignoreEncryption: true });
   const pages = pdfDoc.getPages();

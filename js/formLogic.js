@@ -1,5 +1,6 @@
 // js/formLogic.js
 import { etniaOpciones, civilOpciones } from './constants.js';
+import { esFormatoRodriguezZambrano, obtenerZonaDistritoPorUbicacion } from './epiUtils.js';
 
 export let catData = null;
 export function setCatData(data) { catData = data; }
@@ -62,7 +63,9 @@ export function toggleTratamientoCampos() {
     document.getElementById('especificar_tratamiento'),
     document.getElementById('evolucion'),
     document.getElementById('lugar_tratamiento'),
-    document.getElementById('asistio_controles')
+    document.getElementById('asistio_controles'),
+    document.getElementById('tiempo_tratamiento'),
+    document.getElementById('quien_receto')
   ], isSi);
 
   if (!isSi) {
@@ -70,6 +73,10 @@ export function toggleTratamientoCampos() {
     document.getElementById('evolucion').value = '';
     document.getElementById('lugar_tratamiento').value = '';
     document.getElementById('asistio_controles').value = '';
+    const ttEl = document.getElementById('tiempo_tratamiento');
+    const qrEl = document.getElementById('quien_receto');
+    if (ttEl) ttEl.value = '';
+    if (qrEl) qrEl.value = '';
   }
   toggleControlesCampos();
 }
@@ -114,10 +121,62 @@ export function validarProcedenciaAgua() {
   if (!habilitar || !otroChecked) inpOtro.value = '';
 }
 
+export function toggleDondeEnfermosOtro() {
+  const isSi = document.getElementById('otros_enfermos')?.value === 'SI';
+  const otroRadio = document.getElementById('donde_otro');
+  const otroInp = document.getElementById('donde_enfermos_otro');
+  if (!otroInp) return;
+  const habilitar = Boolean(isSi && otroRadio && otroRadio.checked);
+  toggleElementos([otroInp], habilitar);
+  if (!habilitar) otroInp.value = '';
+}
+
 export function toggleDondeEnfermos(val) {
   const isSi = (val === 'SI');
   toggleElementos(document.querySelectorAll('.rad-donde'), isSi);
   if (!isSi) document.querySelectorAll('.rad-donde').forEach(r => r.checked = false);
+  toggleDondeEnfermosOtro();
+}
+
+export function actualizarFormatoSegunEstablecimiento() {
+  const estab = document.getElementById('establecimiento')?.value || '';
+  const esZambrano = esFormatoRodriguezZambrano(estab);
+  if (document.body) {
+    document.body.dataset.formatoEpi = esZambrano ? 'zambrano' : 'general';
+  }
+  const maxContactos = esZambrano ? 18 : 12;
+  const lblMax = document.getElementById('lblMaxContactos');
+  if (lblMax) {
+    lblMax.textContent = `Máximo ${maxContactos} contactos en este formato.`;
+  }
+
+  const tipoCasoEl = document.getElementById('tipo_caso');
+  if (tipoCasoEl) {
+    tipoCasoEl.querySelectorAll('option.solo-formato-general').forEach(opt => {
+      opt.hidden = esZambrano;
+      opt.disabled = esZambrano;
+    });
+    if (esZambrano && ['Indicativo', 'Inducido', 'No Aplica'].includes(tipoCasoEl.value)) {
+      tipoCasoEl.value = 'Autóctono';
+    }
+  }
+
+  if (esZambrano) {
+    document.querySelectorAll('.solo-formato-general input[name="rad_donde"]').forEach(r => {
+      if (r.checked) r.checked = false;
+    });
+    toggleDondeEnfermosOtro();
+  } else {
+    const tbody = document.getElementById('contactsBody');
+    if (tbody) {
+      while (tbody.children.length > 12) {
+        const lastRow = tbody.lastElementChild;
+        const hasData = lastRow && Array.from(lastRow.querySelectorAll('input')).some(i => i.value.trim() !== '');
+        if (!hasData) tbody.removeChild(lastRow);
+        else break;
+      }
+    }
+  }
 }
 
 export function toggleLaboratorio(habilitar) {
@@ -164,6 +223,12 @@ export function setUnidadPredeterminada() {
           medInput.dispatchEvent(new Event('input', { bubbles: true }));
         }
       }
+      if (defs.medico_cargo) {
+        const cargoInput = document.getElementById('medico_cargo');
+        if (cargoInput && (!cargoInput.value || cargoInput.value === 'MEDICO')) {
+          cargoInput.value = defs.medico_cargo;
+        }
+      }
       if (defs.prov_residencia) {
         const provRes = document.getElementById('prov_residencia');
         if (provRes && !provRes.value) {
@@ -171,6 +236,7 @@ export function setUnidadPredeterminada() {
           provRes.dispatchEvent(new Event('change'));
         }
       }
+      actualizarFormatoSegunEstablecimiento();
       return;
     } catch(err) {
       console.warn("Error leyendo epiUserDefaults", err);
@@ -190,12 +256,14 @@ export function setUnidadPredeterminada() {
       estabSelect.dispatchEvent(new Event('change'));
     }
   }
+  actualizarFormatoSegunEstablecimiento();
 }
 
 export function guardarConfiguracionPredeterminada() {
   const inst = document.getElementById('institucion')?.value || '';
   const estab = document.getElementById('establecimiento')?.value || '';
   const med = document.getElementById('medico_tratante')?.value || '';
+  const cargo = document.getElementById('medico_cargo')?.value || 'MEDICO';
   const prov = document.getElementById('prov_residencia')?.value || '';
 
   if (!inst || !estab) {
@@ -207,6 +275,7 @@ export function guardarConfiguracionPredeterminada() {
     institucion: inst,
     establecimiento: estab,
     medico_tratante: med,
+    medico_cargo: cargo,
     prov_residencia: prov
   };
   localStorage.setItem('epiUserDefaults', JSON.stringify(defs));
@@ -295,6 +364,18 @@ export function forzarCalculoDias() {
 // ==========================================
 // LÓGICA OPCIONAL DE TUBERCULOSIS Y ANIMACIÓN
 // ==========================================
+export function toggleModuloEsavi() {
+  const req = document.getElementById('esavi_aplica')?.value === 'SI';
+  const wrap = document.getElementById('esavi_campos_wrap');
+  if (wrap) wrap.style.display = req ? 'block' : 'none';
+}
+
+export function toggleModuloHepatitis() {
+  const req = document.getElementById('hep_aplica')?.value === 'SI';
+  const wrap = document.getElementById('hep_campos_wrap');
+  if (wrap) wrap.style.display = req ? 'block' : 'none';
+}
+
 export function revisarCie10ParaTB(value) {
   const pregContainer = document.getElementById('tb_pregunta_container');
   const reqSelect = document.getElementById('tb_requiere_ficha');
@@ -308,6 +389,24 @@ export function revisarCie10ParaTB(value) {
       }
       // Forzar que el acordeón se esconda automáticamente
       toggleFormularioTB(true);
+    }
+  }
+
+  if (value && !esFormatoRodriguezZambrano(getVal('establecimiento'))) {
+    const valUp = value.toUpperCase();
+    if (/(ESAVI|VACUN|INMUNIZ|T80|T88|Y58|Y59)/.test(valUp)) {
+      const esaviSel = document.getElementById('esavi_aplica');
+      if (esaviSel && esaviSel.value !== 'SI') {
+        esaviSel.value = 'SI';
+        toggleModuloEsavi();
+      }
+    }
+    if (/(HEPATITIS|\bB1[5-9])/.test(valUp)) {
+      const hepSel = document.getElementById('hep_aplica');
+      if (hepSel && hepSel.value !== 'SI') {
+        hepSel.value = 'SI';
+        toggleModuloHepatitis();
+      }
     }
   }
 }
@@ -450,27 +549,12 @@ export function calcularZonaDistrito(provincia, canton) {
   const tbDistrito = document.getElementById('tb_distrito');
   if(!tbZona || !tbDistrito) return;
 
-  if (provincia === 'MANABI') {
-    tbZona.value = 'ZONA 4';
-    const distritos = {
-      "PORTOVIEJO": "13D01", "MANTA": "13D02", "MONTECRISTI": "13D02", "JARAMIJÓ": "13D02",
-      "JIPIJAPA": "13D03", "PUERTO LÓPEZ": "13D03", "PAJÁN": "13D09",
-      "SANTA ANA": "13D04", "24 DE MAYO": "13D04", "OLMEDO": "13D04",
-      "EL CARMEN": "13D05", "BOLÍVAR": "13D06", "JUNÍN": "13D06",
-      "CHONE": "13D07", "FLAVIO ALFARO": "13D07", "PICHINCHA": "13D08",
-      "PEDERNALES": "13D10", "JAMA": "13D10", "SUCRE": "13D11", "SAN VICENTE": "13D11",
-      "ROCAFUERTE": "13D12", "TOSAGUA": "13D12"
-    };
-    tbDistrito.value = distritos[canton] || '';
-    // Disparamos eventos para el autoguardado
+  const { zona, distrito } = obtenerZonaDistritoPorUbicacion(provincia, canton);
+  if (zona || distrito) {
+    tbZona.value = zona;
+    tbDistrito.value = distrito;
     tbZona.dispatchEvent(new Event('change', { bubbles: true }));
     tbDistrito.dispatchEvent(new Event('change', { bubbles: true }));
-  } else if (provincia === 'SANTO DOMINGO DE LOS TSÁCHILAS') {
-    tbZona.value = 'ZONA 4';
-    tbDistrito.value = canton === 'LA CONCORDIA' ? '23D03' : '23D01 / 23D02';
-  } else if (provincia === 'SANTA ELENA') {
-    tbZona.value = 'ZONA 5';
-    tbDistrito.value = '24D01 / 24D02';
   }
 }
 
@@ -501,7 +585,8 @@ export function recopilarDatos() {
     fecha_nacimiento: getVal('fecha_nacimiento'), telefono: getVal('telefono'), nacionalidad: getVal('nacionalidad'), sexo: sexoVal,
     prov_residencia: getVal('prov_residencia'), canton_residencia: getVal('canton_residencia'), parroquia_residencia: getVal('parroquia_residencia'),
     direccion: getVal('direccion'), estado_civil: getVal('estado_civil'), etnia: getVal('etnia'), escolaridad: getVal('escolaridad'),
-    ocupacion: getVal('ocupacion'), nombre_madre: getVal('nombre_madre'), medico_tratante: getVal('medico_tratante'), diagnostico_cie10: getVal('diagnostico_cie10'),
+    ocupacion: getVal('ocupacion'), nombre_madre: getVal('nombre_madre'), cedula_representante: getVal('cedula_representante'),
+    medico_tratante: getVal('medico_tratante'), medico_cargo: getVal('medico_cargo') || 'MEDICO', diagnostico_cie10: getVal('diagnostico_cie10'),
     embarazada: embarazadaVal, semanas_gestacion: semanasVal, institucion: getVal('institucion'), establecimiento: getVal('establecimiento'),
     prov_establecimiento: getVal('prov_establecimiento'), canton_establecimiento: getVal('canton_establecimiento'), parroquia_establecimiento: getVal('parroquia_establecimiento'),
     fecha_atencion: getVal('fecha_atencion'), fecha_inicio_sintomas: getVal('fecha_inicio_sintomas'), hora_inicio_sintomas: getVal('hora_inicio_sintomas'),
@@ -516,8 +601,9 @@ export function recopilarDatos() {
     otros_signos: getVal('otros_signos'), num_dias_sintomas: getVal('num_dias_sintomas'), aplica_caracterizar_signos: getVal('aplica_caracterizar_signos'),
     caracterizar_signos: getVal('caracterizar_signos'), recibio_tratamiento: getVal('recibio_tratamiento'), especificar_tratamiento: getVal('especificar_tratamiento'),
     evolucion: getVal('evolucion'), lugar_tratamiento: getVal('lugar_tratamiento'), asistio_controles: getVal('asistio_controles'), cuantos_controles: getVal('cuantos_controles'),
+    tiempo_tratamiento: getVal('tiempo_tratamiento'), quien_receto: getVal('quien_receto'),
     hospitalizado: getVal('hospitalizado'), fecha_hosp: getVal('fecha_hosp'), hc_hosp: getVal('hc_hosp'), nombre_hospital: getVal('nombre_hospital'),
-    servicio_hosp: getVal('servicio_hosp'), ingreso_uci: getVal('ingreso_uci'), condicion_egreso: condEgreso, fecha_fallecimiento: getVal('fecha_fallecimiento'),
+    servicio_hosp: getVal('servicio_hosp'), hospital_red_privada: getVal('hospital_red_privada'), ingreso_uci: getVal('ingreso_uci'), condicion_egreso: condEgreso, fecha_fallecimiento: getVal('fecha_fallecimiento'),
     exp_animal_vivo: getChk('exp_animal_vivo'), exp_animal_muerto: getChk('exp_animal_muerto'), exp_persona_sint: getChk('exp_persona_sint'), exp_agua_suelo: getChk('exp_agua_suelo'),
     exp_alimentos: getChk('exp_alimentos'), exp_basurales: getChk('exp_basurales'), exp_plaguicidas: getChk('exp_plaguicidas'), exp_metanol: getChk('exp_metanol'),
     exp_metales_pesados: getChk('exp_metales_pesados'), exp_solventes: getChk('exp_solventes'),
@@ -529,7 +615,35 @@ export function recopilarDatos() {
     penta: getChk('penta'), influenza: getChk('influenza'), neumococo_conj: getChk('neumococo_conj'), sr: getChk('sr'), fa: getChk('fa'), dt: getChk('dt'),
     dpt: getChk('dpt'), dt_adulto: getChk('dt_adulto'), srp: getChk('srp'), varicela: getChk('varicela'), neumococo_poli: getChk('neumococo_poli'),
     otras_vacunas: getVal('otras_vacunas'), realizo_viaje: getVal('realizo_viaje'), lugar_viaje: getVal('lugar_viaje'), fecha_desde: getVal('fecha_desde'),
-    fecha_hasta: getVal('fecha_hasta'), otros_enfermos: otrosEnfVal, donde_enfermos: dondeEnfermos, tipo_caso: getVal('tipo_caso'),
+    fecha_hasta: getVal('fecha_hasta'), otros_enfermos: otrosEnfVal, donde_enfermos: dondeEnfermos,
+    donde_enfermos_otro: (otrosEnfVal === 'SI' && dondeEnfermos === 'Otro') ? getVal('donde_enfermos_otro') : '',
+    tipo_caso: getVal('tipo_caso'),
+    esavi_aplica: getVal('esavi_aplica') || 'NO',
+    esavi_grave: (getVal('esavi_aplica') === 'SI') ? getVal('esavi_grave') : '',
+    esavi_clasificacion: (getVal('esavi_aplica') === 'SI') ? getVal('esavi_clasificacion') : '',
+    hep_aplica: getVal('hep_aplica') || 'NO',
+    hep_exposicion_riesgo: (getVal('hep_aplica') === 'SI') ? getVal('hep_exposicion_riesgo') : '',
+    hep_fr_madre_vhb: (getVal('hep_aplica') === 'SI') && getChk('hep_fr_madre_vhb'),
+    hep_fr_transfusiones: (getVal('hep_aplica') === 'SI') && getChk('hep_fr_transfusiones'),
+    hep_fr_hemodialisis: (getVal('hep_aplica') === 'SI') && getChk('hep_fr_hemodialisis'),
+    hep_fr_trasplante: (getVal('hep_aplica') === 'SI') && getChk('hep_fr_trasplante'),
+    hep_fr_drogas: (getVal('hep_aplica') === 'SI') && getChk('hep_fr_drogas'),
+    hep_fr_tatuajes: (getVal('hep_aplica') === 'SI') && getChk('hep_fr_tatuajes'),
+    hep_fr_sexo_hombres: (getVal('hep_aplica') === 'SI') && getChk('hep_fr_sexo_hombres'),
+    hep_fr_sexo_mujeres: (getVal('hep_aplica') === 'SI') && getChk('hep_fr_sexo_mujeres'),
+    hep_fr_sexo_hm: (getVal('hep_aplica') === 'SI') && getChk('hep_fr_sexo_hm'),
+    hep_fr_pinchazos: (getVal('hep_aplica') === 'SI') && getChk('hep_fr_pinchazos'),
+    hep_fr_cepillos: (getVal('hep_aplica') === 'SI') && getChk('hep_fr_cepillos'),
+    hep_fr_madre_vhc: (getVal('hep_aplica') === 'SI') && getChk('hep_fr_madre_vhc'),
+    hep_fr_cirugias: (getVal('hep_aplica') === 'SI') && getChk('hep_fr_cirugias'),
+    hep_fr_dentales: (getVal('hep_aplica') === 'SI') && getChk('hep_fr_dentales'),
+    hep_mt_materno: (getVal('hep_aplica') === 'SI') && getChk('hep_mt_materno'),
+    hep_mt_horizontal: (getVal('hep_aplica') === 'SI') && getChk('hep_mt_horizontal'),
+    hep_mt_sexual: (getVal('hep_aplica') === 'SI') && getChk('hep_mt_sexual'),
+    hep_mt_transfusiones: (getVal('hep_aplica') === 'SI') && getChk('hep_mt_transfusiones'),
+    hep_mt_percutanea: (getVal('hep_aplica') === 'SI') && getChk('hep_mt_percutanea'),
+    hep_mt_nosocomial: (getVal('hep_aplica') === 'SI') && getChk('hep_mt_nosocomial'),
+    hep_otros_txt: (getVal('hep_aplica') === 'SI') ? getVal('hep_otros_txt') : '',
     comorbilidades: getVal('comorbilidades'), especificar_comor: getVal('especificar_comor'), carac_factores: getVal('carac_factores'), obs_epidemiologicas: getVal('obs_epidemiologicas'),
     muestra: getVal('muestra'), fecha_muestra: getVal('fecha_muestra'), muestra_adecuada: getVal('muestra_adecuada'), tipo_muestra: getVal('tipo_muestra'),
     antes_tratamiento: getVal('antes_tratamiento'), resultado: getVal('resultado'), tecnica: getVal('tecnica'), agente: getVal('agente'),
@@ -567,8 +681,10 @@ export function recopilarDatos() {
   };
 
   let validContactCount = 0;
+  const maxContactos = esFormatoRodriguezZambrano(d.establecimiento) ? 18 : 12;
 
   document.querySelectorAll('#contactsBody tr').forEach(tr => {
+    if (validContactCount >= maxContactos) return;
     const nom = tr.querySelector('.c-nombre')?.value?.trim();
     if (nom) {
       const objContacto = {
@@ -620,4 +736,8 @@ window.toggleTratamientoCampos = toggleTratamientoCampos;
 window.toggleControlesCampos = toggleControlesCampos;
 window.toggleExposicion = toggleExposicion;
 window.toggleDondeEnfermos = toggleDondeEnfermos;
+window.toggleDondeEnfermosOtro = toggleDondeEnfermosOtro;
 window.toggleCaracterizarSignos = toggleCaracterizarSignos;
+window.actualizarFormatoSegunEstablecimiento = actualizarFormatoSegunEstablecimiento;
+window.toggleModuloEsavi = toggleModuloEsavi;
+window.toggleModuloHepatitis = toggleModuloHepatitis;
