@@ -4,6 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const assert = require('assert');
 const { pathToFileURL } = require('url');
+const { execFileSync } = require('child_process');
 
 const ROOT = path.resolve(__dirname, '..');
 
@@ -341,15 +342,29 @@ async function runTests() {
   const epiPdf = fs.readFileSync(path.join(ROOT, 'js/epiPdf.js'), 'utf8');
   const epiPdfGen = fs.readFileSync(path.join(ROOT, 'js/epiPdfGeneral.js'), 'utf8');
 
+  const mainJs = fs.readFileSync(path.join(ROOT, 'js/main.js'), 'utf8');
+  const apiJs = fs.readFileSync(path.join(ROOT, 'js/api.js'), 'utf8');
+  const storageJs = fs.readFileSync(path.join(ROOT, 'js/storage.js'), 'utf8');
+  const epiExcelJs = fs.readFileSync(path.join(ROOT, 'js/epiExcel.js'), 'utf8');
+
   assert.ok(fs.existsSync(path.join(ROOT, 'plantilla_epi_general.xlsx')), 'Falta plantilla_epi_general.xlsx');
   assert.ok(fs.existsSync(path.join(ROOT, 'formato_epi_general.pdf')), 'Falta formato_epi_general.pdf');
   assert.ok(sw.includes('./plantilla_epi_general.xlsx') && sw.includes('./formato_epi_general.pdf') && sw.includes('./js/epiPdfGeneral.js'), 'sw.js debe cachear plantillas generales y epiPdfGeneral.js');
   pass('Archivos de plantillas generales existen y están cacheados en sw.js');
 
   // 2. Verificar aislación SPPAT / Epicrisis y toggles por establecimiento
-  for (const fieldId of ['cedula_representante', 'medico_cargo', 'tiempo_tratamiento', 'quien_receto', 'hospital_red_privada', 'donde_enfermos_otro', 'esavi_aplica', 'hep_aplica']) {
+  for (const fieldId of ['cedula_representante', 'medico_cargo', 'tiempo_tratamiento', 'quien_receto', 'hospital_red_privada', 'donde_enfermos_otro', 'esavi_aplica', 'hep_aplica', 'rep_primer_apellido', 'rep_segundo_apellido', 'rep_primer_nombre', 'rep_segundo_nombre', 'rep_relacion', 'rep_en_contactos']) {
     assert.ok(html.includes(`id="${fieldId}"`), `Falta campo ${fieldId} en index.html`);
   }
+  assert.ok(!html.includes('id="hc_hosp"'), 'hc_hosp redundante debe haberse eliminado de index.html');
+  assert.ok(!/id="cedula_representante"[^>]*Opcional/i.test(html), 'cedula_representante no debe mostrar placeholder Opcional');
+  assert.ok(html.includes('class="col-7 col-sm-6 col-md-3 ocultar-en-epicrisis"') && html.includes('class="col-5 col-sm-6 col-md-3" id="colSexoIdent"'), 'Distribución móvil 7+5 para mantener nombres en 2 líneas');
+  assert.ok(html.includes('field-toggle-wrap mt-2 solo-formato-general'), 'donde_enfermos_otro aislado en field-toggle-wrap para no deshabilitar rad-donde');
+  assert.ok(mainJs.includes("`<div class=\"form-check${disabled ? ' disabled-block' : ''}\">`"), 'Vacunas .disabled-block vive dentro de .form-check');
+  assert.ok(apiJs.includes("dropdownParent: 'body'"), 'TomSelect CIE-10 usa dropdownParent: body');
+  assert.ok(css.includes('.ts-dropdown') && css.includes('z-index: 1080'), 'CSS TomSelect listo para dropdownParent: body');
+  assert.ok(storageJs.includes('dividirNombreEnCuatro(data.nombre_madre)'), 'storage.js migra borradores antiguos de nombre_madre');
+  assert.ok(contacts.includes('sincronizarContactoRepresentante'), 'contacts.js incluye sincronización de representante a contactos');
   assert.ok(css.includes('body[data-formato-epi="zambrano"] .solo-formato-general'), 'Falta regla CSS ocultar solo-formato-general en Zambrano');
   assert.ok(css.includes('body[data-modo="epicrisis"] #col_medico_cargo'), 'Falta regla CSS ocultar medico_cargo en Epicrisis');
   assert.ok(/<div[^>]*ocultar-en-sppat[^>]*id="col_medico_cargo"/.test(html), 'medico_cargo debe llevar ocultar-en-sppat');
@@ -402,6 +417,57 @@ async function runTests() {
     }
   }
   pass(`Todas las ${Object.keys(boxesObj.p0).length + Object.keys(boxesObj.p1).length + Object.keys(boxesObj.p2).length} coordenadas PDF dentro de márgenes A4`);
+
+  // 7. Pruebas de regresiones reportadas por el usuario y mejoras de plantilla
+  const datosNuevoRepYNoVac = {
+    ...datosGeneral,
+    nombre_madre: '',
+    rep_primer_apellido: 'ALVAREZ',
+    rep_segundo_apellido: 'DE LA CRUZ',
+    rep_primer_nombre: 'CARMEN',
+    rep_segundo_nombre: 'LUCIA',
+    hc_hosp: '',
+    hospitalizado: 'SI',
+    antecedente_vacunal: 'NO',
+    fuente_info: 'Verbal',
+    bcg: true,
+    direccion: 'CDLA. LOS TAMARINDOS MZ. G VILLA 14 JUNTO AL PARQUE CENTRAL SECTOR NORTE',
+    lugar_contacto: 'MERCADO MUNICIPAL BLOQUE C PUESTO 42 CALLE 9 DE OCTUBRE Y COLON'
+  };
+  const ctxNuevo = utils.prepararContextoEpiGeneral(datosNuevoRepYNoVac);
+  assert.strictEqual(ctxNuevo.repNomParts.ape1, 'ALVAREZ');
+  assert.strictEqual(ctxNuevo.repNomParts.ape2, 'DE LA CRUZ', 'Respeta apellido compuesto en campo separado');
+  assert.strictEqual(ctxNuevo.repNomParts.nom1, 'CARMEN');
+  assert.strictEqual(ctxNuevo.repNomParts.nom2, 'LUCIA');
+  assert.strictEqual(ctxNuevo.hcEfectiva, 'HC-998877', 'Usa historia_clinica principal cuando paciente está hospitalizado');
+
+  const bufNoVacGen = Buffer.from(await (await excel.procesarFichaEpiExcelLocalmente(datosNuevoRepYNoVac)).arrayBuffer());
+  fs.writeFileSync('/tmp/filled_no_vac_gen.xlsx', bufNoVacGen);
+  const readZipSheet = (zipPath, entry) => execFileSync('unzip', ['-p', zipPath, entry], { encoding: 'utf8' });
+  const s1NoVac = readZipSheet('/tmp/filled_no_vac_gen.xlsx', 'xl/worksheets/sheet1.xml');
+  const s2NoVac = readZipSheet('/tmp/filled_no_vac_gen.xlsx', 'xl/worksheets/sheet2.xml');
+  const matchCellVal = (xml, ref) => {
+    const m = xml.match(new RegExp(`<c[^>]*r="${ref}"[^>]*?(?:/>|>([\\s\\S]*?)</c>)`));
+    if (!m || !m[1]) return '';
+    const v = m[1].match(/<v>([\s\S]*?)<\/v>/) || m[1].match(/<t[^>]*>([\s\S]*?)<\/t>/);
+    return v ? v[1] : '';
+  };
+  assert.strictEqual(matchCellVal(s2NoVac, 'AB60'), 'HC-998877', 'AB60 usa historia_clinica automáticamente al hospitalizar');
+  assert.strictEqual(matchCellVal(s2NoVac, 'AH76'), '', 'No marca Verbal (AH76) cuando antecedente_vacunal es NO');
+  assert.strictEqual(matchCellVal(s2NoVac, 'D69'), '', 'No marca vacunas cuando antecedente_vacunal es NO');
+  assert.strictEqual(matchCellVal(s1NoVac, 'G24'), 'DE LA CRUZ', 'EPI-1 G24 conserva segundo apellido compuesto');
+  assert.ok(s1NoVac.includes('ref="E33:AB33"'), 'Plantilla EPI-1 tiene E33:AB33 expandido a ancho completo');
+
+  const bufNoVacZam = Buffer.from(await (await excel.procesarFichaEpiExcelLocalmente({
+    ...datosNuevoRepYNoVac,
+    establecimiento: 'HG DR. RAFAEL RODRÍGUEZ ZAMBRANO'
+  })).arrayBuffer());
+  fs.writeFileSync('/tmp/filled_no_vac_zam.xlsx', bufNoVacZam);
+  const s2Zam = readZipSheet('/tmp/filled_no_vac_zam.xlsx', 'xl/worksheets/sheet2.xml');
+  assert.strictEqual(matchCellVal(s2Zam, 'Y57'), 'HC-998877', 'Zambrano Y57 usa historia_clinica al hospitalizar');
+  assert.strictEqual(matchCellVal(s2Zam, 'Y72'), '', 'Zambrano Y72 no marca Verbal cuando antecedente_vacunal es NO');
+  assert.ok(epiExcelJs.includes('vacUp === \'SI\'') && epiPdf.includes('vacUp === "SI"'), 'Exporters protegen fuente_info y vacunas con vacUp === SI');
+  pass('Regresiones críticas (HC hosp automática, fuente_info solo SI, rep separado compuesto, E33:AB33) verificadas');
 
   // Guardar datos de prueba para script verificador Python + Overlay Visual PDF
   fs.writeFileSync('/tmp/datos_prueba_general.json', JSON.stringify(datosGeneral));

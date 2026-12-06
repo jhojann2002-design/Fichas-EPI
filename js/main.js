@@ -6,7 +6,7 @@ import { initData, initApiListeners } from './api.js';
 import { 
   toggleElementos, toggleExposicion, validarProcedenciaAgua, 
   actualizarGeneroDropdowns, actualizarEstadoEmbarazo, 
-  toggleLaboratorio, forzarCalculoDias
+  toggleLaboratorio, forzarCalculoDias, sincronizarNombreMadreYContacto
 } from './formLogic.js';
 
 // 1. IMPORTAMOS LA FUNCIÓN DE LA NUBE
@@ -38,8 +38,8 @@ initCloudAuth();
 // ==========================================
 function inicializarCheckboxes() {
   const generarHTML = (arr, claseExtra, disabled = false) => arr.map(item => `
-    <div class="${claseExtra.includes('chk-vac') ? 'col-6 col-md-2' : 'form-check'}${disabled ? ' disabled-block' : ''}">
-      ${claseExtra.includes('chk-vac') ? '<div class="form-check">' : ''}
+    <div class="${claseExtra.includes('chk-vac') ? 'col-6 col-md-2' : 'form-check'}${!claseExtra.includes('chk-vac') && disabled ? ' disabled-block' : ''}">
+      ${claseExtra.includes('chk-vac') ? `<div class="form-check${disabled ? ' disabled-block' : ''}">` : ''}
       <input class="form-check-input ${claseExtra} save-state" type="checkbox" id="${item.id}" ${disabled ? 'disabled' : ''}>
       <label class="form-check-label" for="${item.id}">${item.label}</label>
       ${claseExtra.includes('chk-vac') ? '</div>' : ''}
@@ -341,10 +341,9 @@ document.addEventListener('DOMContentLoaded', () => {
     hosp.addEventListener('change', e => {
       const isYes = e.target.value === 'SI';
       const elRedPriv = document.getElementById('hospital_red_privada');
-      toggleElementos([ document.getElementById('fecha_hosp'), document.getElementById('hc_hosp'), document.getElementById('nombre_hospital'), document.getElementById('servicio_hosp'), elRedPriv, document.getElementById('ingreso_uci') ], isYes);
+      toggleElementos([ document.getElementById('fecha_hosp'), document.getElementById('nombre_hospital'), document.getElementById('servicio_hosp'), elRedPriv, document.getElementById('ingreso_uci') ], isYes);
       if(!isYes) {
         document.getElementById('fecha_hosp').value = '';
-        document.getElementById('hc_hosp').value = '';
         document.getElementById('nombre_hospital').value = '';
         document.getElementById('servicio_hosp').value = '';
         if (elRedPriv) elRedPriv.value = '';
@@ -424,6 +423,14 @@ document.addEventListener('DOMContentLoaded', () => {
     fAte.addEventListener('change', actualizarBadgeEdad);
   }
   actualizarBadgeEdad();
+
+  // Sincronización en tiempo real del nombre de representante y fila en Contactos
+  ['rep_primer_apellido', 'rep_segundo_apellido', 'rep_primer_nombre', 'rep_segundo_nombre', 'rep_relacion', 'rep_en_contactos', 'direccion', 'telefono'].forEach(id => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.addEventListener('input', sincronizarNombreMadreYContacto);
+    el.addEventListener('change', sincronizarNombreMadreYContacto);
+  });
 });
 
 // ==========================================

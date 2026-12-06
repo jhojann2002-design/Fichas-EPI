@@ -10,11 +10,37 @@ export function toggleElementos(elementos, habilitar) {
   iterables.forEach(el => {
     if (!el) return;
     el.disabled = !habilitar;
-    const parent = el.closest('.form-check') || el.closest('[class*="col-"]');
-    if (parent) {
-      habilitar ? parent.classList.remove('disabled-block') : parent.classList.add('disabled-block');
+    const wrapper = el.closest('.field-toggle-wrap') || el.closest('.form-check') || el.closest('[class*="col-"]');
+    if (wrapper) {
+      habilitar ? wrapper.classList.remove('disabled-block') : wrapper.classList.add('disabled-block');
+    }
+    if (habilitar && el.parentElement?.classList.contains('disabled-block')) {
+      el.parentElement.classList.remove('disabled-block');
     }
   });
+}
+
+export function obtenerNombreRepresentanteCompleto() {
+  return [
+    getVal('rep_primer_apellido'),
+    getVal('rep_segundo_apellido'),
+    getVal('rep_primer_nombre'),
+    getVal('rep_segundo_nombre')
+  ].map(v => v.trim()).filter(Boolean).join(' ');
+}
+
+export function sincronizarNombreMadreYContacto() {
+  const full = obtenerNombreRepresentanteCompleto();
+  const hiddenMadre = document.getElementById('nombre_madre');
+  if (hiddenMadre) hiddenMadre.value = full;
+  window.sincronizarContactoRepresentante?.({
+    activo: getChk('rep_en_contactos'),
+    nombre: full,
+    relacion: getVal('rep_relacion') || 'MADRE',
+    direccion: getVal('direccion'),
+    telefono: getVal('telefono')
+  });
+  return full;
 }
 
 export function actualizarGeneroDropdowns() {
@@ -585,7 +611,11 @@ export function recopilarDatos() {
     fecha_nacimiento: getVal('fecha_nacimiento'), telefono: getVal('telefono'), nacionalidad: getVal('nacionalidad'), sexo: sexoVal,
     prov_residencia: getVal('prov_residencia'), canton_residencia: getVal('canton_residencia'), parroquia_residencia: getVal('parroquia_residencia'),
     direccion: getVal('direccion'), estado_civil: getVal('estado_civil'), etnia: getVal('etnia'), escolaridad: getVal('escolaridad'),
-    ocupacion: getVal('ocupacion'), nombre_madre: getVal('nombre_madre'), cedula_representante: getVal('cedula_representante'),
+    ocupacion: getVal('ocupacion'),
+    rep_primer_apellido: getVal('rep_primer_apellido'), rep_segundo_apellido: getVal('rep_segundo_apellido'),
+    rep_primer_nombre: getVal('rep_primer_nombre'), rep_segundo_nombre: getVal('rep_segundo_nombre'),
+    rep_relacion: getVal('rep_relacion') || 'MADRE', rep_en_contactos: getChk('rep_en_contactos'),
+    nombre_madre: obtenerNombreRepresentanteCompleto() || getVal('nombre_madre'), cedula_representante: getVal('cedula_representante'),
     medico_tratante: getVal('medico_tratante'), medico_cargo: getVal('medico_cargo') || 'MEDICO', diagnostico_cie10: getVal('diagnostico_cie10'),
     embarazada: embarazadaVal, semanas_gestacion: semanasVal, institucion: getVal('institucion'), establecimiento: getVal('establecimiento'),
     prov_establecimiento: getVal('prov_establecimiento'), canton_establecimiento: getVal('canton_establecimiento'), parroquia_establecimiento: getVal('parroquia_establecimiento'),
@@ -602,7 +632,7 @@ export function recopilarDatos() {
     caracterizar_signos: getVal('caracterizar_signos'), recibio_tratamiento: getVal('recibio_tratamiento'), especificar_tratamiento: getVal('especificar_tratamiento'),
     evolucion: getVal('evolucion'), lugar_tratamiento: getVal('lugar_tratamiento'), asistio_controles: getVal('asistio_controles'), cuantos_controles: getVal('cuantos_controles'),
     tiempo_tratamiento: getVal('tiempo_tratamiento'), quien_receto: getVal('quien_receto'),
-    hospitalizado: getVal('hospitalizado'), fecha_hosp: getVal('fecha_hosp'), hc_hosp: getVal('hc_hosp'), nombre_hospital: getVal('nombre_hospital'),
+    hospitalizado: getVal('hospitalizado'), fecha_hosp: getVal('fecha_hosp'), hc_hosp: (getVal('hospitalizado') === 'SI') ? getVal('historia_clinica') : '', nombre_hospital: getVal('nombre_hospital'),
     servicio_hosp: getVal('servicio_hosp'), hospital_red_privada: getVal('hospital_red_privada'), ingreso_uci: getVal('ingreso_uci'), condicion_egreso: condEgreso, fecha_fallecimiento: getVal('fecha_fallecimiento'),
     exp_animal_vivo: getChk('exp_animal_vivo'), exp_animal_muerto: getChk('exp_animal_muerto'), exp_persona_sint: getChk('exp_persona_sint'), exp_agua_suelo: getChk('exp_agua_suelo'),
     exp_alimentos: getChk('exp_alimentos'), exp_basurales: getChk('exp_basurales'), exp_plaguicidas: getChk('exp_plaguicidas'), exp_metanol: getChk('exp_metanol'),
@@ -611,7 +641,7 @@ export function recopilarDatos() {
     origen_objeto: getVal('origen_objeto'), fecha_contacto: getVal('fecha_contacto'), hora_contacto: getVal('hora_contacto'), procedencia_agua: radProc,
     procedencia_agua_otro: getVal('procedencia_agua_otro'), tipo_exposicion: radTipoExp, tipo_exposicion_otro: getVal('tipo_exposicion_otro'), transfusion: getVal('transfusion'),
     quimioterapia: getVal('quimioterapia'), contactos: [], contactos_12_14: [], antecedente_vacunal: getVal('antecedente_vacunal'), fecha_ultima_dosis: getVal('fecha_ultima_dosis'),
-    num_dosis: getVal('num_dosis'), fuente_info: getVal('fuente_info'), bcg: getChk('bcg'), hb: getChk('hb'), rota: getChk('rota'), opv: getChk('opv'),
+    num_dosis: getVal('num_dosis'), fuente_info: (getVal('antecedente_vacunal') === 'SI') ? getVal('fuente_info') : '', bcg: getChk('bcg'), hb: getChk('hb'), rota: getChk('rota'), opv: getChk('opv'),
     penta: getChk('penta'), influenza: getChk('influenza'), neumococo_conj: getChk('neumococo_conj'), sr: getChk('sr'), fa: getChk('fa'), dt: getChk('dt'),
     dpt: getChk('dpt'), dt_adulto: getChk('dt_adulto'), srp: getChk('srp'), varicela: getChk('varicela'), neumococo_poli: getChk('neumococo_poli'),
     otras_vacunas: getVal('otras_vacunas'), realizo_viaje: getVal('realizo_viaje'), lugar_viaje: getVal('lugar_viaje'), fecha_desde: getVal('fecha_desde'),
@@ -696,7 +726,8 @@ export function recopilarDatos() {
         lugar: tr.querySelector('.c-lugar')?.value || '', 
         enfermo: tr.querySelector('.c-enfermo')?.value || 'NO',
         fecha: tr.querySelector('.c-fecha')?.value || '', 
-        obs: tr.querySelector('.c-obs')?.value || ''
+        obs: tr.querySelector('.c-obs')?.value || '',
+        es_representante: tr.dataset.esRepresentante === 'true'
       };
 
       if (validContactCount < 11) {
@@ -741,3 +772,4 @@ window.toggleCaracterizarSignos = toggleCaracterizarSignos;
 window.actualizarFormatoSegunEstablecimiento = actualizarFormatoSegunEstablecimiento;
 window.toggleModuloEsavi = toggleModuloEsavi;
 window.toggleModuloHepatitis = toggleModuloHepatitis;
+window.sincronizarNombreMadreYContacto = sincronizarNombreMadreYContacto;

@@ -321,6 +321,20 @@ export function prepararContextoEpiGeneral(datosObj) {
   const esFallecido = condEgUp === 'FALLECIDO' || condEgUp === 'MUERTO';
   const hepFactoresResumen = resumirFactoresHepatitis(datosObj);
 
+  const repNomSeparado = {
+    ape1: up(datosObj.rep_primer_apellido),
+    ape2: up(datosObj.rep_segundo_apellido),
+    nom1: up(datosObj.rep_primer_nombre),
+    nom2: up(datosObj.rep_segundo_nombre)
+  };
+  const tieneRepSeparado = Boolean(repNomSeparado.ape1 || repNomSeparado.ape2 || repNomSeparado.nom1 || repNomSeparado.nom2);
+  const repNomParts = tieneRepSeparado ? repNomSeparado : dividirNombreEnCuatro(datosObj.nombre_madre);
+  const repNombreCompleto = tieneRepSeparado
+    ? [repNomParts.ape1, repNomParts.ape2, repNomParts.nom1, repNomParts.nom2].filter(Boolean).join(' ')
+    : up(datosObj.nombre_madre);
+  const hospUp = up(datosObj.hospitalizado);
+  const hcEfectiva = hospUp === 'SI' ? (up(datosObj.hc_hosp) || up(datosObj.historia_clinica)) : '';
+
   return {
     up,
     ced: String(datosObj.cedula || '').trim(),
@@ -330,8 +344,9 @@ export function prepararContextoEpiGeneral(datosObj) {
     ape2: up(datosObj.segundo_apellido),
     nom1: up(datosObj.primer_nombre),
     nom2: up(datosObj.segundo_nombre),
-    repNomParts: dividirNombreEnCuatro(datosObj.nombre_madre),
-    repNombreCompleto: up(datosObj.nombre_madre),
+    repNomParts,
+    repNombreCompleto,
+    hcEfectiva,
     fn: splitDate(datosObj.fecha_nacimiento),
     fa: splitDate(datosObj.fecha_atencion),
     fs: splitDate(datosObj.fecha_inicio_sintomas),
@@ -374,7 +389,7 @@ export function prepararContextoEpiGeneral(datosObj) {
     lugarViajeUp,
     condEgUp,
     esFallecido,
-    hospUp: up(datosObj.hospitalizado),
+    hospUp,
     uciUp: up(datosObj.ingreso_uci),
     redPrivUp: up(datosObj.hospital_red_privada),
     muestraSi: up(datosObj.muestra) === 'SI',

@@ -104,9 +104,11 @@ export function agregarContactoRestaurado(c, isFirst) {
   }
 
   const dirVal = c.dir !== undefined ? c.dir : (c.direccion || '');
+  const esRepAttr = c.es_representante ? ' data-es-representante="true"' : '';
+  const repSourceAttr = c.rep_rel_source ? ` data-rep-rel-source="${escAttr(c.rep_rel_source)}"` : '';
 
   const rowHTML = `
-    <tr class="${isFirst ? 'expanded' : ''}" onclick="toggleContactoRow(this)">
+    <tr class="${isFirst ? 'expanded' : ''}"${esRepAttr}${repSourceAttr} onclick="toggleContactoRow(this)">
       <td data-label="Nombre">
         <div class="contact-summary" style="display: none; pointer-events: none;">
           <span class="sum-name">${escAttr(c.nombre) || 'Nuevo Contacto'}</span>&nbsp;-&nbsp;<span class="sum-rel">${escAttr(c.relacion) || 'Sin relación'}</span>
@@ -155,11 +157,138 @@ export function agregarContactoRestaurado(c, isFirst) {
   tbody.insertAdjacentHTML('beforeend', rowHTML);
 }
 
+function sincronizarOtrosEnfermosDesdeContactos(permitirApagarManual = false) {
+  let enfermos = 0;
+  document.querySelectorAll('.c-enfermo').forEach(s => { if (s.value === 'SI') enfermos++; });
+  const selectOtrosEnf = document.getElementById('otros_enfermos');
+  if (!selectOtrosEnf) return;
+  if (enfermos > 0) {
+    selectOtrosEnf.value = 'SI';
+    toggleDondeEnfermos('SI');
+  } else if (permitirApagarManual && !document.querySelector('input[name="rad_donde"]:checked')) {
+    selectOtrosEnf.value = 'NO';
+    toggleDondeEnfermos('NO');
+  }
+}
+
+function obtenerSexoYRelacionRepresentante(parentesco) {
+  const rel = String(parentesco || 'MADRE').toUpperCase();
+  const pacienteSexo = document.getElementById('sexo')?.value || '';
+  switch (rel) {
+    case 'PADRE': return { sexo: 'M', relOpt: 'PADRE' };
+    case 'MADRE': return { sexo: 'F', relOpt: 'MADRE' };
+    case 'ESPOSO/A':
+      return pacienteSexo === 'FEMENINO'
+        ? { sexo: 'M', relOpt: 'ESPOSO' }
+        : { sexo: 'F', relOpt: 'ESPOSA' };
+    case 'HIJO/A': return { sexo: 'M', relOpt: 'HIJO' };
+    case 'HERMANO/A': return { sexo: 'F', relOpt: 'HERMANA' };
+    case 'REPRESENTANTE':
+    case 'OTRO/A':
+    default:
+      return { sexo: 'F', relOpt: 'OTRA' };
+  }
+}
+
+export function sincronizarContactoRepresentante({ activo, nombre, relacion, direccion, telefono } = {}) {
+  const tbody = document.getElementById('contactsBody');
+  if (!tbody) return;
+
+  let repRow = tbody.querySelector('tr[data-es-representante="true"]');
+  if (!activo) {
+    if (repRow) {
+      const estabaEnfermo = repRow.querySelector('.c-enfermo')?.value === 'SI';
+      repRow.removeAttribute('data-es-representante');
+      repRow.removeAttribute('data-rep-rel-source');
+      if (tbody.children.length <= 1) {
+        repRow.querySelectorAll('input').forEach(inp => inp.value = '');
+        repRow.querySelectorAll('select').forEach(sel => sel.selectedIndex = 0);
+        const sumName = repRow.querySelector('.sum-name');
+        const sumRel = repRow.querySelector('.sum-rel');
+        if (sumName) sumName.textContent = 'Nuevo Contacto';
+        if (sumRel) sumRel.textContent = 'Sin relación';
+        const fecha = repRow.querySelector('.c-fecha');
+        const obs = repRow.querySelector('.c-obs');
+        if (fecha) { fecha.value = ''; fecha.disabled = true; }
+        if (obs) { obs.value = ''; obs.disabled = true; }
+      } else {
+        repRow.remove();
+      }
+      if (estabaEnfermo) sincronizarOtrosEnfermosDesdeContactos(true);
+    }
+    return;
+  }
+
+  const nomClean = String(nombre || '').trim();
+  const dirTel = [direccion, telefono].map(v => String(v || '').trim()).filter(Boolean).join(' / ');
+  const relKey = String(relacion || 'MADRE').toUpperCase();
+  const { sexo, relOpt } = obtenerSexoYRelacionRepresentante(relKey);
+
+  if (!repRow) {
+    const firstRow = tbody.children.length === 1 ? tbody.children[0] : null;
+    const isStarterEmpty = firstRow &&
+      !firstRow.querySelector('.c-nombre')?.value?.trim() &&
+      !firstRow.querySelector('.c-edad')?.value?.trim() &&
+      !firstRow.querySelector('.c-sexo')?.value &&
+      !firstRow.querySelector('.c-relacion')?.value;
+    if (isStarterEmpty) {
+      repRow = firstRow;
+      repRow.dataset.esRepresentante = 'true';
+    } else {
+      const estab = document.getElementById('establecimiento')?.value || '';
+      const maxContactos = esFormatoRodriguezZambrano(estab) ? 18 : 12;
+      if (tbody.children.length >= maxContactos) {
+        const chkRep = document.getElementById('rep_en_contactos');
+        if (chkRep) chkRep.checked = false;
+        if (typeof Swal !== 'undefined') {
+          Swal.fire('Límite alcanzado', `No se puede agregar al representante porque se alcanzó el límite máximo de ${maxContactos} contactos.`, 'warning');
+        }
+        return;
+      }
+      agregarContactoRestaurado({
+        nombre: nomClean, edad: '', sexo, relacion: relOpt,
+        dir: dirTel, lugar: 'CASA', enfermo: 'NO', fecha: '', obs: '',
+        es_representante: true, rep_rel_source: relKey
+      }, false);
+      repRow = tbody.querySelector('tr[data-es-representante="true"]');
+    }
+  }
+
+  if (!repRow) return;
+  const inpNom = repRow.querySelector('.c-nombre');
+  if (inpNom) inpNom.value = nomClean;
+  const inpDir = repRow.querySelector('.c-dir');
+  if (inpDir) inpDir.value = dirTel;
+  const selLugar = repRow.querySelector('.c-lugar');
+  if (selLugar) selLugar.value = 'CASA';
+
+  if (repRow.dataset.repRelSource !== relKey) {
+    const selSexo = repRow.querySelector('.c-sexo');
+    if (selSexo) {
+      selSexo.value = sexo;
+      updRelacion(selSexo);
+    }
+    const selRel = repRow.querySelector('.c-relacion');
+    if (selRel) selRel.value = relOpt;
+    repRow.dataset.repRelSource = relKey;
+  }
+
+  if (inpNom) updSummary(inpNom);
+}
+
 export function eliminarContacto(btn, e) {
   if (e) e.stopPropagation();
   const tr = btn.closest('tr');
   if (!tr) return;
   const tbody = document.getElementById('contactsBody');
+  const estabaEnfermo = tr.querySelector('.c-enfermo')?.value === 'SI';
+
+  if (tr.dataset.esRepresentante === 'true') {
+    const chkRep = document.getElementById('rep_en_contactos');
+    if (chkRep) chkRep.checked = false;
+    tr.removeAttribute('data-es-representante');
+    tr.removeAttribute('data-rep-rel-source');
+  }
 
   if (tbody.children.length <= 1) {
     tr.querySelectorAll('input').forEach(inp => inp.value = '');
@@ -176,12 +305,8 @@ export function eliminarContacto(btn, e) {
     tr.remove();
   }
 
-  let enfermos = 0;
-  document.querySelectorAll('.c-enfermo').forEach(s => { if (s.value === 'SI') enfermos++; });
-  const selectOtrosEnf = document.getElementById('otros_enfermos');
-  if (selectOtrosEnf) {
-    selectOtrosEnf.value = enfermos > 0 ? 'SI' : 'NO';
-    toggleDondeEnfermos(selectOtrosEnf.value);
+  if (estabaEnfermo) {
+    sincronizarOtrosEnfermosDesdeContactos(true);
   }
 
   document.getElementById('epiForm')?.dispatchEvent(new Event('input', { bubbles: true }));
@@ -212,13 +337,7 @@ export function updCont(sel) {
     if (obsInp) obsInp.value = '';
   }
 
-  let enfermos = 0;
-  document.querySelectorAll('.c-enfermo').forEach(s => { if (s.value === 'SI') enfermos++; });
-  const selectOtrosEnf = document.getElementById('otros_enfermos');
-  if (selectOtrosEnf) {
-    selectOtrosEnf.value = enfermos > 0 ? 'SI' : 'NO';
-    toggleDondeEnfermos(selectOtrosEnf.value);
-  }
+  sincronizarOtrosEnfermosDesdeContactos(true);
 }
 
 // CRÍTICO: Exponer funciones a Window para los eventos inline inyectados
@@ -229,3 +348,4 @@ window.agregarContactoRestaurado = agregarContactoRestaurado;
 window.eliminarContacto = eliminarContacto;
 window.updRelacion = updRelacion;
 window.updCont = updCont;
+window.sincronizarContactoRepresentante = sincronizarContactoRepresentante;

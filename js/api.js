@@ -161,7 +161,7 @@ export function initData(dataStr) {
   poblarSelectSppat('sppat_select_cie2', 'Buscar lesión anatómica (S00-T14) o tránsito (V01-V99)...', true);
 
   window.tomSelectCie10 = new TomSelect("#diagnostico_cie10", { 
-    create: false, maxOptions: null,
+    create: false, maxOptions: null, dropdownParent: 'body',
     onDropdownOpen: function() {
       if (window.innerWidth <= 768) {
         setTimeout(() => { this.control.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 250);
@@ -193,7 +193,7 @@ export function initData(dataStr) {
 
   if (document.getElementById('sppat_select_cie1')) {
     window.tomSelectSppatCie1 = new TomSelect("#sppat_select_cie1", {
-      create: false, maxOptions: null,
+      create: false, maxOptions: null, dropdownParent: 'body',
       onChange: function(value) {
         if (value) aplicarSeleccionCieSppat(value, 'sppat_diag_principal_txt', 'sppat_diag_principal_cie');
       }
@@ -202,7 +202,7 @@ export function initData(dataStr) {
 
   if (document.getElementById('sppat_select_cie2')) {
     window.tomSelectSppatCie2 = new TomSelect("#sppat_select_cie2", {
-      create: false, maxOptions: null,
+      create: false, maxOptions: null, dropdownParent: 'body',
       onChange: function(value) {
         if (value) aplicarSeleccionCieSppat(value, 'sppat_diag_sec_txt', 'sppat_diag_sec_cie');
       }

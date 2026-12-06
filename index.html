@@ -332,14 +332,14 @@
                 <label>Historia Clínica:</label>
                 <input type="tel" id="historia_clinica" class="form-control save-state numeric-input">
               </div>
-              <div class="col-12 col-sm-6 col-md-3 ocultar-en-epicrisis">
+              <div class="col-7 col-sm-6 col-md-3 ocultar-en-epicrisis">
                 <div class="d-flex justify-content-between align-items-center mb-1 flex-wrap gap-1">
                   <label class="mb-0" for="fecha_nacimiento">Fecha Nacimiento:</label>
                   <span id="badge_edad_calculada" class="badge rounded-pill" style="display: none; font-size: 0.75rem; font-weight: 600; background: var(--apple-blue-tint); color: var(--apple-blue); border: 1px solid rgba(0, 113, 227, 0.2); padding: 3px 8px;"></span>
                 </div>
                 <input type="date" id="fecha_nacimiento" class="form-control save-state">
               </div>
-              <div class="col-6 col-md-3" id="colSexoIdent">
+              <div class="col-5 col-sm-6 col-md-3" id="colSexoIdent">
                 <label>Sexo:</label>
                 <select id="sexo" class="form-select save-state">
                   <option value="" selected disabled>Seleccione...</option>
@@ -349,7 +349,7 @@
               </div>
 
               <!-- CAMPOS EXCLUSIVOS DE EDAD PARA EPICRISIS -->
-              <div class="col-6 col-md-3 mostrar-solo-epicrisis" id="colEdadEpicrisis">
+              <div class="col-7 col-sm-6 col-md-3 mostrar-solo-epicrisis" id="colEdadEpicrisis">
                 <label for="edad_epicrisis">Edad y Condición:</label>
                 <div class="input-group">
                   <input type="number" id="edad_epicrisis" class="form-control save-state text-center" min="0" max="130" placeholder="Edad" style="max-width: 80px;">
@@ -441,12 +441,45 @@
               </div>
 
               <div class="col-6 col-md-3 ocultar-en-sppat">
-                <label>Madre o Responsable:</label>
-                <input type="text" id="nombre_madre" class="form-control save-state">
+                <label>Primer Apellido (Madre/Repr.):</label>
+                <input type="text" id="rep_primer_apellido" class="form-control save-state">
               </div>
+              <div class="col-6 col-md-3 ocultar-en-sppat">
+                <label>Segundo Apellido (Madre/Repr.):</label>
+                <input type="text" id="rep_segundo_apellido" class="form-control save-state">
+              </div>
+              <div class="col-6 col-md-3 ocultar-en-sppat">
+                <label>Primer Nombre (Madre/Repr.):</label>
+                <input type="text" id="rep_primer_nombre" class="form-control save-state">
+              </div>
+              <div class="col-6 col-md-3 ocultar-en-sppat">
+                <label>Segundo Nombre (Madre/Repr.):</label>
+                <input type="text" id="rep_segundo_nombre" class="form-control save-state">
+              </div>
+              <input type="hidden" id="nombre_madre" class="save-state">
               <div class="col-6 col-md-3 ocultar-en-sppat solo-formato-general" id="col_cedula_representante">
                 <label>Cédula Representante:</label>
-                <input type="tel" id="cedula_representante" class="form-control save-state numeric-input" maxlength="15" placeholder="Opcional...">
+                <input type="tel" id="cedula_representante" class="form-control save-state numeric-input" maxlength="15">
+              </div>
+              <div class="col-6 col-md-3 ocultar-en-sppat" id="col_rep_relacion">
+                <label>Parentesco Representante:</label>
+                <select id="rep_relacion" class="form-select save-state">
+                  <option value="MADRE" selected>MADRE</option>
+                  <option value="PADRE">PADRE</option>
+                  <option value="REPRESENTANTE">REPRESENTANTE</option>
+                  <option value="ESPOSO/A">ESPOSO/A</option>
+                  <option value="HIJO/A">HIJO/A</option>
+                  <option value="HERMANO/A">HERMANO/A</option>
+                  <option value="OTRO/A">OTRO/A</option>
+                </select>
+              </div>
+              <div class="col-12 col-md-6 ocultar-en-sppat d-flex align-items-end" id="col_rep_en_contactos">
+                <div class="rep-contacto-toggle w-100 d-flex align-items-center justify-content-between px-3 py-2">
+                  <div class="form-check form-switch mb-0 d-flex align-items-center gap-2">
+                    <input class="form-check-input save-state m-0" type="checkbox" role="switch" id="rep_en_contactos">
+                    <label class="form-check-label mb-0 fw-semibold small" for="rep_en_contactos">Incluir representante en Contactos (misma casa)</label>
+                  </div>
+                </div>
               </div>
               <div class="col-6 col-md-4 ocultar-en-sppat" id="col_medico_tratante">
                 <label>Médico Tratante:</label>
@@ -772,7 +805,7 @@
         <div id="sec4" class="accordion-collapse collapse" data-bs-parent="#accordionFicha">
           <div class="accordion-body">
             <div class="row g-4 align-items-end">
-              <div class="col-6 col-md-2">
+              <div class="col-6 col-md-3">
                 <label>¿Hospitalizado?:</label>
                 <select id="hospitalizado" class="form-select save-state">
                   <option value="" selected>Sel...</option>
@@ -784,20 +817,7 @@
                 <label>Fecha Hospitaliz.:</label>
                 <input type="date" id="fecha_hosp" class="form-control save-state" disabled>
               </div>
-
-              <div class="col-6 col-md-3">
-                <label>N° H.C. Hosp.:</label>
-                <input type="text" id="hc_hosp" class="form-control save-state" disabled>
-              </div>
-              <div class="col-6 col-md-2">
-                <label>¿Ingreso a UCI?:</label>
-                <select id="ingreso_uci" class="form-select save-state" disabled>
-                  <option value="NO">NO</option>
-                  <option value="SI">SI</option>
-                </select>
-              </div>
-
-              <div class="col-6 col-md-4">
+              <div class="col-12 col-md-6">
                 <label>Nombre del Hospital:</label>
                 <input type="text" id="nombre_hospital" class="form-control save-state" disabled>
               </div>
@@ -809,6 +829,13 @@
                 <label>¿Pertenece a Red Privada?:</label>
                 <select id="hospital_red_privada" class="form-select save-state" disabled>
                   <option value="" selected>Sel...</option>
+                  <option value="NO">NO</option>
+                  <option value="SI">SI</option>
+                </select>
+              </div>
+              <div class="col-12 col-md-4">
+                <label>¿Ingreso a UCI?:</label>
+                <select id="ingreso_uci" class="form-select save-state" disabled>
                   <option value="NO">NO</option>
                   <option value="SI">SI</option>
                 </select>
@@ -988,7 +1015,9 @@
                   <input class="form-check-input rad-donde save-state" type="radio" name="rad_donde" value="Otro" id="donde_otro" onchange="toggleDondeEnfermosOtro()" disabled>
                   <label class="form-check-label" for="donde_otro">Otro</label>
                 </div>
-                <input type="text" id="donde_enfermos_otro" class="form-control form-control-sm text-uppercase mt-2 save-state solo-formato-general" placeholder="Especifique otro lugar donde hubo más enfermos..." disabled style="max-width: 420px;">
+                <div class="field-toggle-wrap mt-2 solo-formato-general">
+                  <input type="text" id="donde_enfermos_otro" class="form-control form-control-sm text-uppercase save-state" placeholder="Especifique otro lugar donde hubo más enfermos..." disabled style="max-width: 420px;">
+                </div>
               </div>
 
               <div class="col-12 col-md-3">

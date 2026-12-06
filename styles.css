@@ -439,18 +439,31 @@ h6 { font-weight: 600; color: var(--apple-text); margin-top: 10px; }
   transition: all 0.25s cubic-bezier(0.2, 0.85, 0.32, 1.2);
 }
 .ts-dropdown {
-  background-color: var(--apple-card);
-  color: var(--apple-text);
-  border: 1px solid var(--apple-border);
-  border-radius: 12px;
+  background-color: var(--apple-card) !important;
+  color: var(--apple-text) !important;
+  border: 1px solid var(--apple-border) !important;
+  border-radius: 12px !important;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.16) !important;
+  z-index: 1080 !important;
   overflow: hidden;
+  text-transform: uppercase;
+}
+[data-theme="dark"] .ts-dropdown {
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.52) !important;
 }
 .ts-dropdown .ts-dropdown-content { max-height: 350px; }
 
-.ts-dropdown .option { color: var(--apple-text); }
+.ts-dropdown .option { color: var(--apple-text); padding: 8px 14px; }
 .ts-dropdown .option.active, .ts-dropdown .option:hover {
   background-color: var(--apple-blue);
   color: white;
+}
+
+.rep-contacto-toggle {
+  background-color: var(--apple-input-bg);
+  border: 1px solid var(--apple-border);
+  border-radius: 12px;
+  min-height: 44px;
 }
 .ts-control > input { color: var(--apple-input-text) !important; }
 

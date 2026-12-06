@@ -461,7 +461,8 @@ export async function procesarFichaEpiLocalmente(datosObj) {
   setCampo("Direccion exacta", dirP1.l1, { centrado: true, negrita: true });
   setCampo("Direccion exacta linea 2", dirP1.l2 || datosObj.parroquia_residencia, { centrado: true, negrita: true });
 
-  setCampo("Nombre del paciente o responsable", datosObj.nombre_madre, { centrado: true, negrita: true });
+  const repNomZambrano = up(datosObj.nombre_madre) || [up(datosObj.rep_primer_apellido), up(datosObj.rep_segundo_apellido), up(datosObj.rep_primer_nombre), up(datosObj.rep_segundo_nombre)].filter(Boolean).join(" ");
+  setCampo("Nombre del paciente o responsable", repNomZambrano, { centrado: true, negrita: true });
 
   // Punto 13: Signos y Síntomas
   setCampo("fecha inicio cuadro clinico_hora", datosObj.hora_inicio_sintomas);
@@ -563,7 +564,7 @@ export async function procesarFichaEpiLocalmente(datosObj) {
     setCampo("Fecha de hospitalizacion_mes_1er digito", fh.m1);
     setCampo("Fecha de hospitalizacion_mes_2do digito", fh.m2);
     setCampo("Fecha de hospitalizacion_año", fh.ano);
-    setCampo("Numero historia clinica", datosObj.hc_hosp);
+    setCampo("Numero historia clinica", datosObj.hc_hosp || datosObj.historia_clinica);
     setCampo("Servicio", datosObj.servicio_hosp);
     setCampo("Nombre del hospital donde fue hospitalizado", datosObj.nombre_hospital, { centrado: true, negrita: true });
     setCheck("Ingreso a UCI_si", uciUp === "SI");
@@ -602,42 +603,44 @@ export async function procesarFichaEpiLocalmente(datosObj) {
   ];
   for (let i = 0; i < mapaVacunasP1.length; i++) {
     const [keyVac, pdfVac] = mapaVacunasP1[i];
-    setCheck(pdfVac, datosObj[keyVac] === true);
+    setCheck(pdfVac, vacUp === "SI" && datosObj[keyVac] === true);
   }
 
   // Desambiguación por coordenada X para los dos campos llamados "vacuna_ DT" en Página 1:
   // x=151.51 corresponde a DT pediátrica (datosObj.dt) y x=268.53 corresponde a dT adulto (datosObj.dt_adulto)
-  for (let i = 0; i < vacunaDtFields.length; i++) {
-    const fDt = vacunaDtFields[i];
-    try {
-      const rect = fDt.acroField.getWidgets()[0].getRectangle();
-      if (rect.x < 200 && datosObj.dt === true) marcarWidget(fDt);
-      else if (rect.x >= 200 && datosObj.dt_adulto === true) marcarWidget(fDt);
-    } catch (e) {}
-  }
-
-  setCampo("vacuna_otras", datosObj.otras_vacunas, { centrado: true, negrita: true });
-  setCampo("Fecha ultima dosis_dia_primer dia", fv.d1);
-  setCampo("Fecha ultima dosis_dia_segundo dia", fv.d2);
-  setCampo("Fecha ultima dosis_mes_primer dia", fv.m1);
-  setCampo("Fecha ultima dosis_mes_segundo dia", fv.m2);
-  setCampo("Fecha ultima dosis_año", fv.ano);
-
-  const numDosisStr = up(datosObj.num_dosis);
-  if (numDosisStr) {
-    if (numDosisStr.length === 1) {
-      setCampo("numero de dodis vacuna recibidas_primer digito", "0");
-      setCampo("numero de dodis vacuna recibidas_segundo digito", numDosisStr);
-    } else {
-      setCampo("numero de dodis vacuna recibidas_primer digito", numDosisStr[0]);
-      setCampo("numero de dodis vacuna recibidas_segundo digito", numDosisStr[1]);
+  if (vacUp === "SI") {
+    for (let i = 0; i < vacunaDtFields.length; i++) {
+      const fDt = vacunaDtFields[i];
+      try {
+        const rect = fDt.acroField.getWidgets()[0].getRectangle();
+        if (rect.x < 200 && datosObj.dt === true) marcarWidget(fDt);
+        else if (rect.x >= 200 && datosObj.dt_adulto === true) marcarWidget(fDt);
+      } catch (e) {}
     }
-  }
 
-  const fInfoUp = up(datosObj.fuente_info);
-  setCheck("fuente de informacion vacunas_ tarjeta vacunacion", fInfoUp.includes("TARJETA"));
-  setCheck("fuente de informacion vacunas_ registro servicio salud", fInfoUp.includes("REGISTRO"));
-  setCheck("fuente de informacion vacunas_ verbal", fInfoUp === "VERBAL");
+    setCampo("vacuna_otras", datosObj.otras_vacunas, { centrado: true, negrita: true });
+    setCampo("Fecha ultima dosis_dia_primer dia", fv.d1);
+    setCampo("Fecha ultima dosis_dia_segundo dia", fv.d2);
+    setCampo("Fecha ultima dosis_mes_primer dia", fv.m1);
+    setCampo("Fecha ultima dosis_mes_segundo dia", fv.m2);
+    setCampo("Fecha ultima dosis_año", fv.ano);
+
+    const numDosisStr = up(datosObj.num_dosis);
+    if (numDosisStr) {
+      if (numDosisStr.length === 1) {
+        setCampo("numero de dodis vacuna recibidas_primer digito", "0");
+        setCampo("numero de dodis vacuna recibidas_segundo digito", numDosisStr);
+      } else {
+        setCampo("numero de dodis vacuna recibidas_primer digito", numDosisStr[0]);
+        setCampo("numero de dodis vacuna recibidas_segundo digito", numDosisStr[1]);
+      }
+    }
+
+    const fInfoUp = up(datosObj.fuente_info);
+    setCheck("fuente de informacion vacunas_ tarjeta vacunacion", fInfoUp.includes("TARJETA"));
+    setCheck("fuente de informacion vacunas_ registro servicio salud", fInfoUp.includes("REGISTRO"));
+    setCheck("fuente de informacion vacunas_ verbal", fInfoUp === "VERBAL");
+  }
 
   // Puntos 24 a 26: Antecedentes de Exposición / Conflicto con
   setCheck("antecedentes de conflicto con_ animal", !expNinguno && Boolean(datosObj.exp_animal_vivo || datosObj.exp_animal_muerto));

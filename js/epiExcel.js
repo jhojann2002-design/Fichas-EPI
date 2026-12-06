@@ -587,7 +587,8 @@ async function procesarFichaEpiExcelZambrano(datosObj) {
     const dirPartsS2 = splitDireccion(datosObj.direccion, 55);
     setCellValue(d2, 'G23', up(dirPartsS2.l1));
     setCellValue(d2, 'G24', up(dirPartsS2.l2 || datosObj.parroquia_residencia));
-    setCellValue(d2, 'J26', up(datosObj.nombre_madre));
+    const repNomZambrano = up(datosObj.nombre_madre) || [up(datosObj.rep_primer_apellido), up(datosObj.rep_segundo_apellido), up(datosObj.rep_primer_nombre), up(datosObj.rep_segundo_nombre)].filter(Boolean).join(' ');
+    setCellValue(d2, 'J26', repNomZambrano);
 
     setCellValue(d2, 'P28', datosObj.hora_inicio_sintomas || '');
     setCellValue(d2, 'R28', fsDig.dia ? fsDig.dia.padStart(2, '0') : '');
@@ -646,7 +647,7 @@ async function procesarFichaEpiExcelZambrano(datosObj) {
     setCellValue(d2, 'Q57', hospSi && fhDig.dia ? fhDig.dia.padStart(2, '0') : '');
     setCellValue(d2, 'S57', hospSi && fhDig.mes ? fhDig.mes.padStart(2, '0') : '');
     setCellValue(d2, 'U57', hospSi ? fhDig.ano : '');
-    setCellValue(d2, 'Y57', hospSi ? up(datosObj.hc_hosp) : '');
+    setCellValue(d2, 'Y57', hospSi ? (up(datosObj.hc_hosp) || up(datosObj.historia_clinica)) : '');
     setCellValue(d2, 'AC57', hospSi ? up(datosObj.servicio_hosp) : '');
     setCellValue(d2, 'F60', hospSi ? up(datosObj.nombre_hospital) : '');
     setCellValue(d2, 'W60', (hospSi && up(datosObj.ingreso_uci) === 'SI') ? 'X' : '');
@@ -669,15 +670,15 @@ async function procesarFichaEpiExcelZambrano(datosObj) {
       Q68: 'srp', U68: 'varicela', AA68: 'neumococo_poli'
     };
     Object.entries(mapVacS2).forEach(([cRef, k]) => {
-      setCellValue(d2, cRef, datosObj[k] ? 'X' : '');
+      setCellValue(d2, cRef, (vacUp === 'SI' && datosObj[k]) ? 'X' : '');
     });
-    setCellValue(d2, 'AC68', datosObj.otras_vacunas ? `OTRAS: ${up(datosObj.otras_vacunas)}` : 'otras____');
-    setCellValue(d2, 'E70', fvDig.dia ? fvDig.dia.padStart(2, '0') : '');
-    setCellValue(d2, 'G70', fvDig.mes ? fvDig.mes.padStart(2, '0') : '');
-    setCellValue(d2, 'I70', fvDig.ano);
+    setCellValue(d2, 'AC68', (vacUp === 'SI' && datosObj.otras_vacunas) ? `OTRAS: ${up(datosObj.otras_vacunas)}` : 'otras____');
+    setCellValue(d2, 'E70', (vacUp === 'SI' && fvDig.dia) ? fvDig.dia.padStart(2, '0') : '');
+    setCellValue(d2, 'G70', (vacUp === 'SI' && fvDig.mes) ? fvDig.mes.padStart(2, '0') : '');
+    setCellValue(d2, 'I70', vacUp === 'SI' ? fvDig.ano : '');
 
     // Punto 22: No. de dosis recibidas tiene 2 casillas de 1 dígito (Y70 y Z70)
-    const numDosisStr = up(datosObj.num_dosis);
+    const numDosisStr = vacUp === 'SI' ? up(datosObj.num_dosis) : '';
     if (numDosisStr) {
       if (numDosisStr.length === 1) {
         setCellValue(d2, 'Y70', '0');
@@ -691,7 +692,7 @@ async function procesarFichaEpiExcelZambrano(datosObj) {
       setCellValue(d2, 'Z70', '');
     }
 
-    const fInfoUp = up(datosObj.fuente_info);
+    const fInfoUp = vacUp === 'SI' ? up(datosObj.fuente_info) : '';
     setCellValue(d2, 'N72', fInfoUp.includes('TARJETA') ? 'X' : '');
     setCellValue(d2, 'S72', fInfoUp.includes('REGISTRO') ? 'X' : '');
     setCellValue(d2, 'Y72', fInfoUp === 'VERBAL' ? 'X' : '');
@@ -1122,7 +1123,7 @@ async function procesarFichaEpiExcelGeneral(datosObj) {
     setCellValue(d2, 'Q60', hospSi ? ctx.fh.diaPad : '');
     setCellValue(d2, 'T60', hospSi ? ctx.fh.mesPad : '');
     setCellValue(d2, 'W60', hospSi ? ctx.fh.ano : '');
-    setCellValue(d2, 'AB60', hospSi ? up(datosObj.hc_hosp) : '');
+    setCellValue(d2, 'AB60', hospSi ? ctx.hcEfectiva : '');
     setCellValue(d2, 'AH60', hospSi ? up(datosObj.servicio_hosp) : '');
     setCellValue(d2, 'H63', hospSi ? up(datosObj.nombre_hospital) : '');
     setCellValue(d2, 'X63', (hospSi && ctx.redPrivUp === 'SI') ? 'X' : '');
@@ -1148,17 +1149,17 @@ async function procesarFichaEpiExcelGeneral(datosObj) {
       O71: 'srp', T71: 'varicela', AG71: 'neumococo_poli'
     };
     Object.entries(mapVacGen).forEach(([cRef, k]) => {
-      setCellValue(d2, cRef, datosObj[k] ? 'X' : '');
+      setCellValue(d2, cRef, (vacUp === 'SI' && datosObj[k]) ? 'X' : '');
     });
-    const otrasVacTxt = up(datosObj.otras_vacunas);
+    const otrasVacTxt = vacUp === 'SI' ? up(datosObj.otras_vacunas) : '';
     setCellValue(d2, 'AJ71', '');
     setCellValue(d2, 'AK71', otrasVacTxt);
-    setCellValue(d2, 'J73', ctx.fv.diaPad);
-    setCellValue(d2, 'M73', ctx.fv.mesPad);
-    setCellValue(d2, 'P73', ctx.fv.ano);
-    setCellValue(d2, 'AG73', up(datosObj.num_dosis));
+    setCellValue(d2, 'J73', vacUp === 'SI' ? ctx.fv.diaPad : '');
+    setCellValue(d2, 'M73', vacUp === 'SI' ? ctx.fv.mesPad : '');
+    setCellValue(d2, 'P73', vacUp === 'SI' ? ctx.fv.ano : '');
+    setCellValue(d2, 'AG73', vacUp === 'SI' ? up(datosObj.num_dosis) : '');
 
-    const fInfoUp = up(datosObj.fuente_info);
+    const fInfoUp = vacUp === 'SI' ? up(datosObj.fuente_info) : '';
     setCellValue(d2, 'P76', fInfoUp.includes('TARJETA') ? 'X' : '');
     setCellValue(d2, 'AB76', fInfoUp.includes('REGISTRO') ? 'X' : '');
     setCellValue(d2, 'AH76', fInfoUp === 'VERBAL' ? 'X' : '');

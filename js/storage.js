@@ -6,8 +6,10 @@ import {
   toggleExposicion, validarProcedenciaAgua, toggleDondeEnfermos, toggleDondeEnfermosOtro,
   toggleLaboratorio, forzarCalculoDias,
   toggleFormularioTB, revisarCie10ParaTB, toggleServiciosTB, toggleCondicionesEspeciales, toggleCaracterizarSignos,
-  sincronizarCopiasTB, actualizarFormatoSegunEstablecimiento, toggleModuloEsavi, toggleModuloHepatitis
+  sincronizarCopiasTB, actualizarFormatoSegunEstablecimiento, toggleModuloEsavi, toggleModuloHepatitis,
+  sincronizarNombreMadreYContacto
 } from './formLogic.js';
+import { dividirNombreEnCuatro } from './epiUtils.js';
 
 let saveTimeout;
 let isInitializing = true; // Bandera para evitar autoguardados durante la carga inicial o cambio de formulario
@@ -56,7 +58,9 @@ export function saveFormData(modoExplicito) {
         lugar: tr.querySelector('.c-lugar')?.value || '',
         enfermo: tr.querySelector('.c-enfermo')?.value || '',
         fecha: tr.querySelector('.c-fecha')?.value || '',
-        obs: tr.querySelector('.c-obs')?.value || ''
+        obs: tr.querySelector('.c-obs')?.value || '',
+        es_representante: tr.dataset.esRepresentante === 'true',
+        rep_rel_source: tr.dataset.repRelSource || ''
       });
     });
     data.contactos = contacts;
@@ -126,6 +130,8 @@ function resetearCamposBaseEnDOM(modo) {
   } else {
     const medCargo = document.getElementById('medico_cargo');
     if (medCargo && !medCargo.value) medCargo.value = 'MEDICO';
+    const hiddenMadre = document.getElementById('nombre_madre');
+    if (hiddenMadre) hiddenMadre.value = '';
     toggleModuloEsavi();
     toggleModuloHepatitis();
     actualizarFormatoSegunEstablecimiento();
@@ -310,6 +316,20 @@ export function loadFormData(modoExplicito = null, desdeCambioModo = false) {
       }
     });
 
+    if (modo === 'epi' && !data.rep_primer_apellido && !data.rep_segundo_apellido && !data.rep_primer_nombre && !data.rep_segundo_nombre && data.nombre_madre) {
+      const partesRep = dividirNombreEnCuatro(data.nombre_madre);
+      const mapRep = {
+        rep_primer_apellido: partesRep.ape1,
+        rep_segundo_apellido: partesRep.ape2,
+        rep_primer_nombre: partesRep.nom1,
+        rep_segundo_nombre: partesRep.nom2
+      };
+      Object.entries(mapRep).forEach(([id, val]) => {
+        const el = document.getElementById(id);
+        if (el) el.value = val;
+      });
+    }
+
     if (modo === 'epi' && data.diagnostico_cie10 && window.tomSelectCie10) {
       window.tomSelectCie10.setValue(data.diagnostico_cie10, true);
     }
@@ -379,7 +399,7 @@ export function loadFormData(modoExplicito = null, desdeCambioModo = false) {
 
       const isHospYes = document.getElementById('hospitalizado').value === 'SI';
       toggleElementos([
-        document.getElementById('fecha_hosp'), document.getElementById('hc_hosp'),
+        document.getElementById('fecha_hosp'),
         document.getElementById('nombre_hospital'), document.getElementById('servicio_hosp'),
         document.getElementById('hospital_red_privada'), document.getElementById('ingreso_uci')
       ], isHospYes);
@@ -421,6 +441,9 @@ export function loadFormData(modoExplicito = null, desdeCambioModo = false) {
         listaContactos.forEach((c, index) => agregarContactoRestaurado(c, index === 0));
       } else {
         agregarContacto();
+      }
+      if (document.getElementById('rep_en_contactos')?.checked || document.getElementById('nombre_madre')?.value || document.getElementById('rep_primer_apellido')?.value) {
+        sincronizarNombreMadreYContacto();
       }
       const inpDiagDef = document.getElementById('diagnostico_def');
       if (inpDiagDef) inpDiagDef.value = '';
