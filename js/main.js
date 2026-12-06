@@ -65,11 +65,14 @@ inicializarCheckboxes();
 // FILTROS DE INPUTS (MAYÚSCULAS Y NÚMEROS)
 // ==========================================
 document.addEventListener('input', function(e) {
-  if (e.target.tagName === 'INPUT' && (e.target.type === 'text' || e.target.type === 'textarea')) {
+  if ((e.target.tagName === 'INPUT' && e.target.type === 'text') || e.target.tagName === 'TEXTAREA') {
     if (!e.target.classList.contains('decimal-input')) {
-        let start = e.target.selectionStart; let end = e.target.selectionEnd;
-        e.target.value = e.target.value.toUpperCase();
-        try { e.target.setSelectionRange(start, end); } catch(err) {}
+        const upper = e.target.value.toUpperCase();
+        if (e.target.value !== upper) {
+          let start = e.target.selectionStart; let end = e.target.selectionEnd;
+          e.target.value = upper;
+          try { e.target.setSelectionRange(start, end); } catch(err) {}
+        }
     }
   }
   if ((e.target.type === 'tel' || e.target.classList.contains('numeric-input')) && !e.target.classList.contains('decimal-input')) {
@@ -88,6 +91,16 @@ document.addEventListener('paste', function(e) {
   }
   if (e.target.classList.contains('decimal-input')) {
     setTimeout(() => { e.target.value = e.target.value.replace(/[^\d.,]/g, ''); }, 0);
+  }
+  if (((e.target.tagName === 'INPUT' && e.target.type === 'text') || e.target.tagName === 'TEXTAREA') && !e.target.classList.contains('decimal-input')) {
+    setTimeout(() => {
+      const upper = e.target.value.toUpperCase();
+      if (e.target.value !== upper) {
+        let start = e.target.selectionStart; let end = e.target.selectionEnd;
+        e.target.value = upper;
+        try { e.target.setSelectionRange(start, end); } catch(err) {}
+      }
+    }, 0);
   }
 });
 

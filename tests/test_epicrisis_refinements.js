@@ -297,4 +297,48 @@ assert(
 );
 console.log('✓ PASS: Dark mode text visibility resolved across all sections G to J');
 
+// 13. AS400 split-word repair (REF IERE, CANT ON, column wraps, arbitrary Spanish/clinical words) and negative protections
+assert.strictEqual(
+  limpiarTestFn('PACIENTE QUE REF IERE DOLOR EN CANT ON PORTOVIEJO.'),
+  'PACIENTE QUE REFIERE DOLOR EN CANTON PORTOVIEJO.',
+  'limpiarTextoAS400 must join split words like REF IERE and CANT ON'
+);
+assert.strictEqual(
+  limpiarTestFn('RESIDENTE DEL CANT\nON PORTOVIEJO CON HIPERTENS\nION ARTERIAL QUE REF\nIERE FIE\nBRE Y ACUD\nE A EMERGENC\nIA PARA ECOGRAF\nIA.'),
+  'RESIDENTE DEL CANTON PORTOVIEJO CON HIPERTENSION ARTERIAL QUE REFIERE FIEBRE Y ACUDE A EMERGENCIA PARA ECOGRAFIA.',
+  'limpiarTextoAS400 must repair words split across AS400 column newlines'
+);
+assert.strictEqual(
+  limpiarTestFn('HO SP IT AL CON TRATA MIENTO DE CEFT RIAXONA, PARACE TAMOL, NEURO CIRUGIA Y SOLU CIONA ZAP ATO.'),
+  'HOSPITAL CON TRATAMIENTO DE CEFTRIAXONA, PARACETAMOL, NEUROCIRUGIA Y SOLUCIONA ZAPATO.',
+  'limpiarTextoAS400 must repair multi-part and phonotactically split words'
+);
+const negPhrases = [
+  'TOMAR LA TA CADA 4 HORAS',
+  'CON TACTO RECTAL Y CON FIN DE DESCARTAR',
+  '1 L A 2 L CON VITAMINA A NORMAL',
+  'PACIENTE MANUEL DEMERA QUIROZ Y DR CHANCAY'
+];
+for (const phrase of negPhrases) {
+  assert.strictEqual(limpiarTestFn(phrase), phrase, `limpiarTextoAS400 must NOT merge valid separate tokens: ${phrase}`);
+}
+console.log('✓ PASS: AS400 split-word repair verified for REF IERE, CANT ON, line wraps, and safe non-merge guards');
+
+// 14. Epicrisis uppercase parity across web textareas and exports
+assert(
+  mainJs.includes("e.target.tagName === 'TEXTAREA'"),
+  'main.js input/paste filter must convert TEXTAREA values to uppercase matching CSS'
+);
+assert(
+  epicrisisCode.includes("const limpio = limpiarTextoAS400(original).toUpperCase()"),
+  'limpiarTextoAS400EnTextarea must uppercase cleaned text in DOM'
+);
+assert(
+  epicrisisCode.includes("d.cuadro_clinico = getVal('epicrisis_cuadro_clinico').toUpperCase()") &&
+  epicrisisCode.includes("setCellValue(xmlDoc, 'A9', (d.cuadro_clinico || '').toUpperCase())") &&
+  epicrisisCode.includes("setTextField('resumen cuadro clinico', (d.cuadro_clinico || '').toUpperCase()"),
+  'Epicrisis collection, Excel, and PDF must force uppercase across all clinical narrative fields'
+);
+console.log('✓ PASS: Epicrisis enforces uppercase across web textareas, collection, Excel, and PDF exports');
+
 console.log('\nAll Epicrisis Refinement Tests Passed Successfully!');

@@ -461,9 +461,14 @@ async function runTests() {
   assert.ok(boxesObj.p2.Q38[3] >= 12, 'EPI-1 Q38 Diagnóstico inicial conserva altura suficiente');
   assert.ok(boxesObj.p0.K6[2] >= 145 && boxesObj.p0.G63[2] >= 145, 'K6 Unidad que investiga y G63 Hospital ampliados');
   assert.ok(boxesObj.p2.Q20[2] >= 26, 'EPI-1 Q20 Año fecha nacimiento ampliado a doble columna');
+  assert.ok(boxesObj.p0.I20[3] >= 18, 'Anverso I20 Dirección exacta ampliado a doble fila (I20:AM21)');
+  assert.ok(boxesObj.p2.E29[2] >= 235 && boxesObj.p2.E29[3] >= 24, 'EPI-1 E29 Dir. exacta ampliado en ancho (E29:T29) y altura para 3-4 líneas');
+  assert.ok(boxesObj.p2.E33[3] >= 22 && boxesObj.p2.X29 && !boxesObj.p2.V29, 'EPI-1 E33 ampliado en altura y teléfono movido a X29');
   assert.ok(epiPdfGen.includes('drawLines('), 'epiPdfGeneral.js ajusta párrafos por ancho real de fuente PDF');
   assert.strictEqual(matchCellVal(s1NoVac, 'G24'), 'DE LA CRUZ', 'EPI-1 G24 conserva segundo apellido compuesto');
-  assert.ok(s1NoVac.includes('ref="E33:AB33"') && s1NoVac.includes('ref="Q20:R20"'), 'Plantilla EPI-1 tiene E33:AB33 y Q20:R20 expandidos');
+  assert.ok(s1NoVac.includes('ref="E33:AB33"') && s1NoVac.includes('ref="Q20:R20"') && s1NoVac.includes('ref="E29:T29"'), 'Plantilla EPI-1 tiene E29:T29, E33:AB33 y Q20:R20 expandidos');
+  assert.ok(s2NoVac.includes('ref="I20:AM21"'), 'Plantilla Anverso tiene I20:AM21 expandido para dirección larga');
+  assert.strictEqual(matchCellVal(s1NoVac, 'X29'), '0991234567', 'EPI-1 X29 recibe teléfono tras ampliar E29:T29');
 
   // Validar lugar probable de infección (en blanco al viajar salvo DOMICILIO o MANUAL) y no rojo en M38
   const ctxViajeAuto = utils.prepararContextoEpiGeneral({ ...datosGeneral, realizo_viaje: 'SI', lugar_viaje: 'NAPO' });

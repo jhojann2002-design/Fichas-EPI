@@ -33,10 +33,12 @@ export function splitDireccion(dir, maxChars = 45) {
   if (!dir) return { l1: '', l2: '' };
   const str = String(dir).trim();
   if (str.length <= maxChars) return { l1: str, l2: '' };
-  let breakPoint = str.lastIndexOf(' ', maxChars);
-  if (breakPoint <= 0 || breakPoint < maxChars * 0.4) {
-    breakPoint = str.indexOf(' ', maxChars);
-    if (breakPoint === -1) breakPoint = maxChars;
+  // Para direcciones muy largas (>1.8x), equilibrar ambas líneas para evitar texto diminuto en línea 2
+  const targetBreak = str.length > maxChars * 1.8 ? Math.ceil(str.length / 2) : maxChars;
+  let breakPoint = str.lastIndexOf(' ', targetBreak);
+  if (breakPoint <= 0 || breakPoint < targetBreak * 0.4) {
+    breakPoint = str.indexOf(' ', targetBreak);
+    if (breakPoint === -1) breakPoint = targetBreak;
   }
   const l1 = str.substring(0, breakPoint).trim();
   const l2 = str.substring(breakPoint).trim();

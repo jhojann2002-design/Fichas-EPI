@@ -905,7 +905,7 @@ async function procesarFichaEpiExcelGeneral(datosObj) {
     setCellValue(d1, 'Q27', ctx.cantRes);
     setCellValue(d1, 'U27', ctx.parrRes);
     setCellValue(d1, 'E29', ctx.dirCompletaRes);
-    setCellValue(d1, 'V29', datosObj.telefono || '');
+    setCellValue(d1, 'X29', datosObj.telefono || '');
 
     setCellValue(d1, 'G31', ctx.paisProb);
     setCellValue(d1, 'K31', ctx.provProb);
