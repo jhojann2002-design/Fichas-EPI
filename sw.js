@@ -1,5 +1,5 @@
 // Service Worker para Fichas EPI - Capacidad Offline y PWA
-const CACHE_NAME = 'fichas-epi-cache-v51';
+const CACHE_NAME = 'fichas-epi-cache-v52';
 
 const STATIC_ASSETS = [
   './',
@@ -52,7 +52,9 @@ const EXTERNAL_ASSETS = [
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then(async (cache) => {
-      await cache.addAll(STATIC_ASSETS);
+      await Promise.all(
+        STATIC_ASSETS.map((assetUrl) => cache.add(new Request(assetUrl, { cache: 'reload' })))
+      );
       await Promise.allSettled(
         EXTERNAL_ASSETS.map((url) =>
           fetch(url, { mode: 'cors' })
@@ -83,10 +85,34 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
+  // Archivos locales de la app: Network-First con respaldo offline en caché
+  if (url.origin === self.location.origin) {
+    event.respondWith(
+      fetch(event.request, { cache: 'no-cache' })
+        .then((networkResponse) => {
+          if (networkResponse && networkResponse.status === 200) {
+            const responseToCache = networkResponse.clone();
+            caches.open(CACHE_NAME).then((cache) => {
+              cache.put(event.request, responseToCache);
+            });
+          }
+          return networkResponse;
+        })
+        .catch(async () => {
+          const cached = await caches.match(event.request);
+          if (cached) return cached;
+          if (event.request.mode === 'navigate') {
+            return caches.match('./index.html');
+          }
+        })
+    );
+    return;
+  }
+
+  // Librerías CDN externas: Cache-First con actualización en segundo plano
   event.respondWith(
     caches.match(event.request).then((cachedResponse) => {
       if (cachedResponse) {
-        // En segundo plano actualizamos la caché si hay red
         fetch(event.request).then((networkResponse) => {
           if (networkResponse && (networkResponse.status === 200 || networkResponse.type === 'opaque')) {
             caches.open(CACHE_NAME).then((cache) => cache.put(event.request, networkResponse));
@@ -95,7 +121,6 @@ self.addEventListener('fetch', (event) => {
         return cachedResponse;
       }
 
-      // Si no estaba en caché, buscar en red y cachear respuestas válidas (incluso opaque de CDNs)
       return fetch(event.request).then((networkResponse) => {
         if (!networkResponse || (networkResponse.status !== 200 && networkResponse.type !== 'opaque')) {
           return networkResponse;
@@ -105,11 +130,6 @@ self.addEventListener('fetch', (event) => {
           cache.put(event.request, responseToCache);
         });
         return networkResponse;
-      }).catch(() => {
-        // Fallback básico para navegación si no hay red
-        if (event.request.mode === 'navigate') {
-          return caches.match('./index.html');
-        }
       });
     })
   );

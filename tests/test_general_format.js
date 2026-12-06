@@ -455,6 +455,11 @@ async function runTests() {
   assert.strictEqual(matchCellVal(s2NoVac, 'AB60'), 'HC-998877', 'AB60 usa historia_clinica automáticamente al hospitalizar');
   assert.strictEqual(matchCellVal(s2NoVac, 'AH76'), '', 'No marca Verbal (AH76) cuando antecedente_vacunal es NO');
   assert.strictEqual(matchCellVal(s2NoVac, 'D69'), '', 'No marca vacunas cuando antecedente_vacunal es NO');
+  assert.strictEqual(matchCellVal(s2NoVac, 'AG126'), 'FIEBRE Y TOS DIA 1', 'Contactos Observaciones ampliada en AG126');
+  assert.ok(s2NoVac.includes('ref="AE124:AF125"') && s2NoVac.includes('ref="AG124:AM125"'), 'Contactos Fecha angosta (AE:AF) y Observaciones ancha (AG:AM)');
+  assert.ok(boxesObj.p1.AG126[2] > boxesObj.p1.AE126[2] * 2, 'En PDF Observaciones de contactos mide más del doble que Fecha');
+  assert.ok(boxesObj.p2.Q38[3] >= 12, 'EPI-1 Q38 Diagnóstico inicial conserva altura suficiente');
+  assert.ok(epiPdfGen.includes('drawLines('), 'epiPdfGeneral.js ajusta párrafos por ancho real de fuente PDF');
   assert.strictEqual(matchCellVal(s1NoVac, 'G24'), 'DE LA CRUZ', 'EPI-1 G24 conserva segundo apellido compuesto');
   assert.ok(s1NoVac.includes('ref="E33:AB33"'), 'Plantilla EPI-1 tiene E33:AB33 expandido a ancho completo');
 

@@ -1086,7 +1086,7 @@ async function procesarFichaEpiExcelGeneral(datosObj) {
 
     // 15. Caracterizar el/los signos/síntomas (C40..C49)
     const caracTxt = up(datosObj.aplica_caracterizar_signos) === 'SI' ? up(datosObj.caracterizar_signos) : '';
-    const caracLineas = envolverLineasEstricto(caracTxt, 10, 95);
+    const caracLineas = envolverLineasEstricto(caracTxt, 10, 88);
     for (let i = 0; i < 10; i++) {
       setCellValue(d2, `C${40 + i}`, caracLineas[i] || '');
     }
@@ -1279,7 +1279,7 @@ async function procesarFichaEpiExcelGeneral(datosObj) {
       up(datosObj.obs_epidemiologicas),
       ctx.hepAplica ? up(datosObj.hep_otros_txt) : ''
     ].filter(Boolean).join(' | ');
-    const factLineas = envolverLineasEstricto(partesFactores, 6, 102);
+    const factLineas = envolverLineasEstricto(partesFactores, 6, 92);
     for (let i = 0; i < 6; i++) {
       setCellValue(d2, `C${117 + i}`, factLineas[i] || '');
     }
@@ -1302,7 +1302,7 @@ async function procesarFichaEpiExcelGeneral(datosObj) {
       setCellValue(d2, `AC${r2}`, enfermoSi ? 'X' : '');
       setCellValue(d2, `AD${r2}`, (hasNom && !enfermoSi) ? 'X' : '');
       setCellValue(d2, `AE${r2}`, enfermoSi ? (c.fecha || '') : '');
-      setCellValue(d2, `AI${r2}`, enfermoSi ? up(c.obs) : '');
+      setCellValue(d2, `AG${r2}`, enfermoSi ? up(c.obs) : '');
     }
 
     // V. Laboratorio (39-42)
