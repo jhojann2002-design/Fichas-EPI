@@ -7,7 +7,7 @@ import {
   toggleLaboratorio, forzarCalculoDias,
   toggleFormularioTB, revisarCie10ParaTB, toggleServiciosTB, toggleCondicionesEspeciales, toggleCaracterizarSignos,
   sincronizarCopiasTB, actualizarFormatoSegunEstablecimiento, toggleModuloEsavi, toggleModuloHepatitis,
-  sincronizarNombreMadreYContacto
+  sincronizarNombreMadreYContacto, toggleLugarProbable
 } from './formLogic.js';
 import { dividirNombreEnCuatro } from './epiUtils.js';
 
@@ -262,6 +262,7 @@ function resetearCamposBaseEnDOM(modo) {
     sincronizarCopiasTB('2');
     revisarCie10ParaTB('');
     toggleFormularioTB(true);
+    toggleLugarProbable();
   }
 
   window.actualizarBadgeEdad?.();
@@ -410,6 +411,7 @@ export function loadFormData(modoExplicito = null, desdeCambioModo = false) {
 
       const isViajeSi = document.getElementById('realizo_viaje').value === 'SI';
       toggleElementos([document.getElementById('lugar_viaje'), document.getElementById('fecha_desde'), document.getElementById('fecha_hasta')], isViajeSi);
+      toggleLugarProbable();
 
       toggleElementos([document.getElementById('especificar_comor')], document.getElementById('comorbilidades').value === 'SI');
       

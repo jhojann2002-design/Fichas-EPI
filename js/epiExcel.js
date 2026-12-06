@@ -1027,7 +1027,7 @@ async function procesarFichaEpiExcelGeneral(datosObj) {
 
     // --- ANVERSO ---
     setCellValue(d2, 'V4', up(datosObj.diagnostico_cie10));
-    setCellValue(d2, 'N6', ctx.estabUp);
+    setCellValue(d2, 'K6', ctx.estabUp);
     setCellValue(d2, 'AC6', ctx.fa.diaPad);
     setCellValue(d2, 'AF6', ctx.fa.mesPad);
     setCellValue(d2, 'AJ6', ctx.fa.ano);
@@ -1125,7 +1125,7 @@ async function procesarFichaEpiExcelGeneral(datosObj) {
     setCellValue(d2, 'W60', hospSi ? ctx.fh.ano : '');
     setCellValue(d2, 'AB60', hospSi ? ctx.hcEfectiva : '');
     setCellValue(d2, 'AH60', hospSi ? up(datosObj.servicio_hosp) : '');
-    setCellValue(d2, 'H63', hospSi ? up(datosObj.nombre_hospital) : '');
+    setCellValue(d2, 'G63', hospSi ? up(datosObj.nombre_hospital) : '');
     setCellValue(d2, 'X63', (hospSi && ctx.redPrivUp === 'SI') ? 'X' : '');
     setCellValue(d2, 'Z63', (hospSi && ctx.redPrivUp === 'NO') ? 'X' : '');
     setCellValue(d2, 'AG63', (hospSi && ctx.uciUp === 'SI') ? 'X' : '');

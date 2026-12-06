@@ -726,6 +726,45 @@
                 <label>Hasta:</label>
                 <input type="date" id="fecha_hasta" class="form-control save-state" disabled>
               </div>
+              <div class="col-12 solo-formato-general"><hr class="my-1" style="border-color: var(--apple-border);"></div>
+              <div class="col-12 col-md-7 solo-formato-general">
+                <label for="lugar_probable_modo">Lugar probable de infección (EPI-1 Individual):</label>
+                <select id="lugar_probable_modo" class="form-select save-state" onchange="toggleLugarProbable()">
+                  <option value="AUTO" selected>Automático (domicilio si no viajó / en blanco si viajó)</option>
+                  <option value="DOMICILIO">Mismo domicilio del paciente (casa)</option>
+                  <option value="BLANCO">Dejar en blanco</option>
+                  <option value="MANUAL">Ingresar manualmente otro lugar...</option>
+                </select>
+              </div>
+              <div class="col-12 col-md-5 solo-formato-general d-flex align-items-end">
+                <button type="button" id="btn_copiar_domicilio_probable" class="btn btn-outline-secondary btn-sm w-100" style="min-height: 44px; border-radius: 12px;" onclick="copiarDomicilioALugarProbable()">
+                  Copiar dirección de domicilio para editar
+                </button>
+              </div>
+              <div id="bloque_lugar_probable_manual" class="col-12 solo-formato-general" style="display: none;">
+                <div class="row g-3 mt-1">
+                  <div class="col-6 col-md-3">
+                    <label>País probable:</label>
+                    <input type="text" id="pais_probable" class="form-control lp-manual save-state" value="ECUADOR" disabled>
+                  </div>
+                  <div class="col-6 col-md-3">
+                    <label>Provincia probable:</label>
+                    <input type="text" id="prov_probable" class="form-control lp-manual save-state" disabled>
+                  </div>
+                  <div class="col-6 col-md-3">
+                    <label>Cantón probable:</label>
+                    <input type="text" id="canton_probable" class="form-control lp-manual save-state" disabled>
+                  </div>
+                  <div class="col-6 col-md-3">
+                    <label>Parroquia probable:</label>
+                    <input type="text" id="parroquia_probable" class="form-control lp-manual save-state" disabled>
+                  </div>
+                  <div class="col-12">
+                    <label>Dirección exacta probable:</label>
+                    <input type="text" id="dir_probable" class="form-control lp-manual save-state" disabled>
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
         </div>

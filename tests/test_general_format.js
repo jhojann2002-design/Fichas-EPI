@@ -353,7 +353,7 @@ async function runTests() {
   pass('Archivos de plantillas generales existen y están cacheados en sw.js');
 
   // 2. Verificar aislación SPPAT / Epicrisis y toggles por establecimiento
-  for (const fieldId of ['cedula_representante', 'medico_cargo', 'tiempo_tratamiento', 'quien_receto', 'hospital_red_privada', 'donde_enfermos_otro', 'esavi_aplica', 'hep_aplica', 'rep_primer_apellido', 'rep_segundo_apellido', 'rep_primer_nombre', 'rep_segundo_nombre', 'rep_relacion', 'rep_en_contactos']) {
+  for (const fieldId of ['cedula_representante', 'medico_cargo', 'tiempo_tratamiento', 'quien_receto', 'hospital_red_privada', 'donde_enfermos_otro', 'esavi_aplica', 'hep_aplica', 'rep_primer_apellido', 'rep_segundo_apellido', 'rep_primer_nombre', 'rep_segundo_nombre', 'rep_relacion', 'rep_en_contactos', 'lugar_probable_modo', 'pais_probable', 'prov_probable', 'canton_probable', 'parroquia_probable', 'dir_probable']) {
     assert.ok(html.includes(`id="${fieldId}"`), `Falta campo ${fieldId} en index.html`);
   }
   assert.ok(!html.includes('id="hc_hosp"'), 'hc_hosp redundante debe haberse eliminado de index.html');
@@ -459,9 +459,32 @@ async function runTests() {
   assert.ok(s2NoVac.includes('ref="AE124:AF125"') && s2NoVac.includes('ref="AG124:AM125"'), 'Contactos Fecha angosta (AE:AF) y Observaciones ancha (AG:AM)');
   assert.ok(boxesObj.p1.AG126[2] > boxesObj.p1.AE126[2] * 2, 'En PDF Observaciones de contactos mide más del doble que Fecha');
   assert.ok(boxesObj.p2.Q38[3] >= 12, 'EPI-1 Q38 Diagnóstico inicial conserva altura suficiente');
+  assert.ok(boxesObj.p0.K6[2] >= 145 && boxesObj.p0.G63[2] >= 145, 'K6 Unidad que investiga y G63 Hospital ampliados');
+  assert.ok(boxesObj.p2.Q20[2] >= 26, 'EPI-1 Q20 Año fecha nacimiento ampliado a doble columna');
   assert.ok(epiPdfGen.includes('drawLines('), 'epiPdfGeneral.js ajusta párrafos por ancho real de fuente PDF');
   assert.strictEqual(matchCellVal(s1NoVac, 'G24'), 'DE LA CRUZ', 'EPI-1 G24 conserva segundo apellido compuesto');
-  assert.ok(s1NoVac.includes('ref="E33:AB33"'), 'Plantilla EPI-1 tiene E33:AB33 expandido a ancho completo');
+  assert.ok(s1NoVac.includes('ref="E33:AB33"') && s1NoVac.includes('ref="Q20:R20"'), 'Plantilla EPI-1 tiene E33:AB33 y Q20:R20 expandidos');
+
+  // Validar lugar probable de infección (en blanco al viajar salvo DOMICILIO o MANUAL) y no rojo en M38
+  const ctxViajeAuto = utils.prepararContextoEpiGeneral({ ...datosGeneral, realizo_viaje: 'SI', lugar_viaje: 'NAPO' });
+  assert.strictEqual(ctxViajeAuto.cantProb, '', 'AUTO con viaje SI deja Cantón probable en blanco (no pone lugar_viaje)');
+  assert.strictEqual(ctxViajeAuto.dirProb, '', 'AUTO con viaje SI deja Dirección probable en blanco');
+  const ctxViajeCasa = utils.prepararContextoEpiGeneral({ ...datosGeneral, realizo_viaje: 'SI', lugar_viaje: 'NAPO', lugar_probable_modo: 'DOMICILIO' });
+  assert.strictEqual(ctxViajeCasa.cantProb, 'PORTOVIEJO', 'DOMICILIO con viaje SI copia domicilio del paciente');
+  assert.strictEqual(ctxViajeCasa.provProb, 'MANABI');
+  const ctxManual = utils.prepararContextoEpiGeneral({
+    ...datosGeneral, realizo_viaje: 'SI', lugar_probable_modo: 'MANUAL',
+    pais_probable: 'ECUADOR', prov_probable: 'PICHINCHA', canton_probable: 'QUITO', parroquia_probable: 'IÑAQUITO', dir_probable: 'AV. AMAZONAS'
+  });
+  assert.strictEqual(ctxManual.cantProb, 'QUITO');
+  assert.strictEqual(ctxManual.dirProb, 'AV. AMAZONAS - IÑAQUITO');
+  const stylesXml = readZipSheet('/tmp/filled_no_vac_gen.xlsx', 'xl/styles.xml');
+  const m38Style = s1NoVac.match(/<c r="M38" s="(\d+)"/);
+  assert.ok(m38Style, 'Celda M38 existe en EPI-1');
+  const xfList = stylesXml.match(/<cellXfs[^>]*>([\s\S]*?)<\/cellXfs>/)?.[1].match(/<xf [^>]+>/g) || [];
+  const m38FontId = xfList[parseInt(m38Style[1], 10)]?.match(/fontId="(\d+)"/)?.[1];
+  const fontList = stylesXml.match(/<fonts[^>]*>([\s\S]*?)<\/fonts>/)?.[1].match(/<font>[\s\S]*?<\/font>/g) || [];
+  assert.ok(!fontList[parseInt(m38FontId, 10)]?.includes('FFFF0000'), 'M38 Diagnóstico inicial ya no es rojo');
 
   const bufNoVacZam = Buffer.from(await (await excel.procesarFichaEpiExcelLocalmente({
     ...datosNuevoRepYNoVac,
@@ -472,7 +495,99 @@ async function runTests() {
   assert.strictEqual(matchCellVal(s2Zam, 'Y57'), 'HC-998877', 'Zambrano Y57 usa historia_clinica al hospitalizar');
   assert.strictEqual(matchCellVal(s2Zam, 'Y72'), '', 'Zambrano Y72 no marca Verbal cuando antecedente_vacunal es NO');
   assert.ok(epiExcelJs.includes('vacUp === \'SI\'') && epiPdf.includes('vacUp === "SI"'), 'Exporters protegen fuente_info y vacunas con vacUp === SI');
-  pass('Regresiones críticas (HC hosp automática, fuente_info solo SI, rep separado compuesto, E33:AB33) verificadas');
+
+  // Validar que sincronizarContactoRepresentante solo use parroquia (sin dirección completa ni teléfono)
+  const vm = require('vm');
+  const makeRow = (initialDir = '') => {
+    const els = {
+      '.c-nombre': { value: '' },
+      '.c-edad': { value: '' },
+      '.c-sexo': { value: '', selectedIndex: 0 },
+      '.c-relacion': { value: '', innerHTML: '', appendChild() {}, selectedIndex: 0 },
+      '.c-dir': { value: initialDir },
+      '.c-lugar': { value: 'CASA', selectedIndex: 0 },
+      '.c-enfermo': { value: 'NO', selectedIndex: 0 },
+      '.c-fecha': { value: '', disabled: true },
+      '.c-obs': { value: '', disabled: true },
+      '.sum-name': { textContent: '' },
+      '.sum-rel': { textContent: '' }
+    };
+    const attrs = {};
+    const dataset = {};
+    const rowObj = {
+      dataset,
+      querySelector: (s) => els[s] || null,
+      querySelectorAll: (s) => s === 'input' ? [els['.c-nombre'], els['.c-edad'], els['.c-dir'], els['.c-fecha'], els['.c-obs']] : [els['.c-sexo'], els['.c-relacion'], els['.c-lugar'], els['.c-enfermo']],
+      setAttribute: (k, v) => { attrs[k] = v; if (k === 'data-es-representante') dataset.esRepresentante = v; },
+      removeAttribute: (k) => { delete attrs[k]; if (k === 'data-es-representante') delete dataset.esRepresentante; if (k === 'data-rep-rel-source') delete dataset.repRelSource; },
+      remove: () => {}
+    };
+    Object.values(els).forEach(el => { el.closest = (sel) => sel === 'tr' ? rowObj : null; });
+    return rowObj;
+  };
+  let rowsSim = [makeRow('LOS ESTEROS')];
+  const tbodySim = {
+    get children() { return rowsSim; },
+    querySelector: (sel) => sel === 'tr[data-es-representante="true"]' ? (rowsSim.find(r => r.dataset.esRepresentante === 'true') || null) : null,
+    insertAdjacentHTML: (_pos, html) => {
+      const mVal = html.match(/class="form-control c-dir save-state" value="([^"]*)"/);
+      const row = makeRow(mVal ? mVal[1] : '');
+      if (html.includes('data-es-representante="true"')) row.dataset.esRepresentante = 'true';
+      rowsSim.push(row);
+    }
+  };
+  const mockDocs = {
+    contactsBody: tbodySim,
+    parroquia_residencia: { value: 'LOS ESTEROS' },
+    sexo: { value: 'MASCULINO' },
+    establecimiento: { value: 'HOSPITAL GENERAL PORTOVIEJO' },
+    rep_en_contactos: { checked: true }
+  };
+  const contactsSimCode = contacts
+    .replace(/import\s+\{[\s\S]*?\}\s+from\s+['"][^'"]+['"];?/g, '')
+    .replace(/export\s+function\s+/g, 'function ')
+    .replace(/window\.[a-zA-Z0-9_]+\s*=\s*[^;]+;/g, '')
+    + '\nmodule.exports = { sincronizarContactoRepresentante };';
+  const contactsMod = { module: { exports: {} } };
+  vm.runInNewContext(contactsSimCode, {
+    ...contactsMod,
+    window: {},
+    document: {
+      getElementById: (id) => mockDocs[id] || null,
+      createDocumentFragment: () => ({ appendChild() {} }),
+      createElement: () => ({ value: '', text: '', selected: false, disabled: false }),
+      querySelectorAll: () => [],
+      querySelector: () => null
+    },
+    Option: class { constructor(t, v) { this.text = t; this.value = v; } },
+    Event: class { constructor(t) { this.type = t; } },
+    esFormatoRodriguezZambrano: () => false,
+    toggleElementos: () => {},
+    toggleDondeEnfermos: () => {},
+    enfocarElementoSeguro: () => {}
+  });
+  const { sincronizarContactoRepresentante } = contactsMod.module.exports;
+  sincronizarContactoRepresentante({
+    activo: true, nombre: 'ROSA LOPEZ', relacion: 'MADRE',
+    parroquia: 'LOS ESTEROS', legacyDirTel: 'AV. 12 DE MARZO / 0999888777'
+  });
+  assert.strictEqual(rowsSim[0].querySelector('.c-dir').value, 'LOS ESTEROS', 'Representante solo llena parroquia como el resto de contactos');
+  rowsSim[0].querySelector('.c-dir').value = 'AV. 12 DE MARZO / 0999888777';
+  sincronizarContactoRepresentante({
+    activo: true, nombre: 'ROSA LOPEZ', relacion: 'MADRE',
+    parroquia: 'LOS ESTEROS', legacyDirTel: 'AV. 12 DE MARZO / 0999888777'
+  });
+  assert.strictEqual(rowsSim[0].querySelector('.c-dir').value, 'LOS ESTEROS', 'Migra valor legado con dirección completa y teléfono a parroquia');
+  rowsSim[0].querySelector('.c-dir').value = 'MANTA CENTRO';
+  sincronizarContactoRepresentante({
+    activo: true, nombre: 'ROSA LOPEZ', relacion: 'MADRE',
+    parroquia: 'LOS ESTEROS', legacyDirTel: 'AV. 12 DE MARZO / 0999888777'
+  });
+  assert.strictEqual(rowsSim[0].querySelector('.c-dir').value, 'MANTA CENTRO', 'Respeta edición manual del usuario en Dirección/Teléf del contacto');
+  const syncBody = formLogic.match(/export function sincronizarNombreMadreYContacto\(\)[\s\S]*?\n\}/)?.[0] || '';
+  assert.ok(syncBody.includes("parroquia: getVal('parroquia_residencia')") && !syncBody.includes("direccion: getVal('direccion')") && !syncBody.includes("telefono: getVal('telefono')"), 'sincronizarNombreMadreYContacto solo pasa parroquia (no dirección ni teléfono)');
+
+  pass('Regresiones críticas (HC hosp automática, fuente_info solo SI, rep separado compuesto, E33:AB33, contacto representante sin dir/tel) verificadas');
 
   // Guardar datos de prueba para script verificador Python + Overlay Visual PDF
   fs.writeFileSync('/tmp/datos_prueba_general.json', JSON.stringify(datosGeneral));

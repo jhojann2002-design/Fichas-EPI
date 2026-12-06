@@ -3,6 +3,15 @@ import { toggleElementos, toggleDondeEnfermos } from './formLogic.js';
 import { enfocarElementoSeguro } from './ui.js';
 import { esFormatoRodriguezZambrano } from './epiUtils.js';
 
+function normalizarParroquiaContacto(parr) {
+  const val = String(parr || '').trim();
+  return (!val || val === 'Seleccione Parroquia...') ? '' : val;
+}
+
+function obtenerParroquiaDefectoContacto() {
+  return normalizarParroquiaContacto(document.getElementById('parroquia_residencia')?.value);
+}
+
 export function toggleContactoRow(trElement) {
   if (window.innerWidth <= 768) {
     const isExpanded = trElement.classList.contains('expanded');
@@ -33,8 +42,7 @@ export function agregarContacto() {
     return; 
   }
 
-  const defaultParr = document.getElementById('parroquia_residencia') ? document.getElementById('parroquia_residencia').value : '';
-  const defVal = (defaultParr === 'Seleccione Parroquia...' || !defaultParr) ? '' : defaultParr;
+  const defVal = obtenerParroquiaDefectoContacto();
   const escAttr = (v) => String(v || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
   const rowHTML = `
@@ -190,7 +198,7 @@ function obtenerSexoYRelacionRepresentante(parentesco) {
   }
 }
 
-export function sincronizarContactoRepresentante({ activo, nombre, relacion, direccion, telefono } = {}) {
+export function sincronizarContactoRepresentante({ activo, nombre, relacion, parroquia, legacyDirTel } = {}) {
   const tbody = document.getElementById('contactsBody');
   if (!tbody) return;
 
@@ -203,6 +211,8 @@ export function sincronizarContactoRepresentante({ activo, nombre, relacion, dir
       if (tbody.children.length <= 1) {
         repRow.querySelectorAll('input').forEach(inp => inp.value = '');
         repRow.querySelectorAll('select').forEach(sel => sel.selectedIndex = 0);
+        const inpDirReset = repRow.querySelector('.c-dir');
+        if (inpDirReset) inpDirReset.value = obtenerParroquiaDefectoContacto();
         const sumName = repRow.querySelector('.sum-name');
         const sumRel = repRow.querySelector('.sum-rel');
         if (sumName) sumName.textContent = 'Nuevo Contacto';
@@ -220,7 +230,9 @@ export function sincronizarContactoRepresentante({ activo, nombre, relacion, dir
   }
 
   const nomClean = String(nombre || '').trim();
-  const dirTel = [direccion, telefono].map(v => String(v || '').trim()).filter(Boolean).join(' / ');
+  const defaultDir = parroquia !== undefined
+    ? normalizarParroquiaContacto(parroquia)
+    : obtenerParroquiaDefectoContacto();
   const relKey = String(relacion || 'MADRE').toUpperCase();
   const { sexo, relOpt } = obtenerSexoYRelacionRepresentante(relKey);
 
@@ -247,7 +259,7 @@ export function sincronizarContactoRepresentante({ activo, nombre, relacion, dir
       }
       agregarContactoRestaurado({
         nombre: nomClean, edad: '', sexo, relacion: relOpt,
-        dir: dirTel, lugar: 'CASA', enfermo: 'NO', fecha: '', obs: '',
+        dir: defaultDir, lugar: 'CASA', enfermo: 'NO', fecha: '', obs: '',
         es_representante: true, rep_rel_source: relKey
       }, false);
       repRow = tbody.querySelector('tr[data-es-representante="true"]');
@@ -258,7 +270,13 @@ export function sincronizarContactoRepresentante({ activo, nombre, relacion, dir
   const inpNom = repRow.querySelector('.c-nombre');
   if (inpNom) inpNom.value = nomClean;
   const inpDir = repRow.querySelector('.c-dir');
-  if (inpDir) inpDir.value = dirTel;
+  if (inpDir) {
+    const dirActual = String(inpDir.value || '').trim();
+    const esLegadoCompleto = Boolean(legacyDirTel) && dirActual === String(legacyDirTel).trim();
+    if (!dirActual || esLegadoCompleto) {
+      inpDir.value = defaultDir;
+    }
+  }
   const selLugar = repRow.querySelector('.c-lugar');
   if (selLugar) selLugar.value = 'CASA';
 

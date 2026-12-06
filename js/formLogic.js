@@ -33,12 +33,13 @@ export function sincronizarNombreMadreYContacto() {
   const full = obtenerNombreRepresentanteCompleto();
   const hiddenMadre = document.getElementById('nombre_madre');
   if (hiddenMadre) hiddenMadre.value = full;
+  const legacyDirTel = [getVal('direccion'), getVal('telefono')].map(v => v.trim()).filter(Boolean).join(' / ');
   window.sincronizarContactoRepresentante?.({
     activo: getChk('rep_en_contactos'),
     nombre: full,
     relacion: getVal('rep_relacion') || 'MADRE',
-    direccion: getVal('direccion'),
-    telefono: getVal('telefono')
+    parroquia: getVal('parroquia_residencia'),
+    legacyDirTel
   });
   return full;
 }
@@ -645,7 +646,12 @@ export function recopilarDatos() {
     penta: getChk('penta'), influenza: getChk('influenza'), neumococo_conj: getChk('neumococo_conj'), sr: getChk('sr'), fa: getChk('fa'), dt: getChk('dt'),
     dpt: getChk('dpt'), dt_adulto: getChk('dt_adulto'), srp: getChk('srp'), varicela: getChk('varicela'), neumococo_poli: getChk('neumococo_poli'),
     otras_vacunas: getVal('otras_vacunas'), realizo_viaje: getVal('realizo_viaje'), lugar_viaje: getVal('lugar_viaje'), fecha_desde: getVal('fecha_desde'),
-    fecha_hasta: getVal('fecha_hasta'), otros_enfermos: otrosEnfVal, donde_enfermos: dondeEnfermos,
+    fecha_hasta: getVal('fecha_hasta'),
+    lugar_probable_modo: getVal('lugar_probable_modo') || 'AUTO',
+    pais_probable: getVal('pais_probable'), prov_probable: getVal('prov_probable'),
+    canton_probable: getVal('canton_probable'), parroquia_probable: getVal('parroquia_probable'),
+    dir_probable: getVal('dir_probable'),
+    otros_enfermos: otrosEnfVal, donde_enfermos: dondeEnfermos,
     donde_enfermos_otro: (otrosEnfVal === 'SI' && dondeEnfermos === 'Otro') ? getVal('donde_enfermos_otro') : '',
     tipo_caso: getVal('tipo_caso'),
     esavi_aplica: getVal('esavi_aplica') || 'NO',
@@ -773,3 +779,39 @@ window.actualizarFormatoSegunEstablecimiento = actualizarFormatoSegunEstablecimi
 window.toggleModuloEsavi = toggleModuloEsavi;
 window.toggleModuloHepatitis = toggleModuloHepatitis;
 window.sincronizarNombreMadreYContacto = sincronizarNombreMadreYContacto;
+
+export function toggleLugarProbable() {
+  const modo = document.getElementById('lugar_probable_modo')?.value || 'AUTO';
+  const esManual = modo === 'MANUAL';
+  const bloque = document.getElementById('bloque_lugar_probable_manual');
+  if (bloque) bloque.style.display = esManual ? 'block' : 'none';
+  toggleElementos(document.querySelectorAll('.lp-manual'), esManual);
+  if (esManual) {
+    const paisEl = document.getElementById('pais_probable');
+    if (paisEl && !paisEl.value.trim()) paisEl.value = 'ECUADOR';
+  }
+}
+
+export function copiarDomicilioALugarProbable() {
+  const modoEl = document.getElementById('lugar_probable_modo');
+  if (modoEl && modoEl.value !== 'MANUAL') {
+    modoEl.value = 'MANUAL';
+    toggleLugarProbable();
+  }
+  const mapCopy = {
+    prov_probable: getVal('prov_residencia'),
+    canton_probable: getVal('canton_residencia'),
+    parroquia_probable: getVal('parroquia_residencia'),
+    dir_probable: getVal('direccion')
+  };
+  const paisEl = document.getElementById('pais_probable');
+  if (paisEl) paisEl.value = 'ECUADOR';
+  Object.entries(mapCopy).forEach(([id, val]) => {
+    const el = document.getElementById(id);
+    if (el) el.value = val || '';
+  });
+  document.getElementById('epiForm')?.dispatchEvent(new Event('input', { bubbles: true }));
+}
+
+window.toggleLugarProbable = toggleLugarProbable;
+window.copiarDomicilioALugarProbable = copiarDomicilioALugarProbable;

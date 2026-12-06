@@ -311,11 +311,26 @@ export function prepararContextoEpiGeneral(datosObj) {
 
   const viajeSi = up(datosObj.realizo_viaje) === 'SI';
   const lugarViajeUp = up(datosObj.lugar_viaje);
-  const provProb = viajeSi ? '' : provRes;
-  const cantProb = viajeSi ? lugarViajeUp : cantRes;
-  const parrProb = viajeSi ? '' : parrRes;
-  const dirProb = viajeSi ? up(datosObj.lugar_contacto || lugarViajeUp) : [dirRes, parrRes].filter(Boolean).join(' - ');
-  const paisProb = viajeSi ? '' : paisRes;
+  const modoProb = up(datosObj.lugar_probable_modo || 'AUTO');
+  let paisProb = '';
+  let provProb = '';
+  let cantProb = '';
+  let parrProb = '';
+  let dirProb = '';
+  if (modoProb === 'MANUAL') {
+    provProb = up(datosObj.prov_probable);
+    cantProb = up(datosObj.canton_probable);
+    parrProb = up(datosObj.parroquia_probable);
+    const dirProbBase = up(datosObj.dir_probable);
+    paisProb = up(datosObj.pais_probable) || ((provProb || cantProb || parrProb || dirProbBase) ? 'ECUADOR' : '');
+    dirProb = [dirProbBase, parrProb].filter(Boolean).join(' - ');
+  } else if (modoProb === 'DOMICILIO' || (modoProb === 'AUTO' && !viajeSi)) {
+    paisProb = paisRes;
+    provProb = provRes;
+    cantProb = cantRes;
+    parrProb = parrRes;
+    dirProb = [dirRes, parrRes].filter(Boolean).join(' - ');
+  }
 
   const condEgUp = up(datosObj.condicion_egreso);
   const esFallecido = condEgUp === 'FALLECIDO' || condEgUp === 'MUERTO';

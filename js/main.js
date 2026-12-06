@@ -6,7 +6,8 @@ import { initData, initApiListeners } from './api.js';
 import { 
   toggleElementos, toggleExposicion, validarProcedenciaAgua, 
   actualizarGeneroDropdowns, actualizarEstadoEmbarazo, 
-  toggleLaboratorio, forzarCalculoDias, sincronizarNombreMadreYContacto
+  toggleLaboratorio, forzarCalculoDias, sincronizarNombreMadreYContacto,
+  toggleLugarProbable
 } from './formLogic.js';
 
 // 1. IMPORTAMOS LA FUNCIÓN DE LA NUBE
@@ -423,9 +424,10 @@ document.addEventListener('DOMContentLoaded', () => {
     fAte.addEventListener('change', actualizarBadgeEdad);
   }
   actualizarBadgeEdad();
+  toggleLugarProbable();
 
   // Sincronización en tiempo real del nombre de representante y fila en Contactos
-  ['rep_primer_apellido', 'rep_segundo_apellido', 'rep_primer_nombre', 'rep_segundo_nombre', 'rep_relacion', 'rep_en_contactos', 'direccion', 'telefono'].forEach(id => {
+  ['rep_primer_apellido', 'rep_segundo_apellido', 'rep_primer_nombre', 'rep_segundo_nombre', 'rep_relacion', 'rep_en_contactos', 'parroquia_residencia'].forEach(id => {
     const el = document.getElementById(id);
     if (!el) return;
     el.addEventListener('input', sincronizarNombreMadreYContacto);
@@ -499,6 +501,7 @@ export function establecerFechaHoy(inputId) {
     el.dispatchEvent(new Event('change', { bubbles: true }));
     if (inputId === 'fecha_atencion') {
       actualizarBadgeEdad();
+  toggleLugarProbable();
     }
   }
 }
