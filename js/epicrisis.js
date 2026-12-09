@@ -1,7 +1,7 @@
 // js/epicrisis.js - Lógica, Generación de Excel y PDF Oficial para Formulario 006 (Epicrisis MSP)
 let PDFDocument, StandardFonts, rgb, TextAlignment, PDFName, PDFNumber, PDFString;
 
-async function asegurarPdfLib() {
+export async function asegurarPdfLib() {
   if (PDFDocument) return { PDFDocument, StandardFonts, rgb, TextAlignment, PDFName, PDFNumber, PDFString };
   if (typeof window !== 'undefined') {
     const mod = await import('https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/+esm');
@@ -2056,7 +2056,7 @@ export function inicializarBuscadorCie10Epicrisis() {
   });
 }
 
-function configurarAutocompleteInput(inputElement, descInput, cieInput) {
+export function configurarAutocompleteInput(inputElement, descInput, cieInput, opciones = {}) {
   const container = inputElement.parentElement;
   if (!container) return;
 
@@ -2068,6 +2068,16 @@ function configurarAutocompleteInput(inputElement, descInput, cieInput) {
   }
 
   let indiceActivo = -1;
+  const maxItems = opciones.maxResultados || 25;
+  const buscarFn = (q) => {
+    const raw = buscarCie10(q, opciones.priorizarSppat ? 60 : maxItems);
+    if (!opciones.priorizarSppat) return raw;
+    // Priorizar mecanismos de tránsito (V01-V99) y traumatismos (S00-T98) en búsquedas SPPAT
+    const esPreferido = (c) => /^[VST]/i.test(c || '');
+    const pref = raw.filter(it => esPreferido(it.cFmt || it.c));
+    const rest = raw.filter(it => !esPreferido(it.cFmt || it.c));
+    return pref.concat(rest).slice(0, maxItems);
+  };
 
   function renderResultados(resultados) {
     menu.innerHTML = '';
@@ -2109,20 +2119,42 @@ function configurarAutocompleteInput(inputElement, descInput, cieInput) {
     menu.style.display = 'block';
   }
 
-  function seleccionarItem(item) {
-    descInput.value = item.d;
-    cieInput.value = item.cFmt;
-    descInput.dispatchEvent(new Event('input', { bubbles: true }));
-    descInput.dispatchEvent(new Event('change', { bubbles: true }));
-    cieInput.dispatchEvent(new Event('input', { bubbles: true }));
-    cieInput.dispatchEvent(new Event('change', { bubbles: true }));
-    cerrarMenu();
-  }
+  let seqId = 0;
 
   function cerrarMenu() {
+    seqId++;
     menu.style.display = 'none';
     menu.innerHTML = '';
     indiceActivo = -1;
+  }
+
+  inputElement._cerrarCie10Menu = cerrarMenu;
+
+  function seleccionarItem(item) {
+    seqId++;
+    descInput.dataset.cie10Silent = '1';
+    cieInput.dataset.cie10Silent = '1';
+    try {
+      descInput.value = item.d;
+      cieInput.value = item.cFmt;
+      descInput.dispatchEvent(new Event('input', { bubbles: true }));
+      descInput.dispatchEvent(new Event('change', { bubbles: true }));
+      cieInput.dispatchEvent(new Event('input', { bubbles: true }));
+      cieInput.dispatchEvent(new Event('change', { bubbles: true }));
+      descInput.dataset.cieSelectedVal = descInput.value.trim();
+      cieInput.dataset.cieSelectedVal = cieInput.value.trim();
+    } finally {
+      delete descInput.dataset.cie10Silent;
+      delete cieInput.dataset.cie10Silent;
+    }
+    if (typeof opciones.onSelect === 'function') opciones.onSelect(item);
+    cerrarMenu();
+    if (typeof descInput._cerrarCie10Menu === 'function' && descInput._cerrarCie10Menu !== cerrarMenu) {
+      descInput._cerrarCie10Menu();
+    }
+    if (typeof cieInput._cerrarCie10Menu === 'function' && cieInput._cerrarCie10Menu !== cerrarMenu) {
+      cieInput._cerrarCie10Menu();
+    }
   }
 
   function actualizarSeleccionTeclado(items) {
@@ -2137,6 +2169,12 @@ function configurarAutocompleteInput(inputElement, descInput, cieInput) {
   }
 
   inputElement.addEventListener('input', async () => {
+    if (inputElement.dataset.cie10Silent === '1') {
+      cerrarMenu();
+      return;
+    }
+    delete inputElement.dataset.cieSelectedVal;
+    const mySeq = ++seqId;
     const val = inputElement.value.trim();
     if (val.length < 1) {
       cerrarMenu();
@@ -2146,16 +2184,23 @@ function configurarAutocompleteInput(inputElement, descInput, cieInput) {
     if (!cie10Index) {
       await cargarCatalogoCie10Local();
     }
+    if (mySeq !== seqId || inputElement.dataset.cie10Silent === '1') return;
 
-    const res = buscarCie10(val, 25);
+    const res = buscarFn(val);
     renderResultados(res);
   });
 
   inputElement.addEventListener('focus', async () => {
+    if (inputElement.dataset.cie10Silent === '1') return;
     const val = inputElement.value.trim();
     if (val.length >= 1) {
+      if (inputElement.dataset.cieSelectedVal && val === inputElement.dataset.cieSelectedVal) {
+        return;
+      }
+      const mySeq = ++seqId;
       if (!cie10Index) await cargarCatalogoCie10Local();
-      const res = buscarCie10(val, 25);
+      if (mySeq !== seqId || inputElement.dataset.cie10Silent === '1') return;
+      const res = buscarFn(val);
       renderResultados(res);
     }
   });

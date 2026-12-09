@@ -341,4 +341,13 @@ assert(
 );
 console.log('✓ PASS: Epicrisis enforces uppercase across web textareas, collection, Excel, and PDF exports');
 
+// 15. CIE-10 autocomplete does not bounce/reopen sibling field in an infinite loop after selection
+assert(
+  epicrisisCode.includes("dataset.cie10Silent = '1'") &&
+  epicrisisCode.includes('dataset.cieSelectedVal') &&
+  epicrisisCode.includes('_cerrarCie10Menu'),
+  'configurarAutocompleteInput must suppress sibling input cascade and prevent reopening confirmed selections on focus'
+);
+console.log('✓ PASS: CIE-10 selection closes both menus cleanly without sibling reopen loop');
+
 console.log('\nAll Epicrisis Refinement Tests Passed Successfully!');

@@ -1,6 +1,6 @@
 // js/api.js
 // Orquestador de catálogos, inicialización y descarga de Fichas EPI (delegando PDF a epiPdf.js y Excel a epiExcel.js)
-import { API_URL, dbCie10Sppat } from './constants.js';
+import { API_URL } from './constants.js';
 import { mostrarLoader, ocultarLoader, enfocarElementoSeguro } from './ui.js';
 import { setCatData, catData, fillCantones, fillParroquias, getVal, recopilarDatos, calcularZonaDistrito, actualizarFormatoSegunEstablecimiento } from './formLogic.js';
 import { loadFormData } from './storage.js';
@@ -120,46 +120,7 @@ export function initData(dataStr) {
   }
   lugSelect.innerHTML = ""; lugSelect.appendChild(fragLug);
 
-  // Poblar selectores de CIE-10 exclusivos para el Formulario SPPAT (Accidentes de Tránsito y Lesiones Anatómicas)
-  const sppatCatalog = (catData && catData.cie10_sppat) ? catData.cie10_sppat : dbCie10Sppat;
-  const listaTransito = Array.isArray(sppatCatalog?.transito) ? sppatCatalog.transito : (dbCie10Sppat.transito || []);
-  const listaLesiones = Array.isArray(sppatCatalog?.lesiones) ? sppatCatalog.lesiones : (dbCie10Sppat.lesiones || []);
-
-  const poblarSelectSppat = (selectId, placeholderTxt, primeroLesiones = false) => {
-    const sel = document.getElementById(selectId);
-    if (!sel) return;
-    const frag = document.createDocumentFragment();
-    const optEmpty = document.createElement('option');
-    optEmpty.value = "";
-    optEmpty.text = placeholderTxt;
-    frag.appendChild(optEmpty);
-
-    const crearGrupo = (titulo, items) => {
-      const grp = document.createElement('optgroup');
-      grp.label = titulo;
-      items.forEach(item => {
-        const o = document.createElement('option');
-        o.value = item;
-        o.text = item;
-        grp.appendChild(o);
-      });
-      return grp;
-    };
-
-    if (primeroLesiones) {
-      frag.appendChild(crearGrupo('LESIONES ANATÓMICAS Y TRAUMATISMOS (S00 - T14)', listaLesiones));
-      frag.appendChild(crearGrupo('ACCIDENTES DE TRÁNSITO / CAUSA EXTERNA (V01 - V99)', listaTransito));
-    } else {
-      frag.appendChild(crearGrupo('ACCIDENTES DE TRÁNSITO / CAUSA EXTERNA (V01 - V99)', listaTransito));
-      frag.appendChild(crearGrupo('LESIONES ANATÓMICAS Y TRAUMATISMOS (S00 - T14)', listaLesiones));
-    }
-    sel.innerHTML = "";
-    sel.appendChild(frag);
-  };
-
-  poblarSelectSppat('sppat_select_cie1', 'Buscar CIE-10 de tránsito (V01-V99) o lesión (S00-T14)...', false);
-  poblarSelectSppat('sppat_select_cie2', 'Buscar lesión anatómica (S00-T14) o tránsito (V01-V99)...', true);
-
+  // En SPPAT, el buscador CIE-10 usa el catálogo local completo (cie10.json) mediante epicrisis.js + main.js.
   window.tomSelectCie10 = new TomSelect("#diagnostico_cie10", { 
     create: false, maxOptions: null, dropdownParent: 'body',
     onDropdownOpen: function() {
@@ -171,43 +132,6 @@ export function initData(dataStr) {
       if (window.revisarCie10ParaTB) window.revisarCie10ParaTB(value);
     }
   });
-
-  const aplicarSeleccionCieSppat = (valor, idTxt, idCie) => {
-    if (!valor) return;
-    const inpTxt = document.getElementById(idTxt);
-    const inpCie = document.getElementById(idCie);
-    const partes = String(valor).split(' - ');
-    const codigo = (partes[0] || '').trim().toUpperCase();
-    const desc = (partes.length > 1 ? partes.slice(1).join(' - ') : valor).trim().toUpperCase();
-    if (inpCie) {
-      inpCie.value = codigo;
-      inpCie.dispatchEvent(new Event('input', { bubbles: true }));
-      inpCie.dispatchEvent(new Event('change', { bubbles: true }));
-    }
-    if (inpTxt) {
-      inpTxt.value = desc;
-      inpTxt.dispatchEvent(new Event('input', { bubbles: true }));
-      inpTxt.dispatchEvent(new Event('change', { bubbles: true }));
-    }
-  };
-
-  if (document.getElementById('sppat_select_cie1')) {
-    window.tomSelectSppatCie1 = new TomSelect("#sppat_select_cie1", {
-      create: false, maxOptions: null, dropdownParent: 'body',
-      onChange: function(value) {
-        if (value) aplicarSeleccionCieSppat(value, 'sppat_diag_principal_txt', 'sppat_diag_principal_cie');
-      }
-    });
-  }
-
-  if (document.getElementById('sppat_select_cie2')) {
-    window.tomSelectSppatCie2 = new TomSelect("#sppat_select_cie2", {
-      create: false, maxOptions: null, dropdownParent: 'body',
-      onChange: function(value) {
-        if (value) aplicarSeleccionCieSppat(value, 'sppat_diag_sec_txt', 'sppat_diag_sec_cie');
-      }
-    });
-  }
 
   loadFormData();
 

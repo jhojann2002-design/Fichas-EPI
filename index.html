@@ -1613,8 +1613,8 @@
               </select>
             </div>
             <div class="col-6 col-md-2">
-              <label for="sppat_unicodigo">Unicódigo (Opc.):</label>
-              <input type="text" id="sppat_unicodigo" class="form-control form-control-sm save-state" placeholder="Ej: 13D01">
+              <label for="sppat_unicodigo">Unicódigo:</label>
+              <input type="text" id="sppat_unicodigo" class="form-control form-control-sm save-state" value="13D01" placeholder="Ej: 13D01">
             </div>
             <div class="col-6 col-md-2">
               <label for="sppat_cama">Cama (Opcional):</label>
@@ -1623,6 +1623,65 @@
             <div class="col-6 col-md-5">
               <label for="sppat_motivo_atencion">Motivo de Atención (008 - C):</label>
               <input type="text" id="sppat_motivo_atencion" class="form-control form-control-sm save-state" placeholder="TRAUMA POR ACCIDENTE DE TRÁNSITO">
+            </div>
+            <div class="col-6 col-md-3">
+              <label for="sppat_atencion_tipo">Tipo Atención (Recl. SPPAT):</label>
+              <select id="sppat_atencion_tipo" class="form-select form-select-sm save-state">
+                <option value="OBSERVACION" selected>Observación</option>
+                <option value="AMBULATORIO">Ambulatorio</option>
+                <option value="HOSPITALIZACION">Hospitalización</option>
+              </select>
+            </div>
+            <div class="col-6 col-md-2">
+              <label for="sppat_dias_estada">Días Estada (Recl.):</label>
+              <input type="number" id="sppat_dias_estada" class="form-control form-control-sm save-state text-center" min="0" value="1" placeholder="1">
+            </div>
+            <div class="col-12 col-md-7">
+              <details class="sppat-subcard p-2">
+                <summary class="fw-bold text-primary" style="font-size: 0.78rem; cursor: pointer;">Datos Adicionales Acta / Vehículo / Sala (Opcional)</summary>
+                <div class="row g-2 mt-1">
+                  <div class="col-6 col-md-4">
+                    <label for="sppat_sala" style="font-size: 0.74rem;">Sala (012A):</label>
+                    <input type="text" id="sppat_sala" class="form-control form-control-sm save-state" placeholder="EMERGENCIA">
+                  </div>
+                  <div class="col-6 col-md-4">
+                    <label for="sppat_acta_tipo_prestador" style="font-size: 0.74rem;">Tipo Prestador (Acta):</label>
+                    <input type="text" id="sppat_acta_tipo_prestador" class="form-control form-control-sm save-state" placeholder="RPIS - IESS">
+                  </div>
+                  <div class="col-12 col-md-4">
+                    <label for="sppat_acta_contacto" style="font-size: 0.74rem;">Contacto Prestador (Acta):</label>
+                    <input type="text" id="sppat_acta_contacto" class="form-control form-control-sm save-state" placeholder="Defecto: Médico tratante">
+                  </div>
+                  <div class="col-6 col-md-4">
+                    <label for="sppat_acta_telefono" style="font-size: 0.74rem;">Teléfono Unidad:</label>
+                    <input type="text" id="sppat_acta_telefono" class="form-control form-control-sm save-state" placeholder="Ej: 052630555">
+                  </div>
+                  <div class="col-6 col-md-4">
+                    <label for="sppat_acta_email" style="font-size: 0.74rem;">Email Unidad:</label>
+                    <input type="email" id="sppat_acta_email" class="form-control form-control-sm save-state" placeholder="Ej: emergencia@hgp.gob.ec">
+                  </div>
+                  <div class="col-12 col-md-4">
+                    <label for="sppat_veh_certificado" style="font-size: 0.74rem;">No. Certificado SOAT/SPPAT:</label>
+                    <input type="text" id="sppat_veh_certificado" class="form-control form-control-sm save-state" placeholder="Ej: 13D01-SPPAT">
+                  </div>
+                  <div class="col-6 col-md-4">
+                    <label for="sppat_acta_resp_nombre" style="font-size: 0.74rem;">Resp. Firma Acta:</label>
+                    <input type="text" id="sppat_acta_resp_nombre" class="form-control form-control-sm save-state" placeholder="Defecto: Médico tratante">
+                  </div>
+                  <div class="col-6 col-md-4">
+                    <label for="sppat_acta_resp_cedula" style="font-size: 0.74rem;">Cédula Resp. Acta:</label>
+                    <input type="text" id="sppat_acta_resp_cedula" class="form-control form-control-sm save-state" placeholder="Defecto: Cédula médico">
+                  </div>
+                  <div class="col-6 col-md-2">
+                    <label for="sppat_poliza_desde" style="font-size: 0.74rem;">Póliza Desde:</label>
+                    <input type="date" id="sppat_poliza_desde" class="form-control form-control-sm save-state">
+                  </div>
+                  <div class="col-6 col-md-2">
+                    <label for="sppat_poliza_hasta" style="font-size: 0.74rem;">Póliza Hasta:</label>
+                    <input type="date" id="sppat_poliza_hasta" class="form-control form-control-sm save-state">
+                  </div>
+                </div>
+              </details>
             </div>
           </div>
         </div>
@@ -1685,7 +1744,10 @@
                 <input type="text" id="sppat_barrio" class="form-control save-state" placeholder="Ej: SECTOR LA SEQUITA">
               </div>
               <div class="col-12">
-                <label>Relato de los Hechos (Cinemática del Trauma):</label>
+                <div class="d-flex justify-content-between align-items-center mb-1 flex-wrap gap-2">
+                  <label for="sppat_relato_accidente" class="mb-0">Relato de los Hechos (Cinemática del Trauma):</label>
+                  <button type="button" class="btn btn-sm btn-outline-secondary btn-limpiar-as400" onclick="window.limpiarTextoAS400EnTextarea('sppat_relato_accidente')" title="Eliminar saltos de línea copiados del AS400">🧹 Limpiar AS400</button>
+                </div>
                 <textarea id="sppat_relato_accidente" class="form-control save-state" rows="2" placeholder="Ej: MIENTRAS CONDUCIA MOTOTAXI, FUE IMPACTADO POR CAMION EN LA VIA PRINCIPAL, PRESENTANDO TRAUMATISMO SEVERO..."></textarea>
               </div>
               <div class="col-6 col-md-4">
@@ -1778,75 +1840,224 @@
             </div>
           </div>
 
-          <!-- DIAGNÓSTICOS CIE-10 PARA TRAUMA / TRÁNSITO (BASE DE DATOS EXCLUSIVA SPPAT) -->
+          <!-- DIAGNÓSTICOS CIE-10 PARA TRAUMA / TRÁNSITO (CATÁLOGO LOCAL COMPLETO CIE-10) -->
           <div class="p-3 sppat-subcard mb-3">
-            <small class="fw-bold text-uppercase text-primary d-block mb-2" style="font-size: 0.76rem; letter-spacing: 0.05em;">Diagnósticos CIE-10 de Accidente de Tránsito y Lesiones Anatómicas (008 Cuadro L/M, 012A y Reclamación SPPAT):</small>
-            
-            <div class="row g-2 mb-3">
-              <div class="col-12">
-                <label style="font-size: 0.78rem; font-weight: 600;">🔍 Buscador CIE-10 Diagnóstico 1 (Accidente de Tránsito / Lesión Principal):</label>
-                <select id="sppat_select_cie1" class="form-select form-select-sm save-state" placeholder="Buscar CIE-10 de accidente de tránsito (V01-V99) o lesión anatómica (S00-T14)..."></select>
+            <div class="d-flex flex-wrap justify-content-between align-items-center mb-2 gap-2">
+              <small class="fw-bold text-uppercase text-primary" style="font-size: 0.76rem; letter-spacing: 0.05em;">Diagnósticos CIE-10 (008 L/M, 012A y Reclamación SPPAT — escribe código o diagnóstico):</small>
+            </div>
+
+            <!-- Diagnóstico 1 -->
+            <div class="row g-2 mb-2 align-items-end">
+              <div class="col-12 col-md-7 position-relative">
+                <label style="font-size: 0.75rem;">🔍 Diagnóstico 1 (Causa Externa / Principal — escribe para buscar):</label>
+                <input type="text" id="sppat_diag_principal_txt" class="form-control form-control-sm save-state cie10-search-desc" placeholder="Ej: MOTOCICLISTA LESIONADO POR COLISIÓN..." autocomplete="off">
               </div>
-              <div class="col-12 col-md-8">
-                <label style="font-size: 0.75rem;">Descripción Diagnóstico 1 (Causa Externa / Mecanismo):</label>
-                <input type="text" id="sppat_diag_principal_txt" class="form-control form-control-sm save-state" placeholder="Ej: MOTOCICLISTA LESIONADO POR COLISIÓN...">
+              <div class="col-6 col-md-2 position-relative">
+                <label style="font-size: 0.75rem;">Código CIE-10:</label>
+                <input type="text" id="sppat_diag_principal_cie" class="form-control form-control-sm save-state text-uppercase text-center fw-bold cie10-search-code" placeholder="Ej: V23.4" autocomplete="off">
               </div>
-              <div class="col-12 col-md-4">
-                <label style="font-size: 0.75rem;">Código CIE-10 Principal:</label>
-                <input type="text" id="sppat_diag_principal_cie" class="form-control form-control-sm save-state" placeholder="Ej: V240">
+              <div class="col-6 col-md-3">
+                <label style="font-size: 0.75rem;">Tipo (008 / 012A):</label>
+                <select id="sppat_diag_tipo_1" class="form-select form-select-sm save-state">
+                  <option value="AMBOS" selected>Presuntivo + Definitivo</option>
+                  <option value="PRE">Solo Presuntivo</option>
+                  <option value="DEF">Solo Definitivo</option>
+                </select>
               </div>
             </div>
 
-            <hr class="my-2" style="border-color: var(--apple-border);">
+            <!-- Diagnóstico 2 -->
+            <div class="row g-2 mb-2 align-items-end pt-2 border-top" style="border-color: var(--apple-border) !important;">
+              <div class="col-12 col-md-7 position-relative">
+                <label style="font-size: 0.75rem;">🔍 Diagnóstico 2 (Lesión Anatómica Específica):</label>
+                <input type="text" id="sppat_diag_sec_txt" class="form-control form-control-sm save-state cie10-search-desc" placeholder="Ej: FRACTURA DEL MALEOLO EXTERNO (S00-T98)..." autocomplete="off">
+              </div>
+              <div class="col-6 col-md-2 position-relative">
+                <label style="font-size: 0.75rem;">Código CIE-10:</label>
+                <input type="text" id="sppat_diag_sec_cie" class="form-control form-control-sm save-state text-uppercase text-center fw-bold cie10-search-code" placeholder="Ej: S82.6" autocomplete="off">
+              </div>
+              <div class="col-6 col-md-3">
+                <label style="font-size: 0.75rem;">Tipo (008 / 012A):</label>
+                <select id="sppat_diag_tipo_2" class="form-select form-select-sm save-state">
+                  <option value="AMBOS" selected>Presuntivo + Definitivo</option>
+                  <option value="PRE">Solo Presuntivo</option>
+                  <option value="DEF">Solo Definitivo</option>
+                </select>
+              </div>
+            </div>
 
-            <div class="row g-2 mt-1">
-              <div class="col-12">
-                <label style="font-size: 0.78rem; font-weight: 600;">🔍 Buscador CIE-10 Diagnóstico 2 (Lesión Anatómica Específica / Secundario):</label>
-                <select id="sppat_select_cie2" class="form-select form-select-sm save-state" placeholder="Buscar lesión anatómica (fractura, herida, contusión, TEC, esguince S00-T14)..."></select>
+            <!-- Diagnóstico 3 (opcional, desplegable) -->
+            <div class="row g-2 mb-2 align-items-end pt-2 border-top" id="filaSppatDiag3" style="display: none; border-color: var(--apple-border) !important;">
+              <div class="col-12 col-md-6 position-relative">
+                <label style="font-size: 0.75rem;">🔍 Diagnóstico 3 (Lesión Adicional):</label>
+                <input type="text" id="sppat_diag_3_txt" class="form-control form-control-sm save-state cie10-search-desc" placeholder="Ej: HERIDA DEL CUERO CABELLUDO..." autocomplete="off">
               </div>
-              <div class="col-12 col-md-8">
-                <label style="font-size: 0.75rem;">Descripción Diagnóstico 2 (Lesión Anatómica Específica):</label>
-                <input type="text" id="sppat_diag_sec_txt" class="form-control form-control-sm save-state" placeholder="Ej: FRACTURA DEL PIE, EXCEPTO DEL TOBILLO">
+              <div class="col-5 col-md-2 position-relative">
+                <label style="font-size: 0.75rem;">Código CIE-10:</label>
+                <input type="text" id="sppat_diag_3_cie" class="form-control form-control-sm save-state text-uppercase text-center fw-bold cie10-search-code" placeholder="Ej: S01.0" autocomplete="off">
               </div>
-              <div class="col-12 col-md-4">
-                <label style="font-size: 0.75rem;">Código CIE-10 Secundario:</label>
-                <input type="text" id="sppat_diag_sec_cie" class="form-control form-control-sm save-state" placeholder="Ej: S929">
+              <div class="col-5 col-md-3">
+                <label style="font-size: 0.75rem;">Tipo (008 / 012A):</label>
+                <select id="sppat_diag_tipo_3" class="form-select form-select-sm save-state">
+                  <option value="AMBOS" selected>Presuntivo + Definitivo</option>
+                  <option value="PRE">Solo Presuntivo</option>
+                  <option value="DEF">Solo Definitivo</option>
+                </select>
               </div>
+              <div class="col-2 col-md-1 text-end">
+                <button type="button" class="btn btn-sm btn-outline-danger w-100" onclick="window.eliminarSppatDiag3()" title="Quitar diagnóstico 3">
+                  <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
+                </button>
+              </div>
+            </div>
+
+            <div class="mt-2" id="contenedorBtnAgregarSppatDiag3">
+              <button type="button" id="btnAgregarSppatDiag3" class="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-1" onclick="window.agregarSppatDiag3()">
+                ➕ Agregar 3er Diagnóstico CIE-10
+              </button>
             </div>
           </div>
 
-          <!-- Antecedentes, Examen Físico y de Trauma -->
+          <!-- Antecedentes, Examen Físico, Trauma, Tratamiento y Egreso (008 E/H/I/N/O) -->
           <div class="row g-3">
             <div class="col-12">
-              <label>Antecedentes Patológicos Personales y Familiares (008 - E):</label>
-              <input type="text" id="sppat_antecedentes" class="form-control form-control-sm save-state" placeholder="Dejar vacío para marcar 'NO APLICA' automáticamente">
+              <div class="d-flex justify-content-between align-items-center mb-1 flex-wrap gap-2">
+                <label for="sppat_antecedentes" class="mb-0">Antecedentes Patológicos Personales y Familiares (008 - E):</label>
+                <button type="button" class="btn btn-sm btn-outline-secondary btn-limpiar-as400" onclick="window.limpiarTextoAS400EnTextarea('sppat_antecedentes')" title="Eliminar saltos de línea copiados del AS400">🧹 Limpiar AS400</button>
+              </div>
+              <div class="d-flex flex-wrap gap-2 mb-2 p-2 sppat-subcard" style="font-size: 0.76rem;">
+                <div class="form-check form-check-inline m-0"><input class="form-check-input save-state" type="checkbox" id="sppat_app_1"><label class="form-check-label" for="sppat_app_1">1. Alérgicos</label></div>
+                <div class="form-check form-check-inline m-0"><input class="form-check-input save-state" type="checkbox" id="sppat_app_2"><label class="form-check-label" for="sppat_app_2">2. Clínicos</label></div>
+                <div class="form-check form-check-inline m-0"><input class="form-check-input save-state" type="checkbox" id="sppat_app_3"><label class="form-check-label" for="sppat_app_3">3. Ginecológicos</label></div>
+                <div class="form-check form-check-inline m-0"><input class="form-check-input save-state" type="checkbox" id="sppat_app_4"><label class="form-check-label" for="sppat_app_4">4. Traumatológicos</label></div>
+                <div class="form-check form-check-inline m-0"><input class="form-check-input save-state" type="checkbox" id="sppat_app_5"><label class="form-check-label" for="sppat_app_5">5. Pediátricos</label></div>
+                <div class="form-check form-check-inline m-0"><input class="form-check-input save-state" type="checkbox" id="sppat_app_6"><label class="form-check-label" for="sppat_app_6">6. Quirúrgicos</label></div>
+                <div class="form-check form-check-inline m-0"><input class="form-check-input save-state" type="checkbox" id="sppat_app_7"><label class="form-check-label" for="sppat_app_7">7. Farmacológicos</label></div>
+                <div class="form-check form-check-inline m-0"><input class="form-check-input save-state" type="checkbox" id="sppat_app_8"><label class="form-check-label" for="sppat_app_8">8. Hábitos</label></div>
+                <div class="form-check form-check-inline m-0"><input class="form-check-input save-state" type="checkbox" id="sppat_app_9"><label class="form-check-label" for="sppat_app_9">9. Familiares</label></div>
+                <div class="form-check form-check-inline m-0"><input class="form-check-input save-state" type="checkbox" id="sppat_app_10"><label class="form-check-label" for="sppat_app_10">10. Otros</label></div>
+              </div>
+              <textarea id="sppat_antecedentes" class="form-control form-control-sm save-state" rows="1" placeholder="Dejar vacío para marcar 'NO APLICA' automáticamente (o describir ej: 1. NIEGA ALERGIAS...)"></textarea>
+            </div>
+            <div class="col-12">
+              <details class="sppat-subcard p-2">
+                <summary class="fw-bold text-primary" style="font-size: 0.78rem; cursor: pointer;">Regiones con Patología al Examen Físico (008 - H, Marcar con X en formulario)</summary>
+                <div class="d-flex flex-wrap gap-2 mt-2" style="font-size: 0.76rem;">
+                  <div class="form-check form-check-inline m-0"><input class="form-check-input save-state" type="checkbox" id="sppat_ef_1"><label class="form-check-label" for="sppat_ef_1">1. Piel-Faneras</label></div>
+                  <div class="form-check form-check-inline m-0"><input class="form-check-input save-state" type="checkbox" id="sppat_ef_2"><label class="form-check-label" for="sppat_ef_2">2. Cabeza</label></div>
+                  <div class="form-check form-check-inline m-0"><input class="form-check-input save-state" type="checkbox" id="sppat_ef_3"><label class="form-check-label" for="sppat_ef_3">3. Ojos</label></div>
+                  <div class="form-check form-check-inline m-0"><input class="form-check-input save-state" type="checkbox" id="sppat_ef_4"><label class="form-check-label" for="sppat_ef_4">4. Oídos</label></div>
+                  <div class="form-check form-check-inline m-0"><input class="form-check-input save-state" type="checkbox" id="sppat_ef_5"><label class="form-check-label" for="sppat_ef_5">5. Nariz</label></div>
+                  <div class="form-check form-check-inline m-0"><input class="form-check-input save-state" type="checkbox" id="sppat_ef_6"><label class="form-check-label" for="sppat_ef_6">6. Boca</label></div>
+                  <div class="form-check form-check-inline m-0"><input class="form-check-input save-state" type="checkbox" id="sppat_ef_7"><label class="form-check-label" for="sppat_ef_7">7. Oro Faringe</label></div>
+                  <div class="form-check form-check-inline m-0"><input class="form-check-input save-state" type="checkbox" id="sppat_ef_8"><label class="form-check-label" for="sppat_ef_8">8. Cuello</label></div>
+                  <div class="form-check form-check-inline m-0"><input class="form-check-input save-state" type="checkbox" id="sppat_ef_9"><label class="form-check-label" for="sppat_ef_9">9. Axilas-Mamas</label></div>
+                  <div class="form-check form-check-inline m-0"><input class="form-check-input save-state" type="checkbox" id="sppat_ef_10"><label class="form-check-label" for="sppat_ef_10">10. Tórax</label></div>
+                  <div class="form-check form-check-inline m-0"><input class="form-check-input save-state" type="checkbox" id="sppat_ef_11"><label class="form-check-label" for="sppat_ef_11">11. Abdomen</label></div>
+                  <div class="form-check form-check-inline m-0"><input class="form-check-input save-state" type="checkbox" id="sppat_ef_12"><label class="form-check-label" for="sppat_ef_12">12. Columna</label></div>
+                  <div class="form-check form-check-inline m-0"><input class="form-check-input save-state" type="checkbox" id="sppat_ef_13"><label class="form-check-label" for="sppat_ef_13">13. Ingle-Periné</label></div>
+                  <div class="form-check form-check-inline m-0"><input class="form-check-input save-state" type="checkbox" id="sppat_ef_14"><label class="form-check-label" for="sppat_ef_14">14. M. Superiores</label></div>
+                  <div class="form-check form-check-inline m-0"><input class="form-check-input save-state" type="checkbox" id="sppat_ef_15"><label class="form-check-label" for="sppat_ef_15">15. M. Inferiores</label></div>
+                </div>
+              </details>
             </div>
             <div class="col-12 col-md-6">
-              <label>Examen Físico Regional (008 - H):</label>
+              <div class="d-flex justify-content-between align-items-center mb-1 flex-wrap gap-2">
+                <label for="sppat_examen_fisico" class="mb-0">Examen Físico Regional (008 - H):</label>
+                <button type="button" class="btn btn-sm btn-outline-secondary btn-limpiar-as400" onclick="window.limpiarTextoAS400EnTextarea('sppat_examen_fisico')" title="Eliminar saltos de línea copiados del AS400">🧹 Limpiar AS400</button>
+              </div>
               <textarea id="sppat_examen_fisico" class="form-control save-state" rows="2" placeholder="Ej: Herida o laceraciones en extremidad..."></textarea>
             </div>
             <div class="col-12 col-md-6">
-              <label>Examen Físico de Trauma / Crítico (008 - I):</label>
+              <div class="d-flex justify-content-between align-items-center mb-1 flex-wrap gap-2">
+                <label for="sppat_examen_trauma" class="mb-0">Examen Físico de Trauma / Crítico (008 - I):</label>
+                <button type="button" class="btn btn-sm btn-outline-secondary btn-limpiar-as400" onclick="window.limpiarTextoAS400EnTextarea('sppat_examen_trauma')" title="Eliminar saltos de línea copiados del AS400">🧹 Limpiar AS400</button>
+              </div>
               <textarea id="sppat_examen_trauma" class="form-control save-state" rows="2" placeholder="Ej: Deformidad ósea, movilidad patológica, pulsos distales..."></textarea>
             </div>
 
             <!-- Plan de Tratamiento STAT -->
             <div class="col-12">
-              <div class="d-flex justify-content-between align-items-center mb-1">
-                <label class="mb-0">Plan de Tratamiento / Medicamentos Aplicados (008 - N):</label>
-                <small class="text-muted" style="font-size: 0.74rem;">Ej: CEFTRIAXONA 1G IV C/12H (separa automático medicamento, vía, dosis, posología y días)</small>
+              <div class="d-flex justify-content-between align-items-center mb-1 flex-wrap gap-2">
+                <label for="sppat_tratamiento" class="mb-0">Plan de Tratamiento / Medicamentos Aplicados (008 - N):</label>
+                <div class="d-flex align-items-center gap-2">
+                  <small class="text-muted" style="font-size: 0.74rem;">Ej: CEFTRIAXONA 1G IV C/12H</small>
+                  <button type="button" class="btn btn-sm btn-outline-secondary btn-limpiar-as400" onclick="window.limpiarTextoAS400EnTextarea('sppat_tratamiento')" title="Eliminar saltos de línea copiados del AS400">🧹 Limpiar AS400</button>
+                </div>
               </div>
               <textarea id="sppat_tratamiento" class="form-control save-state" rows="3" placeholder="1. CEFTRIAXONA 1G IV C/12H&#10;2. KETOROLACO 60MG IV STAT"></textarea>
+            </div>
+
+            <!-- Condición al Egreso de Emergencia (008 - O) -->
+            <div class="col-12">
+              <div class="p-3 sppat-subcard">
+                <small class="fw-bold text-uppercase text-primary d-block mb-2" style="font-size: 0.76rem; letter-spacing: 0.05em;">Condición al Egreso de Emergencia (008 - Cuadro O):</small>
+                <div class="row g-2 align-items-end">
+                  <div class="col-6 col-md-2">
+                    <label for="sppat_egreso_vital" style="font-size: 0.74rem;">Estado Vital:</label>
+                    <select id="sppat_egreso_vital" class="form-select form-select-sm save-state">
+                      <option value="VIVO" selected>Vivo</option>
+                      <option value="FALLECIDO">Fallecido</option>
+                    </select>
+                  </div>
+                  <div class="col-6 col-md-2">
+                    <label for="sppat_egreso_estado" style="font-size: 0.74rem;">Condición:</label>
+                    <select id="sppat_egreso_estado" class="form-select form-select-sm save-state">
+                      <option value="ESTABLE" selected>Estable</option>
+                      <option value="INESTABLE">Inestable</option>
+                      <option value="FALLECIDO">Fallecido</option>
+                    </select>
+                  </div>
+                  <div class="col-12 col-md-3">
+                    <label for="sppat_egreso_destino" style="font-size: 0.74rem;">Destino / Egreso:</label>
+                    <select id="sppat_egreso_destino" class="form-select form-select-sm save-state">
+                      <option value="OBSERVACION" selected>Observación de Emergencia</option>
+                      <option value="ALTA DEFINITIVA">Alta Definitiva</option>
+                      <option value="CONSULTA EXTERNA">Consulta Externa</option>
+                      <option value="HOSPITALIZACION">Hospitalización</option>
+                      <option value="REFERENCIA">Referencia</option>
+                      <option value="REFERENCIA INVERSA">Referencia Inversa</option>
+                      <option value="DERIVACION">Derivación</option>
+                    </select>
+                  </div>
+                  <div class="col-8 col-md-3">
+                    <label for="sppat_egreso_establecimiento" style="font-size: 0.74rem;">Establecimiento (si refiere):</label>
+                    <input type="text" id="sppat_egreso_establecimiento" class="form-control form-control-sm save-state" placeholder="Vacío si no aplica">
+                  </div>
+                  <div class="col-4 col-md-2">
+                    <label for="sppat_dias_reposo" style="font-size: 0.74rem;">Días Reposo:</label>
+                    <input type="number" id="sppat_dias_reposo" class="form-control form-control-sm save-state text-center" min="0" placeholder="0">
+                  </div>
+                  <div class="col-12">
+                    <label for="sppat_egreso_obs" style="font-size: 0.74rem;">Observaciones de Egreso (008 - O):</label>
+                    <input type="text" id="sppat_egreso_obs" class="form-control form-control-sm save-state" placeholder="Ej: EN OBSERVACION CON FERULA POSTERIOR Y ANALGESIA">
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
         </div>
 
         <!-- TARJETA 4: SOLICITUD DE IMAGENOLOGÍA / RAYOS X (FORMULARIO 012A) -->
         <div class="card p-3 mb-4 border-0 shadow-sm" style="background: var(--apple-card); border-radius: 14px;">
-          <h6 class="fw-bold mb-2 text-primary d-flex align-items-center gap-2">
-            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg>
-            Solicitud de Imagenología / Rayos X (Formulario 012A)
-          </h6>
+          <div class="d-flex flex-wrap justify-content-between align-items-center mb-2 gap-2">
+            <h6 class="fw-bold mb-0 text-primary d-flex align-items-center gap-2">
+              <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg>
+              Solicitud de Imagenología / Rayos X (Formulario 012A)
+            </h6>
+            <div class="d-flex flex-wrap align-items-center gap-2">
+              <select id="sppat_incluir_012a" class="form-select form-select-sm save-state" style="width: auto; font-size: 0.76rem;" title="Incluir Formulario 012A en el expediente">
+                <option value="AUTO" selected>012A: Auto (si hay estudio)</option>
+                <option value="SI">012A: Incluir siempre</option>
+                <option value="NO">012A: Omitir del PDF</option>
+              </select>
+              <select id="sppat_prioridad_012a" class="form-select form-select-sm save-state" style="width: auto; font-size: 0.76rem;" title="Prioridad Form. 012A">
+                <option value="URGENTE" selected>Prioridad: Urgente</option>
+                <option value="RUTINA">Prioridad: Rutina</option>
+                <option value="CONTROL">Prioridad: Control</option>
+              </select>
+            </div>
+          </div>
 
           <div class="mb-2">
             <small class="text-muted d-block mb-1">Selección rápida de estudios (toca para agregar/quitar):</small>
@@ -1864,14 +2075,18 @@
             </div>
           </div>
 
-          <div class="row g-3 mt-1">
-            <div class="col-12 col-md-8">
-              <label>Estudio(s) Solicitado(s):</label>
-              <input type="text" id="sppat_rx_estudio" class="form-control save-state" placeholder="Ej: 73600 - RX TOBILLO AP Y LATERAL">
+          <div class="row g-2 mt-1">
+            <div class="col-12 col-md-6">
+              <label for="sppat_rx_estudio">Estudio(s) Solicitado(s):</label>
+              <input type="text" id="sppat_rx_estudio" class="form-control form-control-sm save-state" placeholder="Ej: 73600 - RX TOBILLO AP Y LATERAL">
             </div>
-            <div class="col-12 col-md-4">
-              <label>Motivo de la Solicitud:</label>
-              <input type="text" id="sppat_rx_motivo" class="form-control save-state" placeholder="Ej: DESCARTAR FRACTURA O LUXACION">
+            <div class="col-8 col-md-4">
+              <label for="sppat_rx_motivo">Motivo de la Solicitud:</label>
+              <input type="text" id="sppat_rx_motivo" class="form-control form-control-sm save-state" placeholder="Ej: DESCARTAR FRACTURA O LUXACION">
+            </div>
+            <div class="col-4 col-md-2">
+              <label for="sppat_fum_012a">FUM (Opc. Fem):</label>
+              <input type="date" id="sppat_fum_012a" class="form-control form-control-sm save-state">
             </div>
           </div>
 
@@ -1888,24 +2103,42 @@
             <input type="text" id="sppat_observaciones_entrega" class="form-control form-control-sm save-state" placeholder="Observaciones en el acta de entrega (opcional)">
           </div>
 
-          <!-- DATOS DEL MÉDICO EN SPPAT (SINCRONIZADO CON medicos.js) -->
+          <!-- DATOS DEL MÉDICO EN SPPAT (SINCRONIZADO CON medicos.js Y 4 BLOQUES 008/012A) -->
           <div class="mt-3 p-3 sppat-subcard">
-            <div class="d-flex justify-content-between align-items-center mb-2">
-              <h6 class="mb-0 text-primary fw-bold" style="font-size: 0.88rem;">Médico Responsable (Se auto-guarda en la base de datos)</h6>
+            <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
+              <h6 class="mb-0 text-primary fw-bold" style="font-size: 0.88rem;">Médico Responsable (4 Bloques Form. 008 / 012A + Auto-guardado)</h6>
               <button type="button" class="btn btn-sm btn-outline-primary" style="font-size: 0.75rem; border-radius: 999px; padding: 2px 10px;" onclick="window.abrirGestionMedicos()">Ver Médicos Guardados</button>
             </div>
-            <div class="row g-2">
+            <div class="row g-2 mb-2">
               <div class="col-12 col-md-6">
-                <label style="font-size: 0.78rem;">Médico Tratante (Escribe para autocompletar):</label>
-                <input type="text" id="sppat_medico_nombre" class="form-control form-control-sm save-state" list="listaMedicosDatalist" placeholder="Ej: DR. YANDRY SALTOS MEZA">
+                <label for="sppat_medico_nombre" style="font-size: 0.78rem;">Búsqueda rápida / Nombre completo:</label>
+                <input type="text" id="sppat_medico_nombre" class="form-control form-control-sm save-state" list="listaMedicosDatalist" placeholder="Ej: DR. YANDRY ALBERTO SALTOS MEZA">
               </div>
               <div class="col-6 col-md-3">
-                <label style="font-size: 0.78rem;">Cédula / Reg. MSP:</label>
+                <label for="sppat_medico_cedula" style="font-size: 0.78rem;">Cédula / Reg. MSP:</label>
                 <input type="text" id="sppat_medico_cedula" class="form-control form-control-sm save-state" placeholder="1311851735">
               </div>
               <div class="col-6 col-md-3">
-                <label style="font-size: 0.78rem;">Especialidad / Cargo:</label>
+                <label for="sppat_medico_esp" style="font-size: 0.78rem;">Especialidad / Cargo:</label>
                 <input type="text" id="sppat_medico_esp" class="form-control form-control-sm save-state" placeholder="MEDICO RESIDENTE">
+              </div>
+            </div>
+            <div class="row g-2">
+              <div class="col-6 col-md-3">
+                <label for="sppat_med_primer_nombre" style="font-size: 0.74rem;">1er NOMBRE:</label>
+                <input type="text" id="sppat_med_primer_nombre" class="form-control form-control-sm save-state" placeholder="Ej: YANDRY">
+              </div>
+              <div class="col-6 col-md-3">
+                <label for="sppat_med_segundo_nombre" style="font-size: 0.74rem;">2do NOMBRE:</label>
+                <input type="text" id="sppat_med_segundo_nombre" class="form-control form-control-sm save-state" placeholder="Ej: ALBERTO">
+              </div>
+              <div class="col-6 col-md-3">
+                <label for="sppat_med_primer_ape" style="font-size: 0.74rem;">1er APELLIDO:</label>
+                <input type="text" id="sppat_med_primer_ape" class="form-control form-control-sm save-state" placeholder="Ej: SALTOS">
+              </div>
+              <div class="col-6 col-md-3">
+                <label for="sppat_med_segundo_ape" style="font-size: 0.74rem;">2do APELLIDO:</label>
+                <input type="text" id="sppat_med_segundo_ape" class="form-control form-control-sm save-state" placeholder="Ej: MEZA">
               </div>
             </div>
           </div>

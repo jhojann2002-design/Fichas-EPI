@@ -91,8 +91,6 @@ function resetearCamposBaseEnDOM(modo) {
   if (form) form.reset();
 
   if (window.tomSelectCie10) window.tomSelectCie10.clear(true);
-  if (window.tomSelectSppatCie1) window.tomSelectSppatCie1.clear(true);
-  if (window.tomSelectSppatCie2) window.tomSelectSppatCie2.clear(true);
 
   if (modo !== 'epicrisis') {
     let provDef = "MANABI";
@@ -147,9 +145,28 @@ function resetearCamposBaseEnDOM(modo) {
     if (sppatHora && !sppatHora.value) {
       sppatHora.value = new Date().toTimeString().slice(0, 5);
     }
+    const defaultsSppat = {
+      sppat_unicodigo: '13D01',
+      sppat_condicion_llegada: 'ESTABLE',
+      sppat_atencion_tipo: 'OBSERVACION',
+      sppat_dias_estada: '1',
+      sppat_egreso_vital: 'VIVO',
+      sppat_egreso_estado: 'ESTABLE',
+      sppat_egreso_destino: 'OBSERVACION',
+      sppat_incluir_012a: 'AUTO',
+      sppat_prioridad_012a: 'URGENTE',
+      sppat_diag_tipo_1: 'AMBOS',
+      sppat_diag_tipo_2: 'AMBOS',
+      sppat_diag_tipo_3: 'AMBOS'
+    };
+    Object.entries(defaultsSppat).forEach(([id, val]) => {
+      const el = document.getElementById(id);
+      if (el && !el.value) el.value = val;
+    });
     const chkAsegurado = document.getElementById('sppat_veh_asegurado');
     if (chkAsegurado) chkAsegurado.checked = true;
     window.alternarQuienFirmaSppat?.('PACIENTE');
+    window.actualizarVisibilidadSppatDiag3?.();
     window.sincronizarChipsRx?.();
   } else if (modo === 'epicrisis') {
     // R3: En modo epicrisis, asegurar inicialización limpia en blanco/cero de todos los campos demográficos y propios
@@ -335,12 +352,17 @@ export function loadFormData(modoExplicito = null, desdeCambioModo = false) {
       window.tomSelectCie10.setValue(data.diagnostico_cie10, true);
     }
     if (modo === 'sppat') {
-      if (data.sppat_select_cie1 && window.tomSelectSppatCie1) {
-        window.tomSelectSppatCie1.setValue(data.sppat_select_cie1, true);
-      }
-      if (data.sppat_select_cie2 && window.tomSelectSppatCie2) {
-        window.tomSelectSppatCie2.setValue(data.sppat_select_cie2, true);
-      }
+      const migrarCieSppat = (valorLegacy, idTxt, idCie) => {
+        if (!valorLegacy) return;
+        const elTxt = document.getElementById(idTxt);
+        const elCie = document.getElementById(idCie);
+        if ((elTxt && elTxt.value) || (elCie && elCie.value)) return;
+        const partes = String(valorLegacy).split(' - ');
+        if (elCie) elCie.value = (partes[0] || '').trim().toUpperCase();
+        if (elTxt) elTxt.value = (partes.length > 1 ? partes.slice(1).join(' - ') : valorLegacy).trim().toUpperCase();
+      };
+      if (data.sppat_select_cie1) migrarCieSppat(data.sppat_select_cie1, 'sppat_diag_principal_txt', 'sppat_diag_principal_cie');
+      if (data.sppat_select_cie2) migrarCieSppat(data.sppat_select_cie2, 'sppat_diag_sec_txt', 'sppat_diag_sec_cie');
     }
 
     if (data.institucion) {
@@ -461,8 +483,14 @@ export function loadFormData(modoExplicito = null, desdeCambioModo = false) {
       actualizarFormatoSegunEstablecimiento();
       toggleFormularioTB(true);
     } else if (modo === 'sppat') {
+      const sppatUni = document.getElementById('sppat_unicodigo');
+      if (sppatUni && !sppatUni.value) sppatUni.value = '13D01';
+      if (data.sppat_medico_nombre && (!data.sppat_med_primer_nombre && !data.sppat_med_primer_ape)) {
+        window.sincronizarMedicoSppatABloques?.();
+      }
       const quienFirma = data.sppat_quien_firma || (data.sppat_acom_nombre ? 'REPRESENTANTE' : 'PACIENTE');
       window.alternarQuienFirmaSppat?.(quienFirma);
+      window.actualizarVisibilidadSppatDiag3?.();
       window.sincronizarChipsRx?.();
     } else if (modo === 'epicrisis') {
       ['bloqueMedico2', 'bloqueMedico3', 'bloqueMedico4'].forEach((bId, idx) => {
