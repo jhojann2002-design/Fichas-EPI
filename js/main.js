@@ -1069,7 +1069,7 @@ export async function descargarExpedienteSppat() {
 
   try {
     const datos = recopilarDatosSppat();
-    mostrarLoader(`Compilando expediente oficial SPPAT (${datos.incluir012a ? '6 documentos / 7 páginas' : '5 documentos / 6 páginas'})...`);
+    mostrarLoader(`Compilando expediente oficial SPPAT + Epicrisis (${datos.incluir012a ? '7 documentos / 9 páginas' : '6 documentos / 8 páginas'})...`);
     const { blob, fileName, pageCount, includes012a } = await generarExpedienteSppatBlob(datos);
     ocultarLoader();
 
@@ -1103,7 +1103,7 @@ export async function descargarExpedienteSppat() {
       console.warn('Aviso en contador SPPAT:', eCnt);
     }
 
-    const totalDocs = includes012a ? 6 : 5;
+    const totalDocs = includes012a ? 7 : 6;
     const item012aHtml = includes012a ? `<li>Formulario 012A Imagenología / Rayos X</li>` : '';
     Swal.fire({
       icon: 'success',
@@ -1111,10 +1111,11 @@ export async function descargarExpedienteSppat() {
       html: `Se descargó <b>${fileName}</b> (${pageCount} páginas).<br><br>Incluye <b>${totalDocs} documentos</b> en el orden reglamentario del hospital:<br>` +
             `<ol class="text-start small ps-4 mt-2">` +
             `<li>Autorización al Hospital</li>` +
-            `<li>Consentimiento Informado (Form. 024 - Pág. 2)</li>` +
+            `<li>Consentimiento Informado (Form. 024 - Pág. 2 en blanco)</li>` +
             `<li>Acta Entrega-Recepción Servicios</li>` +
             `<li>Formulario Único Reclamación SPPAT</li>` +
             `<li>Formulario 008 Emergencia (Pág. 1 y 2)</li>` +
+            `<li>Epicrisis (Form. 006 - Pág. 1 y 2)</li>` +
             item012aHtml +
             `</ol>`,
       confirmButtonColor: 'var(--apple-blue)'
@@ -1221,16 +1222,68 @@ export function eliminarSppatDiag3() {
     }
   });
   const tipo3 = document.getElementById('sppat_diag_tipo_3');
-  if (tipo3) tipo3.value = 'AMBOS';
+  if (tipo3) tipo3.value = 'PRE';
   const contBtn = document.getElementById('contenedorBtnAgregarSppatDiag3');
   if (contBtn) contBtn.style.display = 'block';
+}
+
+export function copiarCuadroAEvolucionSppat() {
+  const custom = (document.getElementById('sppat_epi_cuadro_custom')?.value || '').trim();
+  const relato = (document.getElementById('sppat_relato_accidente')?.value || '').trim();
+  const ef = (document.getElementById('sppat_examen_fisico')?.value || '').trim();
+  const trauma = (document.getElementById('sppat_examen_trauma')?.value || '').trim();
+  const texto = (custom || [relato, ef, trauma].filter(Boolean).join('\n\n')).toUpperCase();
+  const el = document.getElementById('sppat_epi_evolucion');
+  if (el && texto) {
+    el.value = texto;
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+}
+
+export function seleccionarIndicacionAltaSppat(texto) {
+  const el = document.getElementById('sppat_epi_indicaciones');
+  if (!el) return;
+  el.value = String(texto || '').toUpperCase();
+  el.dataset.editadoManual = '1';
+  el.dispatchEvent(new Event('input', { bubbles: true }));
+  el.dispatchEvent(new Event('change', { bubbles: true }));
+}
+
+export function sincronizarEgresoConEpicrisisSppat() {
+  const destino = (document.getElementById('sppat_egreso_destino')?.value || 'OBSERVACION').toUpperCase();
+  const estado = (document.getElementById('sppat_egreso_estado')?.value || 'ESTABLE').toUpperCase();
+  const atTipo = document.getElementById('sppat_atencion_tipo');
+  if (atTipo) {
+    if (['ALTA DEFINITIVA', 'ALTA', 'CONSULTA EXTERNA', 'CONSULTA'].includes(destino)) {
+      atTipo.value = 'AMBULATORIO';
+    } else if (destino === 'HOSPITALIZACION') {
+      atTipo.value = 'HOSPITALIZACION';
+    } else {
+      atTipo.value = 'OBSERVACION';
+    }
+  }
+
+  const indEl = document.getElementById('sppat_epi_indicaciones');
+  if (indEl) {
+    const valActual = (indEl.value || '').trim().toUpperCase();
+    const esPresetBase = !valActual ||
+      valActual === 'PACIENTE HEMODINAMICAMENTE ESTABLE' ||
+      valActual === 'PACIENTE HEMODINAMICAMENTE INESTABLE';
+    if (esPresetBase && indEl.dataset.editadoManual !== '1') {
+      indEl.value = estado === 'INESTABLE'
+        ? 'PACIENTE HEMODINAMICAMENTE INESTABLE'
+        : 'PACIENTE HEMODINAMICAMENTE ESTABLE';
+    }
+  }
 }
 
 function inicializarCie10Sppat() {
   const pares = [
     ['sppat_diag_principal_txt', 'sppat_diag_principal_cie'],
     ['sppat_diag_sec_txt', 'sppat_diag_sec_cie'],
-    ['sppat_diag_3_txt', 'sppat_diag_3_cie']
+    ['sppat_diag_3_txt', 'sppat_diag_3_cie'],
+    ['sppat_epi_causa_ext_txt', 'sppat_epi_causa_ext_cie']
   ];
   let catalogoPreloadIniciado = false;
   const asegurarCatalogo = () => {
@@ -1351,11 +1404,20 @@ function inicializarModuloMedicos() {
     rxInput.addEventListener('change', sincronizarChipsRx);
   }
 
+  const indAltaSppat = document.getElementById('sppat_epi_indicaciones');
+  if (indAltaSppat) {
+    indAltaSppat.addEventListener('input', () => {
+      const v = (indAltaSppat.value || '').trim().toUpperCase();
+      indAltaSppat.dataset.editadoManual = (v && v !== 'PACIENTE HEMODINAMICAMENTE ESTABLE' && v !== 'PACIENTE HEMODINAMICAMENTE INESTABLE') ? '1' : '';
+    });
+  }
+
   inicializarCie10Sppat();
 
   setTimeout(() => {
     actualizarTipoEventoSppat();
     sincronizarChipsRx();
+    sincronizarEgresoConEpicrisisSppat();
   }, 100);
 }
 
@@ -1391,3 +1453,6 @@ window.agregarSppatDiag3 = agregarSppatDiag3;
 window.eliminarSppatDiag3 = eliminarSppatDiag3;
 window.actualizarVisibilidadSppatDiag3 = actualizarVisibilidadSppatDiag3;
 window.sincronizarMedicoSppatABloques = sincronizarMedicoSppatABloques;
+window.copiarCuadroAEvolucionSppat = copiarCuadroAEvolucionSppat;
+window.seleccionarIndicacionAltaSppat = seleccionarIndicacionAltaSppat;
+window.sincronizarEgresoConEpicrisisSppat = sincronizarEgresoConEpicrisisSppat;

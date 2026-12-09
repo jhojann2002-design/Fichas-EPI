@@ -1343,7 +1343,7 @@ export async function procesarEpicrisisExcelLocalmente(d) {
 // GENERADOR DE PDF OFICIAL FORMULARIO 006 CON PDF-LIB
 // Llenando directamente la plantilla oficial AcroForm
 // -------------------------------------------------------------
-export async function generarEpicrisisPdf(d) {
+export async function generarEpicrisisPdfDoc(d) {
   const { PDFDocument, StandardFonts, rgb, TextAlignment, PDFName, PDFNumber, PDFString } = await asegurarPdfLib();
   if (!PDFDocument) throw new Error('pdf-lib no está disponible en este entorno');
 
@@ -1377,8 +1377,8 @@ export async function generarEpicrisisPdf(d) {
       if (typeof field.setAlignment === 'function') field.setAlignment(align);
 
       const widgets = (field.acroField && field.acroField.getWidgets) ? field.acroField.getWidgets() : [];
-      let minW = 200;
-      let minH = 14;
+      let minW = 0;
+      let minH = 0;
       if (widgets.length > 0) {
         widgets.forEach(w => {
           try {
@@ -1397,25 +1397,51 @@ export async function generarEpicrisisPdf(d) {
             }
             const r = w.getRectangle();
             if (r && r.width > 0 && r.height > 0) {
-              if (r.width < minW) minW = r.width;
-              if (r.height < minH) minH = r.height;
+              if (!minW || r.width < minW) minW = r.width;
+              if (!minH || r.height < minH) minH = r.height;
             }
           } catch (_) {}
         });
       }
+      if (!minW) minW = 200;
+      if (!minH) minH = 14;
 
       let fs = options.fontSize || (isMulti ? 7.5 : 7.0);
       const minFs = options.minFontSize || 4.5;
       const fontUse = options.bold ? helveticaBold : helvetica;
 
+      let textoFinal = strVal;
       if (!isMulti && strVal.length > 0) {
         const dispW = Math.max(5, minW - 3);
         while (fs > minFs && fontUse.widthOfTextAtSize(strVal, fs) > dispW) {
           fs = Number((fs - 0.2).toFixed(1));
         }
+      } else if (isMulti && strVal.length > 0 && minW > 24) {
+        // Pre-ajuste limpio por ancho real para evitar recorte en el borde derecho dentro de widgets AcroForm
+        const dispW = Math.max(40, minW - 16);
+        const envueltas = [];
+        for (const parrafo of strVal.split('\n')) {
+          const palabras = parrafo.split(/\s+/).filter(Boolean);
+          if (palabras.length === 0) {
+            envueltas.push('');
+            continue;
+          }
+          let linea = '';
+          for (const pal of palabras) {
+            const cand = linea ? `${linea} ${pal}` : pal;
+            if (fontUse.widthOfTextAtSize(cand, fs) <= dispW) {
+              linea = cand;
+            } else {
+              if (linea) envueltas.push(linea);
+              linea = pal;
+            }
+          }
+          if (linea) envueltas.push(linea);
+        }
+        textoFinal = envueltas.join('\n');
       }
 
-      field.setText(strVal);
+      field.setText(textoFinal);
       field.setFontSize(fs);
       field.updateAppearances(fontUse);
     } catch (e) {
@@ -1560,6 +1586,31 @@ export async function generarEpicrisisPdf(d) {
     console.warn('Aviso al aplanar formulario PDF:', errFlatten);
   }
 
+  // Estampar Días de Estada y Días de Reposo directamente en Sección H (la plantilla PDF oficial no tiene campos AcroForm para esos dos cuadros)
+  const pages = pdfDoc.getPages();
+  if (pages.length >= 2) {
+    const page2 = pages[1];
+    const drawHCenter = (txt, boxX, boxY, boxW, boxH) => {
+      const s = String(txt ?? '').trim();
+      if (!s) return;
+      const fsH = 7.0;
+      const tw = helveticaBold.widthOfTextAtSize(s, fsH);
+      page2.drawText(s, {
+        x: boxX + Math.max(0, (boxW - tw) / 2),
+        y: boxY + (boxH - fsH * 0.72) / 2,
+        size: fsH,
+        font: helveticaBold
+      });
+    };
+    drawHCenter(d.dias_estada, 541.0, 308.4, 32.5, 8.8);
+    drawHCenter(d.dias_reposo, 541.0, 299.3, 32.5, 8.8);
+  }
+
+  return pdfDoc;
+}
+
+export async function generarEpicrisisPdf(d) {
+  const pdfDoc = await generarEpicrisisPdfDoc(d);
   const pdfSalidaBytes = await pdfDoc.save();
   return new Blob([pdfSalidaBytes], { type: 'application/pdf' });
 }

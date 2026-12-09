@@ -24,10 +24,15 @@ async function runSppatTests() {
     calcularEdadSppat,
     parseTratamientoLineas,
     recopilarDatosSppat,
+    construirDatosEpicrisisDesdeSppat,
     compilarExpedienteSppatDoc
   } = sppatMod;
   assert.strictEqual(typeof compilarExpedienteSppatDoc, 'function', 'compilarExpedienteSppatDoc debe exportarse');
+  assert.strictEqual(typeof construirDatosEpicrisisDesdeSppat, 'function', 'construirDatosEpicrisisDesdeSppat debe exportarse');
   assert.strictEqual(typeof recopilarDatosSppat, 'function', 'recopilarDatosSppat debe exportarse');
+
+  const epicrisisJs = fs.readFileSync(path.join(root, 'js/epicrisis.js'), 'utf8');
+  assert(epicrisisJs.includes('export async function generarEpicrisisPdfDoc'), 'epicrisis.js debe exportar generarEpicrisisPdfDoc para reutilización en SPPAT');
   console.log('✓ PASS: js/sppat.js importa limpio en Node.js sin window/document ni CDN');
 
   // 2. Verificar estructura de contratos HTML y eliminación de IDs muertos
@@ -49,9 +54,32 @@ async function runSppatTests() {
     'sppat_egreso_establecimiento', 'sppat_dias_reposo', 'sppat_egreso_obs',
     'sppat_incluir_012a', 'sppat_prioridad_012a', 'sppat_fum_012a',
     'sppat_med_primer_nombre', 'sppat_med_segundo_nombre',
-    'sppat_med_primer_ape', 'sppat_med_segundo_ape'
+    'sppat_med_primer_ape', 'sppat_med_segundo_ape',
+    'sppat_epi_evolucion', 'sppat_epi_hallazgos', 'sppat_epi_indicaciones',
+    'sppat_epi_cuadro_custom', 'sppat_epi_tratamiento_custom',
+    'sppat_epi_causa_ext_txt', 'sppat_epi_causa_ext_cie',
+    'sppat_epi_hora', 'sppat_fecha_egreso', 'sppat_relato_reclamacion',
+    'sppat_acta_incluir_cabecera'
   ].forEach(id => {
     assert(html.includes(`id="${id}"`), `HTML debe contener #${id}`);
+  });
+
+  ['sppat_diag_tipo_1', 'sppat_diag_tipo_2', 'sppat_diag_tipo_3'].forEach(selId => {
+    const selChunk = html.slice(html.indexOf(`id="${selId}"`), html.indexOf(`id="${selId}"`) + 240);
+    assert(selChunk.includes('<option value="PRE" selected>'), `${selId} debe iniciar seleccionado en PRE (Presuntivo)`);
+  });
+  assert(!/id="sppat_veh_asegurado"[^>]*checked/.test(html), '#sppat_veh_asegurado NO debe iniciar marcado por defecto');
+
+  [
+    'sppat_epi_evolucion',
+    'sppat_epi_hallazgos',
+    'sppat_epi_cuadro_custom',
+    'sppat_epi_tratamiento_custom'
+  ].forEach(id => {
+    assert(
+      html.includes(`limpiarTextoAS400EnTextarea('${id}')`),
+      `HTML debe tener botón Limpiar AS400 para #${id}`
+    );
   });
 
   for (let i = 1; i <= 10; i++) {
@@ -115,7 +143,17 @@ async function runSppatTests() {
     assert(dim, `Sección desconocida en BOXES_SPPAT: ${sec}`);
     validateBoxes(group, dim, sec);
   });
-  console.log('✓ PASS: Todas las cajas de BOXES_SPPAT caen dentro de los límites reales de página');
+  // Verificar alineación exacta de las 2 líneas de Informe del Accidente en Reclamación SPPAT
+  assert(
+    BOXES_SPPAT.reclamacion.relatoLinea1[0] >= 218.5 && BOXES_SPPAT.reclamacion.relatoLinea2[0] >= 218.5,
+    'Ambas líneas de Informe del Accidente deben iniciar en x >= 218.5 sobre sus rayas impresas'
+  );
+  assert.strictEqual(
+    BOXES_SPPAT.reclamacion.relatoLinea1[0],
+    BOXES_SPPAT.reclamacion.relatoLinea2[0],
+    'Línea 1 y Línea 2 del relato en Reclamación deben estar alineadas en X'
+  );
+  console.log('✓ PASS: Todas las cajas de BOXES_SPPAT caen dentro de los límites reales de página y alineación relato verificada');
 
   // 4. Pruebas unitarias puras: compactarPupilas, calcularEdadSppat, parseTratamientoLineas
   assert.strictEqual(compactarPupilas(''), '');
@@ -243,16 +281,17 @@ async function runSppatTests() {
     lugarAccidente: 'VIA PORTOVIEJO CRUCITA',
     direccionAccidente: 'VIA PORTOVIEJO CRUCITA',
     condicionAccidentado: 'OCUPANTE',
-    relatoAccidente: 'IMPACTO LATERAL EN MOTOCICLETA.',
+    relatoAccidente: 'CONDUCTOR DE MOTOCICLETA IMPACTADO LATERALMENTE POR AUTOMOVIL EN VIA PRINCIPAL, PRESENTANDO TRAUMA DE TOBILLO DERECHO Y HERIDA EN CUERO CABELLUDO.',
     custodiaPolicial: 'NO',
     alientoAlcoholico: '',
     modoLlegada: 'AMBULANCIA',
-    vehiculoPlaca: 'MBC-1234',
-    vehiculoAsegurado: true,
-    vehiculoAseguradora: 'SPPAT',
-    certificadoSoat: '13D01-SPPAT',
-    polizaDesde: '2026-01-01',
-    polizaHasta: '2026-12-31',
+    vehiculoPlaca: '',
+    vehiculoAsegurado: false,
+    vehiculoAseguradora: '',
+    certificadoSoat: '',
+    polizaDesde: '',
+    polizaHasta: '',
+    llenarVehiculoSppat: false,
     atencionTipo: 'OBSERVACION',
     diasEstada: '1',
     presionArterial: '100/60',
@@ -271,21 +310,25 @@ async function runSppatTests() {
     examenFisicoDetalle: 'HERIDA SUPERFICIAL EN PIERNA.',
     examenTraumaDetalle: 'EDEMA EN TOBILLO DERECHO.',
     tratamiento: 'PARACETAMOL 150MG VO C/8H',
-    diagnosticoPrincipal: 'MOTOCICLISTA LESIONADO',
-    ciePrincipal: 'V23.4',
-    diagTipo1: 'AMBOS',
-    diagnosticoSecundario: 'FRACTURA DEL MALEOLO EXTERNO',
-    cieSecundario: 'S82.6',
+    // Caso clave: Diag 1 = DEF, Diag 2 = PRE (Causa Ext), Diag 3 = PRE -> debe compactar L1/L2 y M1 sin huecos
+    diagnosticoPrincipal: 'FRACTURA DEL MALEOLO EXTERNO',
+    ciePrincipal: 'S82.6',
+    diagTipo1: 'DEF',
+    diagnosticoSecundario: 'MOTOCICLISTA LESIONADO',
+    cieSecundario: 'V23.4',
     diagTipo2: 'PRE',
     diagnosticoTercero: 'HERIDA DEL CUERO CABELLUDO',
     cieTercero: 'S01.0',
-    diagTipo3: 'DEF',
+    diagTipo3: 'PRE',
     egresoVital: 'VIVO',
     egresoEstado: 'ESTABLE',
     egresoDestino: 'OBSERVACION',
     egresoEstablecimiento: '',
     egresoObs: 'OBSERVACION Y ANALGESIA',
     diasReposo: '10',
+    epicrisisEvolucion: '',
+    epicrisisHallazgos: 'RX DE TOBILLO: FRACTURA NO DESPLAZADA DEL MALEOLO EXTERNO.',
+    epicrisisIndicaciones: '',
     incluir012a: true,
     prioridad012a: 'URGENTE',
     estudioImagenSolicitado: '73600 - RX TOBILLO AP Y LATERAL',
@@ -297,46 +340,102 @@ async function runSppatTests() {
     medicoNombre: 'YANDRY ALBERTO SALTOS MEZA',
     medicoCedula: '1311851735',
     medicoEspecialidad: 'MEDICO RESIDENTE',
-    observacionesEntregaServicio: 'PACIENTE ESTABLE',
-    actaTipoPrestador: 'RPIS - IESS',
-    actaContacto: 'YANDRY SALTOS MEZA',
-    actaTelefono: '052630555',
-    actaEmail: 'emergencia@hgp.gob.ec',
-    actaRespNombre: 'YANDRY SALTOS MEZA',
-    actaRespCedula: '1311851735'
+    observacionesEntregaServicio: 'NINGUNA',
+    actaIncluirCabecera: false,
+    actaTipoPrestador: '',
+    actaContacto: '',
+    actaTelefono: '',
+    actaEmail: '',
+    actaRespNombre: '',
+    actaRespCedula: ''
   };
 
-  // Caso A: Con Form 012A (7 páginas: 1 autorizacion, 1 024, 1 acta, 1 reclamacion, 2 008, 1 012A)
-  const doc7 = await compilarExpedienteSppatDoc(
+  // Pruebas unitarias de construirDatosEpicrisisDesdeSppat
+  const dEpi = construirDatosEpicrisisDesdeSppat(baseDatos);
+  assert.strictEqual(dEpi.cie_principal, 'S82.6', 'Epicrisis debe priorizar lesión anatómica en Diagnóstico Principal');
+  assert.strictEqual(dEpi.cie_sec_1, 'S01.0', 'Epicrisis debe colocar lesión adicional en Secundario 1');
+  assert.strictEqual(dEpi.cie_causa_ext, 'V23.4', 'Epicrisis debe separar código V/W/X/Y hacia Causa Externa');
+  assert.strictEqual(dEpi.indicaciones_alta, 'PACIENTE HEMODINAMICAMENTE ESTABLE', 'Indicaciones por defecto según estado ESTABLE');
+  assert(dEpi.evolucion.includes('MOTOCICLETA'), 'Evolución vacía debe heredar del Cuadro / Relato');
+
+  const dEpiSoloExterna = construirDatosEpicrisisDesdeSppat({
+    ...baseDatos,
+    diagnosticoPrincipal: 'MOTOCICLISTA LESIONADO',
+    ciePrincipal: 'V23.4',
+    diagnosticoSecundario: '',
+    cieSecundario: '',
+    diagnosticoTercero: '',
+    cieTercero: '',
+    egresoEstado: 'INESTABLE'
+  });
+  assert.strictEqual(dEpiSoloExterna.cie_principal, 'V23.4', 'Si solo hay código V/W/X/Y debe ubicarse en Principal como respaldo');
+  assert.strictEqual(dEpiSoloExterna.indicaciones_alta, 'PACIENTE HEMODINAMICAMENTE INESTABLE');
+  console.log('✓ PASS: construirDatosEpicrisisDesdeSppat clasifica lesiones vs causa externa V/W/X/Y correctamente');
+
+  // Caso A: Con Epicrisis (2 págs) y Form 012A -> 9 páginas totales
+  const doc9 = await compilarExpedienteSppatDoc(
     PDFDocument,
     StandardFonts,
-    { acta: 2, form024: 1, reclamacion: 1, form008: 2, form012a: 1 },
+    { acta: 2, form024: 1, reclamacion: 1, form008: 2, epicrisis: 2, form012a: 1 },
     baseDatos
   );
-  assert.strictEqual(doc7.getPageCount(), 7, 'Debe generar 7 páginas cuando incluir012a es true');
+  assert.strictEqual(doc9.getPageCount(), 9, 'Debe generar 9 páginas cuando incluye Epicrisis (2) + 012A (1)');
 
-  const p1Texts = doc7._pages[0]._draws.map(x => x.text);
-  const p2Texts = doc7._pages[1]._draws.map(x => x.text);
-  const p4Texts = doc7._pages[3]._draws.map(x => x.text);
-  const p5Texts = doc7._pages[4]._draws.map(x => x.text);
-  const p6Texts = doc7._pages[5]._draws.map(x => x.text);
-  const p7Texts = doc7._pages[6]._draws.map(x => x.text);
+  const p1Texts = doc9._pages[0]._draws.map(x => x.text);
+  const p2Texts = doc9._pages[1]._draws.map(x => x.text);
+  const p3Texts = doc9._pages[2]._draws.map(x => x.text);
+  const p4Draws = doc9._pages[3]._draws;
+  const p4Texts = p4Draws.map(x => x.text);
+  const p5Texts = doc9._pages[4]._draws.map(x => x.text);
+  const p6Draws = doc9._pages[5]._draws;
+  const p6Texts = p6Draws.map(x => x.text);
+  // págs índices 6 y 7 = Epicrisis; pág índice 8 = 012A
+  const p9Texts = doc9._pages[8]._draws.map(x => x.text);
 
   assert(p1Texts.includes('MARIA ELENA MOREIRA CEDEÑO'), 'Autorización debe estampar representante');
-  assert(p2Texts.includes('MADRE'), 'Form 024 debe estampar parentesco');
-  assert(p4Texts.includes('S82.6 - FRACTURA DEL MALEOLO EXTERNO'), 'Reclamación debe estampar diagnóstico de egreso');
+
+  // Form. 024: encabezado lleno, Secciones 1, 2 y 3 COMPLETAMENTE EN BLANCO
+  assert(p2Texts.includes('QUIROZ') && p2Texts.includes('HOSPITAL GENERAL PORTOVIEJO'), 'Form 024 debe estampar encabezado superior');
+  assert(!p2Texts.includes('MARIA ELENA MOREIRA CEDEÑO'), 'Form 024 NO debe llenar representante en Sección 1');
+  assert(!p2Texts.includes('1305432109'), 'Form 024 NO debe llenar cédula de representante en Sección 1');
+  assert(!p2Texts.includes('MADRE'), 'Form 024 NO debe llenar parentesco en Sección 1');
+  assert(!p2Texts.includes('YANDRY ALBERTO SALTOS MEZA'), 'Form 024 NO debe llenar médico en Sección 1');
+
+  // Acta: cuadro superior de Prestador en blanco por defecto + NINGUNA omitida + Beneficiario/Acuse presentes
+  assert(p3Texts.includes('QUIROZ MOREIRA JESUS RAFAEL'), 'Acta debe estampar beneficiario');
+  assert(!p3Texts.includes('RPIS - IESS'), 'Acta NO debe estampar cuadro superior de prestador por defecto');
+  assert(!p3Texts.includes('NINGUNA'), 'Acta NO debe estampar texto NINGUNA');
+
+  // Reclamación: Relato en 2 líneas alineadas en x >= 219, sin 2.3 Vehículo y sin Fecha Egreso en OBSERVACION
+  const relatoDraws = p4Draws.filter(d => d.y >= 508 && d.y <= 530);
+  assert(relatoDraws.length >= 2, `Informe del Accidente debe aprovechar las 2 líneas cuando es largo (actual: ${relatoDraws.length})`);
+  assert(relatoDraws.every(d => d.x >= 218.5), 'Ambas líneas de Informe del Accidente deben iniciar en x >= 218.5 (nunca a la izquierda x=62)');
+  assert(!p4Texts.includes('13D01-SPPAT'), 'Reclamación NO debe forzar 2.3 Vehículo Asegurado por defecto');
+  const egrFechaDraws = p4Draws.filter(d => d.y >= 354 && d.y <= 366 && d.x >= 139 && d.x <= 245);
+  assert.strictEqual(egrFechaDraws.length, 0, 'Reclamación NO debe estampar Fecha de Egreso cuando está en OBSERVACION sin alta');
+  assert(p4Texts.includes('S82.6 - FRACTURA DEL MALEOLO EXTERNO'), 'Reclamación debe estampar diagnóstico');
+
   assert(p5Texts.includes('5') && p5Texts.includes('X'), '008-B debe marcar edad pediátrica 5 meses');
+
+  // 008-L / M: Compactación independiente desde la fila 1 (S82.6 DEF -> M1; V23.4 PRE -> L1; S01.0 PRE -> L2)
+  const s82Draw = p6Draws.find(d => d.text === 'S82.6');
+  const v23Draw = p6Draws.find(d => d.text === 'V23.4');
+  const s01Draw = p6Draws.find(d => d.text === 'S01.0');
+  assert(s82Draw && s82Draw.x >= 540 && s82Draw.y >= 452, `DEF #1 (S82.6) debe ir en M1 (dxDefCie1), obtenido: ${JSON.stringify(s82Draw)}`);
+  assert(v23Draw && v23Draw.x >= 258 && v23Draw.x < 300 && v23Draw.y >= 452, `PRE #1 (V23.4) debe compactarse en L1 (dxPresCie1), obtenido: ${JSON.stringify(v23Draw)}`);
+  assert(s01Draw && s01Draw.x >= 258 && s01Draw.x < 300 && s01Draw.y >= 437 && s01Draw.y < 452, `PRE #2 (S01.0) debe compactarse en L2 (dxPresCie2), obtenido: ${JSON.stringify(s01Draw)}`);
+
   assert(p6Texts.includes('YANDRY ALBERTO') || p6Texts.includes('YANDRY'), '008-P debe estampar primer nombre del médico');
   assert(p6Texts.includes('SALTOS') && p6Texts.includes('MEZA'), '008-P debe estampar ambos apellidos del médico');
   assert(p6Texts.includes('PARACETAMOL') && p6Texts.includes('C/8H'), '008-N debe estampar tratamiento');
   assert(p6Texts.includes('10'), '008-O debe estampar días de reposo');
-  assert(p7Texts.includes('V23.4') && p7Texts.includes('S82.6') && p7Texts.includes('S01.0'), '012A debe estampar 3 diagnósticos');
+  assert(p9Texts.includes('S82.6') && p9Texts.includes('V23.4') && p9Texts.includes('S01.0'), '012A debe estampar los 3 diagnósticos en pág 9');
 
-  // Caso B: Sin Form 012A + Antecedentes vacíos -> 6 páginas y NO APLICA
-  const doc6 = await compilarExpedienteSppatDoc(
+  // Caso B: Sin Form 012A + Con Epicrisis (2 págs) -> 8 páginas totales
+  const doc8 = await compilarExpedienteSppatDoc(
     PDFDocument,
     StandardFonts,
-    { acta: 2, form024: 1, reclamacion: 1, form008: 2, form012a: null },
+    { acta: 2, form024: 1, reclamacion: 1, form008: 2, epicrisis: 2, form012a: null },
     {
       ...baseDatos,
       incluir012a: false,
@@ -345,8 +444,29 @@ async function runSppatTests() {
       antecedentesDetalle: ''
     }
   );
-  assert.strictEqual(doc6.getPageCount(), 6, 'Debe omitir página 012A cuando incluir012a es false (6 páginas)');
-  console.log('✓ PASS: Compilación offline SPPAT verificada en escenarios de 7 y 6 páginas');
+  assert.strictEqual(doc8.getPageCount(), 8, 'Debe omitir página 012A manteniendo Epicrisis (8 páginas)');
+
+  // Caso C: Reclamación con ALTA DEFINITIVA + vehículo explícito sí estampa Fecha Egreso y 2.3
+  const docAlta = await compilarExpedienteSppatDoc(
+    PDFDocument,
+    StandardFonts,
+    { acta: 2, form024: 1, reclamacion: 1, form008: 2, epicrisis: 2, form012a: null },
+    {
+      ...baseDatos,
+      incluir012a: false,
+      egresoDestino: 'ALTA DEFINITIVA',
+      atencionTipo: 'AMBULATORIO',
+      vehiculoAsegurado: true,
+      vehiculoAseguradora: 'SPPAT',
+      llenarVehiculoSppat: true
+    }
+  );
+  const p4AltaDraws = docAlta._pages[3]._draws;
+  const egrAltaFechaDraws = p4AltaDraws.filter(d => d.y >= 354 && d.y <= 366 && d.x >= 139 && d.x <= 245);
+  assert(egrAltaFechaDraws.length >= 6, 'Reclamación debe estampar Fecha de Egreso cuando es ALTA DEFINITIVA');
+  assert(p4AltaDraws.some(d => d.text === '13D01-SPPAT'), 'Reclamación debe estampar 2.3 cuando se marca vehículo asegurado');
+
+  console.log('✓ PASS: Compilación offline SPPAT + Epicrisis verificada en escenarios de 9 y 8 páginas');
   console.log('\n--- All SPPAT Refinements & Engine Tests Passed! ---');
 }
 

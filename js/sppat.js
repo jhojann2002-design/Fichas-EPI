@@ -3,7 +3,8 @@ import { registrarOActualizarMedico } from './medicos.js';
 import {
   asegurarPdfLib,
   limpiarTextoAS400,
-  desglosarNombreMedico
+  desglosarNombreMedico,
+  generarEpicrisisPdfDoc
 } from './epicrisis.js';
 
 const MESES_ES = [
@@ -126,8 +127,8 @@ export const BOXES_SPPAT = {
     cantAcc: [193.5, 540.5, 117.4, 14.6],
     parrAcc: [310.6, 540.8, 115.6, 13.6],
     barrioAcc: [425.6, 540.5, 133.2, 14.6],
-    relatoLinea1: [219.5, 519.6, 339.5, 9.8],
-    relatoLinea2: [62.0, 503.8, 497.0, 12.8],
+    relatoLinea1: [219.0, 519.5, 340.0, 9.6],
+    relatoLinea2: [219.0, 509.6, 340.0, 9.6],
     chkVehAsegurado: [265.2, 487.0, 9.2, 12.8],
     chkVehNoIdent: [139.6, 472.1, 12.9, 12.8],
     chkVehNoAsegurado: [139.5, 459.7, 12.9, 12.9],
@@ -177,9 +178,9 @@ export const BOXES_SPPAT = {
     chkHospitalizacion: [413.4, 355.8, 12.9, 9.7],
     diasEstada: [427.0, 346.6, 47.5, 8.8],
     diagIngresoL1: [139.4, 330.2, 420.1, 9.8],
-    diagIngresoL2: [62.0, 318.2, 497.0, 9.8],
+    diagIngresoL2: [62.0, 313.8, 497.0, 9.8],
     diagEgresoL1: [192.5, 301.8, 367.0, 9.8],
-    diagEgresoL2: [62.0, 289.8, 497.0, 9.8]
+    diagEgresoL2: [62.0, 291.4, 497.0, 9.8]
   },
 
   // DOC 5A: Formulario 008 Página 1 (595 x 842)
@@ -568,9 +569,10 @@ function drawSegmentedParagraph(page, font, text, boxLine1, boxRest) {
   const clean = up(text);
   if (!clean || !page) return;
   let fs = 6.8;
-  const minFs = 4.4;
+  const minFs = 4.0;
   let l1 = '';
   let rest = clean;
+  const restUnaLinea = boxRest[3] <= 11.0;
 
   for (let testFs = fs; testFs >= minFs - 1e-6; testFs = Number((testFs - 0.2).toFixed(2))) {
     const words = clean.split(' ');
@@ -586,13 +588,28 @@ function drawSegmentedParagraph(page, font, text, boxLine1, boxRest) {
       }
     }
     const rem = words.slice(idxBreak).join(' ');
-    const remLines = rem ? splitWrapLines(font, rem, boxRest[2] - 4, testFs) : [];
-    const restH = remLines.length > 0 ? ((remLines.length - 1) * (testFs * 1.12) + testFs * 0.72) : 0;
-    if (restH <= boxRest[3] - 1.5 || testFs <= minFs + 0.05) {
+    if (!rem) {
       fs = testFs;
       l1 = cur1;
-      rest = rem;
+      rest = '';
       break;
+    }
+    if (restUnaLinea) {
+      if (font.widthOfTextAtSize(rem, testFs) <= boxRest[2] - 4 || testFs <= minFs + 0.05) {
+        fs = testFs;
+        l1 = cur1;
+        rest = rem;
+        break;
+      }
+    } else {
+      const remLines = splitWrapLines(font, rem, boxRest[2] - 4, testFs);
+      const restH = (remLines.length - 1) * (testFs * 1.12) + testFs * 0.72;
+      if (restH <= boxRest[3] - 1.5 || testFs <= minFs + 0.05) {
+        fs = testFs;
+        l1 = cur1;
+        rest = rem;
+        break;
+      }
     }
   }
 
@@ -601,7 +618,14 @@ function drawSegmentedParagraph(page, font, text, boxLine1, boxRest) {
   }
   if (rest) {
     drawBoxText(page, font, rest, boxRest, {
-      multiline: true, align: 'left', fontSize: fs, minSize: minFs, padLeft: 2, padRight: 2, padY: 0.5, topAlign: true
+      multiline: !restUnaLinea,
+      align: 'left',
+      fontSize: fs,
+      minSize: minFs,
+      padLeft: 2,
+      padRight: 2,
+      padY: 0.6,
+      topAlign: !restUnaLinea
     });
   }
 }
@@ -829,6 +853,7 @@ export function recopilarDatosSppat() {
   }
 
   const relatoAccidente = up(limpiarTextoAS400(getVal('sppat_relato_accidente')));
+  const relatoReclamacion = up(limpiarTextoAS400(getVal('sppat_relato_reclamacion')));
   const examenFisicoDetalle = up(limpiarTextoAS400(getVal('sppat_examen_fisico')));
   const examenTraumaDetalle = up(limpiarTextoAS400(getVal('sppat_examen_trauma')));
   const tratamiento = up(limpiarTextoAS400(getVal('sppat_tratamiento')));
@@ -836,8 +861,37 @@ export function recopilarDatosSppat() {
   const incluir012aModo = up(getVal('sppat_incluir_012a') || 'AUTO');
   const incluir012a = incluir012aModo === 'SI' || (incluir012aModo !== 'NO' && Boolean(estudioImagenSolicitado));
 
-  const anioActual = fechaAtencion.slice(0, 4) || String(new Date().getFullYear());
-  const anioSig = String((parseInt(anioActual, 10) || new Date().getFullYear()) + 1);
+  const vehiculoPlaca = up(getVal('sppat_veh_placa'));
+  const vehiculoAsegurado = typeof document !== 'undefined' && document.getElementById('sppat_veh_asegurado')
+    ? getChk('sppat_veh_asegurado')
+    : false;
+  const vehiculoAseguradora = up(getVal('sppat_veh_aseguradora'));
+  const certificadoSoat = up(getVal('sppat_veh_certificado'));
+  const polizaDesde = getVal('sppat_poliza_desde');
+  const polizaHasta = getVal('sppat_poliza_hasta');
+  const llenarVehiculoSppat = Boolean(
+    vehiculoAsegurado || vehiculoPlaca || vehiculoAseguradora || certificadoSoat || polizaDesde || polizaHasta
+  );
+
+  const actaTipoPrestador = up(getVal('sppat_acta_tipo_prestador'));
+  const actaContacto = up(getVal('sppat_acta_contacto'));
+  const actaTelefono = getVal('sppat_acta_telefono').trim();
+  const actaEmail = getVal('sppat_acta_email').trim();
+  const actaIncluirCabecera = Boolean(
+    getChk('sppat_acta_incluir_cabecera') || actaTipoPrestador || actaContacto || actaTelefono || actaEmail
+  );
+
+  const egresoDestino = up(getVal('sppat_egreso_destino') || 'OBSERVACION');
+  let atencionTipoRaw = up(getVal('sppat_atencion_tipo'));
+  if (!atencionTipoRaw) {
+    if (['ALTA DEFINITIVA', 'ALTA', 'CONSULTA EXTERNA', 'CONSULTA'].includes(egresoDestino)) {
+      atencionTipoRaw = 'AMBULATORIO';
+    } else if (egresoDestino === 'HOSPITALIZACION') {
+      atencionTipoRaw = 'HOSPITALIZACION';
+    } else {
+      atencionTipoRaw = 'OBSERVACION';
+    }
+  }
 
   return {
     tipoEvento,
@@ -894,21 +948,22 @@ export function recopilarDatosSppat() {
     direccionAccidente: up(getVal('sppat_lugar_evento') || getVal('direccion')),
     condicionAccidentado: up(getVal('sppat_condicion_accidentado') || 'CONDUCTOR'),
     relatoAccidente,
+    relatoReclamacion,
     custodiaPolicial: getChk('sppat_custodia_policial') ? 'SI' : 'NO',
     alientoAlcoholico: getChk('sppat_aliento_alcohol') ? 'SUGESTIVO' : '',
     modoLlegada: up(getVal('sppat_modo_llegada') || 'OTRO'),
 
-    // Vehículo y póliza (Reclamación SPPAT)
-    vehiculoPlaca: up(getVal('sppat_veh_placa')),
-    vehiculoAsegurado: typeof document !== 'undefined' && document.getElementById('sppat_veh_asegurado')
-      ? getChk('sppat_veh_asegurado')
-      : true,
-    vehiculoAseguradora: up(getVal('sppat_veh_aseguradora') || 'SPPAT'),
-    certificadoSoat: up(getVal('sppat_veh_certificado')),
-    polizaDesde: getVal('sppat_poliza_desde') || `${anioActual}-01-01`,
-    polizaHasta: getVal('sppat_poliza_hasta') || `${anioSig}-12-31`,
-    atencionTipo: up(getVal('sppat_atencion_tipo') || 'OBSERVACION'),
-    diasEstada: up(getVal('sppat_dias_estada') || '1'),
+    // Vehículo y póliza (Reclamación SPPAT - en blanco por defecto salvo ingreso explícito)
+    vehiculoPlaca,
+    vehiculoAsegurado,
+    vehiculoAseguradora,
+    certificadoSoat,
+    polizaDesde,
+    polizaHasta,
+    llenarVehiculoSppat,
+    atencionTipo: atencionTipoRaw,
+    fechaEgreso: getVal('sppat_fecha_egreso'),
+    diasEstada: up(getVal('sppat_dias_estada')),
 
     // Constantes Vitales
     presionArterial: up(getVal('sppat_pa')),
@@ -930,24 +985,38 @@ export function recopilarDatosSppat() {
     examenTraumaDetalle,
     tratamiento,
 
-    // Diagnósticos 1, 2, 3
+    // Diagnósticos 1, 2, 3 (por defecto Presuntivo PRE para evitar duplicación innecesaria)
     diagnosticoPrincipal: up(getVal('sppat_diag_principal_txt')),
     ciePrincipal: up(getVal('sppat_diag_principal_cie')),
-    diagTipo1: up(getVal('sppat_diag_tipo_1') || 'AMBOS'),
+    diagTipo1: up(getVal('sppat_diag_tipo_1') || 'PRE'),
     diagnosticoSecundario: up(getVal('sppat_diag_sec_txt')),
     cieSecundario: up(getVal('sppat_diag_sec_cie')),
-    diagTipo2: up(getVal('sppat_diag_tipo_2') || 'AMBOS'),
+    diagTipo2: up(getVal('sppat_diag_tipo_2') || 'PRE'),
     diagnosticoTercero: up(getVal('sppat_diag_3_txt')),
     cieTercero: up(getVal('sppat_diag_3_cie')),
-    diagTipo3: up(getVal('sppat_diag_tipo_3') || 'AMBOS'),
+    diagTipo3: up(getVal('sppat_diag_tipo_3') || 'PRE'),
 
     // Egreso 008-O
     egresoVital: up(getVal('sppat_egreso_vital') || 'VIVO'),
     egresoEstado: up(getVal('sppat_egreso_estado') || 'ESTABLE'),
-    egresoDestino: up(getVal('sppat_egreso_destino') || 'OBSERVACION'),
+    egresoDestino,
     egresoEstablecimiento: up(getVal('sppat_egreso_establecimiento')),
     egresoObs: up(getVal('sppat_egreso_obs')),
     diasReposo: up(getVal('sppat_dias_reposo')),
+
+    // Epicrisis (Form. 006 integrada en SPPAT)
+    epicrisisEvolucion: up(limpiarTextoAS400(getVal('sppat_epi_evolucion'))),
+    epicrisisHallazgos: up(limpiarTextoAS400(getVal('sppat_epi_hallazgos'))),
+    epicrisisIndicaciones: up(limpiarTextoAS400(getVal('sppat_epi_indicaciones'))),
+    epicrisisCuadroCustom: up(limpiarTextoAS400(getVal('sppat_epi_cuadro_custom'))),
+    epicrisisTratamientoCustom: up(limpiarTextoAS400(getVal('sppat_epi_tratamiento_custom'))),
+    epicrisisCausaExtDesc: up(getVal('sppat_epi_causa_ext_txt')),
+    epicrisisCausaExtCie: up(getVal('sppat_epi_causa_ext_cie')),
+    epicrisisHora: getVal('sppat_epi_hora'),
+    epicrisisMed2Nombre: up(getVal('sppat_epi_med2_nombre')),
+    epicrisisMed2Esp: up(getVal('sppat_epi_med2_esp')),
+    epicrisisMed2Doc: getVal('sppat_epi_med2_doc').trim(),
+    epicrisisMed2Periodo: up(getVal('sppat_epi_med2_periodo')),
 
     // 012A Imagenología
     incluir012a,
@@ -965,14 +1034,15 @@ export function recopilarDatosSppat() {
     primerApellidoMed,
     segundoApellidoMed,
 
-    // Acta entrega-recepción
+    // Acta entrega-recepción (bloque superior opcional/en blanco por defecto)
     observacionesEntregaServicio: up(getVal('sppat_observaciones_entrega')),
-    actaTipoPrestador: up(getVal('sppat_acta_tipo_prestador') || `RPIS - ${institucionCorta}`),
-    actaContacto: up(getVal('sppat_acta_contacto') || medicoNombre),
-    actaTelefono: up(getVal('sppat_acta_telefono')),
-    actaEmail: up(getVal('sppat_acta_email')),
+    actaIncluirCabecera,
+    actaTipoPrestador,
+    actaContacto,
+    actaTelefono,
+    actaEmail,
     actaRespNombre: up(getVal('sppat_acta_resp_nombre')),
-    actaRespCedula: up(getVal('sppat_acta_resp_cedula'))
+    actaRespCedula: getVal('sppat_acta_resp_cedula').trim()
   };
 }
 
@@ -1014,6 +1084,7 @@ function estamparForm024(page, d, fontBold) {
   const horaFmt = (d.horaAtencion || '').slice(0, 5);
   const nombresPx = [d.primerNombre, d.segundoNombre].filter(Boolean).join(' ').trim();
 
+  // Encabezado de identificación institucional y paciente (Secciones 1, 2 y 3 quedan en blanco para firma manual)
   drawBoxText(page, fontBold, d.institucionCorta || 'IESS', B.institucion, { fontSize: 8.5 });
   drawBoxText(page, fontBold, d.establecimiento, B.estab, { fontSize: 7.5 });
   drawBoxText(page, fontBold, d.unicodigo, B.unicodigo, { fontSize: 7.5 });
@@ -1029,20 +1100,6 @@ function estamparForm024(page, d, fontBold) {
   drawBoxText(page, fontBold, d.cama, B.cama, { fontSize: 7.2 });
   drawBoxText(page, fontBold, d.fechaAtencion, B.fecha, { fontSize: 7.2 });
   drawBoxText(page, fontBold, horaFmt, B.hora, { fontSize: 7.2 });
-
-  // Fecha y Hora de la Declaración 1
-  drawBoxText(page, fontBold, d.fechaAtencion, B.declFecha, { fontSize: 7.0 });
-  drawBoxText(page, fontBold, horaFmt, B.declHora, { fontSize: 7.0 });
-
-  drawBoxText(page, fontBold, d.nombreCompleto, B.pxNombre, { fontSize: 7.5 });
-  drawBoxText(page, fontBold, d.cedula, B.pxCedula, { fontSize: 7.8 });
-  drawBoxText(page, fontBold, d.medicoNombre, B.medNombre, { fontSize: 7.5 });
-
-  if (d.esRepresentante) {
-    drawBoxText(page, fontBold, d.acomNombre, B.repNombre, { fontSize: 7.5 });
-    drawBoxText(page, fontBold, d.acomCedula, B.repCedula, { fontSize: 7.8 });
-    drawBoxText(page, fontBold, d.acomParentesco, B.repParentesco, { fontSize: 7.5 });
-  }
 }
 
 function estamparActa(page, d, fontReg, fontBold) {
@@ -1057,19 +1114,31 @@ function estamparActa(page, d, fontReg, fontBold) {
   const calidad = d.esRepresentante ? (d.acomParentesco || 'REPRESENTANTE') : 'PACIENTE';
   const aLasHora = d.horaAtencion ? `${d.horaAtencion.slice(0, 5)} / ${dia}` : dia;
 
-  drawBoxText(page, fontBold, d.actaTipoPrestador, B.tipoPrestador, { align: 'left', fontSize: 6.2 });
-  drawBoxText(page, fontReg, d.establecimiento, B.prestador, { align: 'left', fontSize: 6.2, padLeft: 3 });
-  drawBoxText(page, fontReg, d.actaContacto, B.contacto, { align: 'left', fontSize: 6.0, padLeft: 3 });
-  drawBoxText(page, fontReg, d.actaTelefono, B.telefono, { align: 'left', fontSize: 6.0, padLeft: 3 });
-  drawBoxText(page, fontReg, d.actaEmail, B.email, { align: 'left', fontSize: 5.5, padLeft: 3 });
-  drawBoxText(page, fontReg, `${mes} ${anio}`, B.mesAnio, { align: 'left', fontSize: 6.0, padLeft: 3 });
-  drawBoxText(page, fontBold, cieList, B.cie10, { align: 'left', fontSize: 5.8, padLeft: 3 });
-  drawBoxText(page, fontReg, d.historiaClinica || d.cedula, B.hcu, { align: 'left', fontSize: 6.0, padLeft: 3 });
-  drawBoxText(page, fontReg, 'EMERGENCIA', B.servicio, { align: 'left', fontSize: 6.0, padLeft: 3 });
+  const mostrarCabeceraPrestador = Boolean(
+    d.actaIncluirCabecera ||
+    d.actaTelefono ||
+    d.actaEmail ||
+    d.actaTipoPrestador ||
+    d.actaContacto
+  );
+
+  if (mostrarCabeceraPrestador) {
+    drawBoxText(page, fontBold, d.actaTipoPrestador || `RPIS - ${d.institucionCorta || 'IESS'}`, B.tipoPrestador, { align: 'left', fontSize: 6.2 });
+    drawBoxText(page, fontReg, d.establecimiento, B.prestador, { align: 'left', fontSize: 6.2, padLeft: 3 });
+    drawBoxText(page, fontReg, d.actaContacto || d.medicoNombre, B.contacto, { align: 'left', fontSize: 6.0, padLeft: 3 });
+    drawBoxText(page, fontReg, d.actaTelefono, B.telefono, { align: 'left', fontSize: 6.0, padLeft: 3 });
+    drawBoxText(page, fontReg, d.actaEmail, B.email, { align: 'left', fontSize: 5.5, padLeft: 3 });
+    drawBoxText(page, fontReg, `${mes} ${anio}`, B.mesAnio, { align: 'left', fontSize: 6.0, padLeft: 3 });
+    drawBoxText(page, fontBold, cieList, B.cie10, { align: 'left', fontSize: 5.8, padLeft: 3 });
+    drawBoxText(page, fontReg, d.historiaClinica || d.cedula, B.hcu, { align: 'left', fontSize: 6.0, padLeft: 3 });
+    drawBoxText(page, fontReg, 'EMERGENCIA', B.servicio, { align: 'left', fontSize: 6.0, padLeft: 3 });
+  }
 
   drawBoxText(page, fontBold, d.cedula, B.cedula, { fontSize: 8.2 });
   drawBoxText(page, fontBold, d.nombreCompleto, B.beneficiario, { fontSize: 8.2 });
-  drawBoxText(page, fontReg, d.observacionesEntregaServicio, B.observaciones, { align: 'left', fontSize: 7.2 });
+  if (d.observacionesEntregaServicio && d.observacionesEntregaServicio !== 'NINGUNA') {
+    drawBoxText(page, fontReg, d.observacionesEntregaServicio, B.observaciones, { align: 'left', fontSize: 7.2 });
+  }
 
   if (d.actaRespNombre) {
     drawBoxText(page, fontReg, d.actaRespNombre, B.respMedioNom, { align: 'left', fontSize: 5.8 });
@@ -1136,23 +1205,32 @@ function estamparReclamacion(page, d, fontBold) {
   drawBoxText(page, fontBold, d.parroquia, B.parrAcc, { fontSize: 6.8 });
   drawBoxText(page, fontBold, d.barrio, B.barrioAcc, { fontSize: 6.8 });
 
-  // Relato segmentado sin cruzar línea divisoria horizontal
-  drawSegmentedParagraph(page, fontBold, d.relatoAccidente, B.relatoLinea1, B.relatoLinea2);
+  // Relato segmentado alineado estrictamente sobre ambas rayas impresas (x=219..559)
+  drawSegmentedParagraph(page, fontBold, d.relatoReclamacion || d.relatoAccidente, B.relatoLinea1, B.relatoLinea2);
 
-  drawCheckX(page, fontBold, B.chkVehAsegurado, Boolean(d.vehiculoAsegurado));
-  drawCheckX(page, fontBold, B.chkVehNoAsegurado, !d.vehiculoAsegurado);
-  drawBoxText(page, fontBold, d.unicodigo ? `${d.unicodigo}-SPPAT` : '', B.codCobertura, { fontSize: 6.5 });
-  drawBoxText(page, fontBold, d.vehiculoPlaca, B.placa, { fontSize: 7.0 });
-  drawBoxText(page, fontBold, d.certificadoSoat, B.certificadoSoat, { fontSize: 6.5 });
-  drawBoxText(page, fontBold, d.vehiculoAseguradora, B.aseguradora, { fontSize: 7.2 });
+  // 2.3 Información del Vehículo (queda en blanco por defecto salvo ingreso explícito)
+  const llenarVeh = d.llenarVehiculoSppat !== undefined
+    ? Boolean(d.llenarVehiculoSppat)
+    : Boolean(d.vehiculoAsegurado || d.vehiculoPlaca || d.vehiculoAseguradora || d.certificadoSoat || d.polizaDesde || d.polizaHasta);
 
-  if (d.vehiculoAsegurado) {
-    [B.vigDesdeA1, B.vigDesdeA2, B.vigDesdeA3, B.vigDesdeA4, B.vigDesdeM1, B.vigDesdeM2, B.vigDesdeD1, B.vigDesdeD2].forEach((bx, idx) => {
-      drawBoxText(page, fontBold, fPolD[idx] || '', bx, { fontSize: 7.0 });
-    });
-    [B.vigHastaA1, B.vigHastaA2, B.vigHastaA3, B.vigHastaA4, B.vigHastaM1, B.vigHastaM2, B.vigHastaD1, B.vigHastaD2].forEach((bx, idx) => {
-      drawBoxText(page, fontBold, fPolH[idx] || '', bx, { fontSize: 7.0 });
-    });
+  if (llenarVeh) {
+    drawCheckX(page, fontBold, B.chkVehAsegurado, Boolean(d.vehiculoAsegurado));
+    drawCheckX(page, fontBold, B.chkVehNoAsegurado, !d.vehiculoAsegurado);
+    if (d.vehiculoAsegurado && d.unicodigo) {
+      drawBoxText(page, fontBold, `${d.unicodigo}-SPPAT`, B.codCobertura, { fontSize: 6.5 });
+    }
+    drawBoxText(page, fontBold, d.vehiculoPlaca, B.placa, { fontSize: 7.0 });
+    drawBoxText(page, fontBold, d.certificadoSoat, B.certificadoSoat, { fontSize: 6.5 });
+    drawBoxText(page, fontBold, d.vehiculoAseguradora, B.aseguradora, { fontSize: 7.2 });
+
+    if (d.vehiculoAsegurado && (fPolD || fPolH)) {
+      [B.vigDesdeA1, B.vigDesdeA2, B.vigDesdeA3, B.vigDesdeA4, B.vigDesdeM1, B.vigDesdeM2, B.vigDesdeD1, B.vigDesdeD2].forEach((bx, idx) => {
+        drawBoxText(page, fontBold, fPolD[idx] || '', bx, { fontSize: 7.0 });
+      });
+      [B.vigHastaA1, B.vigHastaA2, B.vigHastaA3, B.vigHastaA4, B.vigHastaM1, B.vigHastaM2, B.vigHastaD1, B.vigHastaD2].forEach((bx, idx) => {
+        drawBoxText(page, fontBold, fPolH[idx] || '', bx, { fontSize: 7.0 });
+      });
+    }
   }
 
   [B.ingA1, B.ingA2, B.ingA3, B.ingA4, B.ingM1, B.ingM2, B.ingD1, B.ingD2].forEach((bx, idx) => {
@@ -1163,13 +1241,22 @@ function estamparReclamacion(page, d, fontBold) {
   });
   drawBoxText(page, fontBold, d.historiaClinica || d.cedula, B.hcu, { fontSize: 7.2 });
 
-  [B.egrA1, B.egrA2, B.egrA3, B.egrA4, B.egrM1, B.egrM2, B.egrD1, B.egrD2].forEach((bx, idx) => {
-    drawBoxText(page, fontBold, fYmd[idx] || '', bx, { fontSize: 7.0 });
-  });
+  const destinoUp = up(d.egresoDestino);
+  const tieneEgresoEfectivo = Boolean(d.fechaEgreso) ||
+    ['ALTA DEFINITIVA', 'ALTA', 'CONSULTA EXTERNA', 'CONSULTA'].includes(destinoUp) ||
+    d.atencionTipo === 'AMBULATORIO';
+  const fEgr = (d.fechaEgreso || (tieneEgresoEfectivo ? d.fechaAtencion : '') || '').replace(/-/g, '');
+  if (fEgr) {
+    [B.egrA1, B.egrA2, B.egrA3, B.egrA4, B.egrM1, B.egrM2, B.egrD1, B.egrD2].forEach((bx, idx) => {
+      drawBoxText(page, fontBold, fEgr[idx] || '', bx, { fontSize: 7.0 });
+    });
+  }
   drawCheckX(page, fontBold, B.chkAmbulatorio, d.atencionTipo === 'AMBULATORIO');
   drawCheckX(page, fontBold, B.chkObservacion, d.atencionTipo === 'OBSERVACION');
   drawCheckX(page, fontBold, B.chkHospitalizacion, d.atencionTipo === 'HOSPITALIZACION');
-  drawBoxText(page, fontBold, d.atencionTipo === 'AMBULATORIO' ? '' : (d.diasEstada || '1'), B.diasEstada, { fontSize: 7.0 });
+  if (d.atencionTipo !== 'AMBULATORIO' && d.diasEstada) {
+    drawBoxText(page, fontBold, d.diasEstada, B.diasEstada, { fontSize: 7.0 });
+  }
 
   const diagIngStr = d.diagnosticoPrincipal ? `${d.ciePrincipal ? d.ciePrincipal + ' - ' : ''}${d.diagnosticoPrincipal}` : '';
   const cEg = d.cieSecundario || d.ciePrincipal;
@@ -1358,22 +1445,34 @@ function estamparForm008(page1, page2, d, fontBold) {
     drawBoxText(page2, fontBold, `SOLICITUD: ${estImg}`, B2.compDetalle, { align: 'left', fontSize: 6.0 });
   }
 
-  // L & M Diagnósticos 1, 2, 3 independientes
+  // L & M Diagnósticos compactados en orden independiente (desde fila 1 sin huecos)
   const diags = [
-    { desc: d.diagnosticoPrincipal, cie: d.ciePrincipal, tipo: d.diagTipo1, pB: B2.dxPres1, pcB: B2.dxPresCie1, dB: B2.dxDef1, dcB: B2.dxDefCie1 },
-    { desc: d.diagnosticoSecundario, cie: d.cieSecundario, tipo: d.diagTipo2, pB: B2.dxPres2, pcB: B2.dxPresCie2, dB: B2.dxDef2, dcB: B2.dxDefCie2 },
-    { desc: d.diagnosticoTercero, cie: d.cieTercero, tipo: d.diagTipo3, pB: B2.dxPres3, pcB: B2.dxPresCie3, dB: B2.dxDef3, dcB: B2.dxDefCie3 }
+    { desc: d.diagnosticoPrincipal, cie: d.ciePrincipal, tipo: up(d.diagTipo1 || 'PRE') },
+    { desc: d.diagnosticoSecundario, cie: d.cieSecundario, tipo: up(d.diagTipo2 || 'PRE') },
+    { desc: d.diagnosticoTercero, cie: d.cieTercero, tipo: up(d.diagTipo3 || 'PRE') }
+  ].filter(dg => dg.desc || dg.cie);
+
+  const presuntivos = diags.filter(dg => dg.tipo === 'PRE' || dg.tipo === 'AMBOS').slice(0, 3);
+  const definitivos = diags.filter(dg => dg.tipo === 'DEF' || dg.tipo === 'AMBOS').slice(0, 3);
+
+  const presSlots = [
+    { b: B2.dxPres1, c: B2.dxPresCie1 },
+    { b: B2.dxPres2, c: B2.dxPresCie2 },
+    { b: B2.dxPres3, c: B2.dxPresCie3 }
   ];
-  diags.forEach(dg => {
-    if (!dg.desc && !dg.cie) return;
-    if (dg.tipo !== 'DEF') {
-      drawBoxText(page2, fontBold, dg.desc, dg.pB, { multiline: true, align: 'left', fontSize: 6.0, minSize: 4.3 });
-      drawBoxText(page2, fontBold, dg.cie, dg.pcB, { fontSize: 6.5 });
-    }
-    if (dg.tipo !== 'PRE') {
-      drawBoxText(page2, fontBold, dg.desc, dg.dB, { multiline: true, align: 'left', fontSize: 6.0, minSize: 4.3 });
-      drawBoxText(page2, fontBold, dg.cie, dg.dcB, { fontSize: 6.5 });
-    }
+  const defSlots = [
+    { b: B2.dxDef1, c: B2.dxDefCie1 },
+    { b: B2.dxDef2, c: B2.dxDefCie2 },
+    { b: B2.dxDef3, c: B2.dxDefCie3 }
+  ];
+
+  presuntivos.forEach((dg, i) => {
+    drawBoxText(page2, fontBold, dg.desc, presSlots[i].b, { multiline: true, align: 'left', fontSize: 6.0, minSize: 4.3 });
+    drawBoxText(page2, fontBold, dg.cie, presSlots[i].c, { fontSize: 6.5 });
+  });
+  definitivos.forEach((dg, i) => {
+    drawBoxText(page2, fontBold, dg.desc, defSlots[i].b, { multiline: true, align: 'left', fontSize: 6.0, minSize: 4.3 });
+    drawBoxText(page2, fontBold, dg.cie, defSlots[i].c, { fontSize: 6.5 });
   });
 
   // N. Plan de Tratamiento (7 filas)
@@ -1393,12 +1492,12 @@ function estamparForm008(page1, page2, d, fontBold) {
   drawCheckX(page2, fontBold, B2.chkEgrFallecido, d.egresoVital === 'FALLECIDO');
   drawCheckX(page2, fontBold, B2.chkEgrEstable, d.egresoEstado !== 'INESTABLE' && d.egresoVital !== 'FALLECIDO');
   drawCheckX(page2, fontBold, B2.chkEgrInestable, d.egresoEstado === 'INESTABLE');
-  drawCheckX(page2, fontBold, B2.chkEgrAlta, d.egresoDestino === 'ALTA');
-  drawCheckX(page2, fontBold, B2.chkEgrConsulta, d.egresoDestino === 'CONSULTA');
+  drawCheckX(page2, fontBold, B2.chkEgrAlta, d.egresoDestino === 'ALTA' || d.egresoDestino === 'ALTA DEFINITIVA');
+  drawCheckX(page2, fontBold, B2.chkEgrConsulta, d.egresoDestino === 'CONSULTA' || d.egresoDestino === 'CONSULTA EXTERNA');
   drawCheckX(page2, fontBold, B2.chkEgrObservacion, d.egresoDestino === 'OBSERVACION');
   drawCheckX(page2, fontBold, B2.chkEgrHospitalizacion, d.egresoDestino === 'HOSPITALIZACION');
   drawCheckX(page2, fontBold, B2.chkEgrReferencia, d.egresoDestino === 'REFERENCIA');
-  drawCheckX(page2, fontBold, B2.chkEgrRefInversa, d.egresoDestino === 'REFERENCIA_INV');
+  drawCheckX(page2, fontBold, B2.chkEgrRefInversa, d.egresoDestino === 'REFERENCIA_INV' || d.egresoDestino === 'REFERENCIA INVERSA');
   drawCheckX(page2, fontBold, B2.chkEgrDerivacion, d.egresoDestino === 'DERIVACION');
   drawBoxText(page2, fontBold, d.egresoEstablecimiento, B2.egrEstablecimiento, { fontSize: 5.8 });
   drawBoxText(page2, fontBold, d.egresoObs, B2.egrObs, { align: 'left', fontSize: 6.2 });
@@ -1468,17 +1567,23 @@ function estamparForm012A(page, d, fontBold) {
     multiline: true, align: 'left', fontSize: 7.6, minSize: 4.8, topAlign: true, padY: 2.0
   });
 
-  const dxRows = [
-    { desc: d.diagnosticoPrincipal, cie: d.ciePrincipal, tipo: d.diagTipo1, b: B.dx1, c: B.dxCie1, p: B.chkPre1, df: B.chkDef1 },
-    { desc: d.diagnosticoSecundario, cie: d.cieSecundario, tipo: d.diagTipo2, b: B.dx2, c: B.dxCie2, p: B.chkPre2, df: B.chkDef2 },
-    { desc: d.diagnosticoTercero, cie: d.cieTercero, tipo: d.diagTipo3, b: B.dx3, c: B.dxCie3, p: B.chkPre3, df: B.chkDef3 }
+  const dxList = [
+    { desc: d.diagnosticoPrincipal, cie: d.ciePrincipal, tipo: up(d.diagTipo1 || 'PRE') },
+    { desc: d.diagnosticoSecundario, cie: d.cieSecundario, tipo: up(d.diagTipo2 || 'PRE') },
+    { desc: d.diagnosticoTercero, cie: d.cieTercero, tipo: up(d.diagTipo3 || 'PRE') }
+  ].filter(r => r.desc || r.cie);
+
+  const dxSlots = [
+    { b: B.dx1, c: B.dxCie1, p: B.chkPre1, df: B.chkDef1 },
+    { b: B.dx2, c: B.dxCie2, p: B.chkPre2, df: B.chkDef2 },
+    { b: B.dx3, c: B.dxCie3, p: B.chkPre3, df: B.chkDef3 }
   ];
-  dxRows.forEach(r => {
-    if (!r.desc && !r.cie) return;
-    drawBoxText(page, fontBold, r.desc, r.b, { multiline: true, align: 'left', fontSize: 6.5, minSize: 4.5 });
-    drawBoxText(page, fontBold, r.cie, r.c, { fontSize: 7.2 });
-    drawCheckX(page, fontBold, r.p, r.tipo !== 'DEF');
-    drawCheckX(page, fontBold, r.df, r.tipo === 'DEF');
+  dxList.slice(0, 3).forEach((r, idx) => {
+    const s = dxSlots[idx];
+    drawBoxText(page, fontBold, r.desc, s.b, { multiline: true, align: 'left', fontSize: 6.5, minSize: 4.5 });
+    drawBoxText(page, fontBold, r.cie, s.c, { fontSize: 7.2 });
+    drawCheckX(page, fontBold, s.p, r.tipo === 'PRE' || r.tipo === 'AMBOS');
+    drawCheckX(page, fontBold, s.df, r.tipo === 'DEF');
   });
 
   drawBoxText(page, fontBold, d.fechaAtencion, B.respFecha, { fontSize: 6.8 });
@@ -1487,6 +1592,122 @@ function estamparForm012A(page, d, fontBold) {
   drawBoxText(page, fontBold, d.primerApellidoMed, B.respApe1, { fontSize: 7.0 });
   drawBoxText(page, fontBold, d.segundoApellidoMed, B.respApe2, { fontSize: 7.0 });
   drawBoxText(page, fontBold, d.medicoCedula, B.respCedula, { fontSize: 7.2 });
+}
+
+/**
+ * Construye el objeto de datos de Epicrisis (Form. 006) heredando automáticamente paciente,
+ * cuadro clínico, diagnósticos (separando causa externa V/W/X/Y de lesiones), tratamiento y médico de SPPAT.
+ */
+export function construirDatosEpicrisisDesdeSppat(d) {
+  const baseCuadro = [d.relatoAccidente, d.examenFisicoDetalle, d.examenTraumaDetalle]
+    .map(s => (s || '').trim())
+    .filter(Boolean)
+    .map(s => (/[.!?]$/.test(s) ? s : `${s}.`))
+    .join('\n');
+  const cuadroClinico = up(d.epicrisisCuadroCustom || baseCuadro);
+  const evolucion = up(d.epicrisisEvolucion || cuadroClinico);
+  const tratamiento = up(d.epicrisisTratamientoCustom || d.tratamiento);
+
+  const indDefault = d.egresoEstado === 'INESTABLE'
+    ? 'PACIENTE HEMODINAMICAMENTE INESTABLE'
+    : 'PACIENTE HEMODINAMICAMENTE ESTABLE';
+  const indicacionesAlta = up(d.epicrisisIndicaciones || indDefault);
+
+  // Clasificar diagnósticos: lesiones anatómicas vs Causa Externa (V/W/X/Y)
+  const rawDiags = [
+    { desc: up(d.diagnosticoPrincipal), cie: up(d.ciePrincipal) },
+    { desc: up(d.diagnosticoSecundario), cie: up(d.cieSecundario) },
+    { desc: up(d.diagnosticoTercero), cie: up(d.cieTercero) }
+  ].filter(x => x.desc || x.cie);
+
+  const esCausaExterna = c => /^[VWXY]/i.test((c || '').trim());
+  const tieneCausaManual = Boolean(d.epicrisisCausaExtDesc || d.epicrisisCausaExtCie);
+
+  let diagPrincipalObj = { desc: '', cie: '' };
+  let secundarios = [];
+  let causaExtObj = { desc: up(d.epicrisisCausaExtDesc), cie: up(d.epicrisisCausaExtCie) };
+
+  if (tieneCausaManual) {
+    diagPrincipalObj = rawDiags[0] || { desc: '', cie: '' };
+    secundarios = rawDiags.slice(1, 6);
+  } else {
+    const lesiones = rawDiags.filter(x => !esCausaExterna(x.cie));
+    const externas = rawDiags.filter(x => esCausaExterna(x.cie));
+    if (lesiones.length > 0) {
+      diagPrincipalObj = lesiones[0];
+      secundarios = lesiones.slice(1, 6);
+      causaExtObj = externas[0] || { desc: '', cie: '' };
+    } else if (externas.length > 0) {
+      diagPrincipalObj = externas[0];
+      secundarios = externas.slice(1, 6);
+    }
+  }
+
+  const primerNombreSolo = (up(d.primerNombreMed).split(/\s+/)[0]) || '';
+  const respFecha = d.fechaAtencion || '';
+  const respHora = (d.epicrisisHora || d.horaAtencion || '').slice(0, 5);
+
+  return {
+    institucion: up(d.institucionCorta || 'IESS'),
+    unicodigo: up(d.unicodigo || '13D01'),
+    establecimiento: up(d.establecimiento || 'HOSPITAL GENERAL PORTOVIEJO'),
+    hcu: up(d.historiaClinica || d.cedula),
+    archivo: up(d.numArchivo || d.cedula || d.historiaClinica),
+    numero_hoja: '1',
+
+    primer_apellido: up(d.primerApellido),
+    segundo_apellido: up(d.segundoApellido),
+    primer_nombre: up(d.primerNombre),
+    segundo_nombre: up(d.segundoNombre),
+    sexo: up(d.sexo),
+    edad: up(d.edad),
+    condicion_edad: up(d.condicionEdad || 'A'),
+
+    cuadro_clinico: cuadroClinico,
+    evolucion,
+    hallazgos: up(d.epicrisisHallazgos),
+    tratamiento,
+    indicaciones_alta: indicacionesAlta,
+
+    diag_principal: diagPrincipalObj.desc,
+    cie_principal: diagPrincipalObj.cie,
+    diag_sec_1: secundarios[0]?.desc || '',
+    cie_sec_1: secundarios[0]?.cie || '',
+    diag_sec_2: secundarios[1]?.desc || '',
+    cie_sec_2: secundarios[1]?.cie || '',
+    diag_sec_3: secundarios[2]?.desc || '',
+    cie_sec_3: secundarios[2]?.cie || '',
+    diag_sec_4: secundarios[3]?.desc || '',
+    cie_sec_4: secundarios[3]?.cie || '',
+    diag_sec_5: secundarios[4]?.desc || '',
+    cie_sec_5: secundarios[4]?.cie || '',
+    diag_causa_ext: causaExtObj.desc,
+    cie_causa_ext: causaExtObj.cie,
+
+    cond_vital: d.egresoVital || 'VIVO',
+    cond_vivo: d.egresoVital !== 'FALLECIDO',
+    cond_fallecido: d.egresoVital === 'FALLECIDO',
+    dias_estada: up(d.diasEstada),
+    dias_reposo: up(d.diasReposo),
+
+    medico_1_nombre: up(d.medicoNombre),
+    medico_1_esp: up(d.medicoEspecialidad || 'MEDICO RESIDENTE'),
+    medico_1_doc: up(d.medicoCedula),
+    medico_1_periodo: respFecha,
+
+    medico_2_nombre: up(d.epicrisisMed2Nombre),
+    medico_2_esp: up(d.epicrisisMed2Esp),
+    medico_2_doc: up(d.epicrisisMed2Doc),
+    medico_2_periodo: up(d.epicrisisMed2Periodo || (d.epicrisisMed2Nombre ? respFecha : '')),
+
+    resp_primer_nombre: primerNombreSolo,
+    resp_nombre: up(d.primerNombreMed),
+    resp_primer_ape: up(d.primerApellidoMed),
+    resp_segundo_ape: up(d.segundoApellidoMed),
+    resp_doc: up(d.medicoCedula),
+    resp_fecha: respFecha,
+    resp_hora: respHora
+  };
 }
 
 /**
@@ -1503,7 +1724,7 @@ export async function compilarExpedienteSppatDoc(PDFDocument, StandardFonts, pla
   masterDoc.addPage(pageAutorizacion);
   estamparAutorizacion(pageAutorizacion, d, fontReg, fontBold);
 
-  // 2. Consentimiento Informado (Form. 024)
+  // 2. Consentimiento Informado (Form. 024 - Solo Pág. 2)
   const doc024 = await PDFDocument.load(plantillas.form024, { ignoreEncryption: true });
   const [page024] = await masterDoc.copyPages(doc024, [doc024.getPageCount() > 1 ? 1 : 0]);
   masterDoc.addPage(page024);
@@ -1527,8 +1748,15 @@ export async function compilarExpedienteSppatDoc(PDFDocument, StandardFonts, pla
   masterDoc.addPage(page008_2);
   estamparForm008(page008_1, page008_2, d, fontBold);
 
-  // 6. Formulario 012A (Imagenología - si aplica o forzado)
-  if (d.incluir012a) {
+  // 6. Epicrisis (Form. 006 - siempre incluida cuando se proporciona buffer/doc)
+  if (plantillas.epicrisis) {
+    const docEpi = await PDFDocument.load(plantillas.epicrisis, { ignoreEncryption: true });
+    const epiPages = await masterDoc.copyPages(docEpi, docEpi.getPageIndices());
+    epiPages.forEach(p => masterDoc.addPage(p));
+  }
+
+  // 7. Formulario 012A (Imagenología - si aplica o forzado)
+  if (d.incluir012a && plantillas.form012a) {
     const doc012 = await PDFDocument.load(plantillas.form012a, { ignoreEncryption: true });
     const [page012] = await masterDoc.copyPages(doc012, [0]);
     masterDoc.addPage(page012);
@@ -1539,7 +1767,7 @@ export async function compilarExpedienteSppatDoc(PDFDocument, StandardFonts, pla
 }
 
 /**
- * Función principal: Carga perezosa de pdf-lib + plantillas limpias y compila el Blob PDF SPPAT.
+ * Función principal: Carga perezosa de pdf-lib + plantillas limpias y compila el Blob PDF SPPAT (incluyendo Epicrisis 006).
  */
 export async function generarExpedienteSppatBlob(datosSppat) {
   const { PDFDocument, StandardFonts } = await asegurarPdfLib();
@@ -1553,18 +1781,23 @@ export async function generarExpedienteSppatBlob(datosSppat) {
     return await res.arrayBuffer();
   };
 
-  const [acta, form024, reclamacion, form008, form012a] = await Promise.all([
+  const datosEpicrisis = construirDatosEpicrisisDesdeSppat(datosSppat);
+
+  const [acta, form024, reclamacion, form008, form012a, epicrisisDoc] = await Promise.all([
     cargarBytes('./plantillas_sppat/acta_y_autorizacion.pdf'),
     cargarBytes('./plantillas_sppat/form_024_consentimiento.pdf'),
     cargarBytes('./plantillas_sppat/reclamacion_sppat.pdf'),
     cargarBytes('./plantillas_sppat/form_008_emergencia.pdf'),
-    datosSppat.incluir012a ? cargarBytes('./plantillas_sppat/form_012a_imagenologia.pdf') : Promise.resolve(null)
+    datosSppat.incluir012a ? cargarBytes('./plantillas_sppat/form_012a_imagenologia.pdf') : Promise.resolve(null),
+    generarEpicrisisPdfDoc(datosEpicrisis)
   ]);
+
+  const epicrisisBytes = await epicrisisDoc.save();
 
   const masterDoc = await compilarExpedienteSppatDoc(
     PDFDocument,
     StandardFonts,
-    { acta, form024, reclamacion, form008, form012a },
+    { acta, form024, reclamacion, form008, epicrisis: epicrisisBytes, form012a },
     datosSppat
   );
 
@@ -1572,5 +1805,11 @@ export async function generarExpedienteSppatBlob(datosSppat) {
   const blob = new Blob([pdfBytes], { type: 'application/pdf' });
   const fileName = `EXPEDIENTE_SPPAT_${(datosSppat.cedula || 'SN')}_${(datosSppat.primerApellido || 'PACIENTE')}.pdf`;
 
-  return { blob, fileName, pageCount: masterDoc.getPageCount(), includes012a: Boolean(datosSppat.incluir012a) };
+  return {
+    blob,
+    fileName,
+    pageCount: masterDoc.getPageCount(),
+    includes012a: Boolean(datosSppat.incluir012a),
+    includesEpicrisis: true
+  };
 }

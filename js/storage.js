@@ -149,25 +149,30 @@ function resetearCamposBaseEnDOM(modo) {
       sppat_unicodigo: '13D01',
       sppat_condicion_llegada: 'ESTABLE',
       sppat_atencion_tipo: 'OBSERVACION',
-      sppat_dias_estada: '1',
       sppat_egreso_vital: 'VIVO',
       sppat_egreso_estado: 'ESTABLE',
       sppat_egreso_destino: 'OBSERVACION',
       sppat_incluir_012a: 'AUTO',
       sppat_prioridad_012a: 'URGENTE',
-      sppat_diag_tipo_1: 'AMBOS',
-      sppat_diag_tipo_2: 'AMBOS',
-      sppat_diag_tipo_3: 'AMBOS'
+      sppat_diag_tipo_1: 'PRE',
+      sppat_diag_tipo_2: 'PRE',
+      sppat_diag_tipo_3: 'PRE',
+      sppat_epi_indicaciones: 'PACIENTE HEMODINAMICAMENTE ESTABLE'
     };
     Object.entries(defaultsSppat).forEach(([id, val]) => {
       const el = document.getElementById(id);
       if (el && !el.value) el.value = val;
     });
     const chkAsegurado = document.getElementById('sppat_veh_asegurado');
-    if (chkAsegurado) chkAsegurado.checked = true;
+    if (chkAsegurado) chkAsegurado.checked = false;
+    const chkActaCabecera = document.getElementById('sppat_acta_incluir_cabecera');
+    if (chkActaCabecera) chkActaCabecera.checked = false;
+    const indSppat = document.getElementById('sppat_epi_indicaciones');
+    if (indSppat) delete indSppat.dataset.editadoManual;
     window.alternarQuienFirmaSppat?.('PACIENTE');
     window.actualizarVisibilidadSppatDiag3?.();
     window.sincronizarChipsRx?.();
+    window.sincronizarEgresoConEpicrisisSppat?.();
   } else if (modo === 'epicrisis') {
     // R3: En modo epicrisis, asegurar inicialización limpia en blanco/cero de todos los campos demográficos y propios
     const camposPaciente = [
@@ -492,6 +497,7 @@ export function loadFormData(modoExplicito = null, desdeCambioModo = false) {
       window.alternarQuienFirmaSppat?.(quienFirma);
       window.actualizarVisibilidadSppatDiag3?.();
       window.sincronizarChipsRx?.();
+      window.sincronizarEgresoConEpicrisisSppat?.();
     } else if (modo === 'epicrisis') {
       ['bloqueMedico2', 'bloqueMedico3', 'bloqueMedico4'].forEach((bId, idx) => {
         const medNum = idx + 2;
