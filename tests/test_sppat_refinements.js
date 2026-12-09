@@ -55,6 +55,7 @@ async function runSppatTests() {
     'sppat_incluir_012a', 'sppat_prioridad_012a', 'sppat_fum_012a',
     'sppat_med_primer_nombre', 'sppat_med_segundo_nombre',
     'sppat_med_primer_ape', 'sppat_med_segundo_ape',
+    'sppat_incluir_epicrisis', 'bloqueCamposEpicrisisSppat',
     'sppat_epi_evolucion', 'sppat_epi_hallazgos', 'sppat_epi_indicaciones',
     'sppat_epi_cuadro_custom', 'sppat_epi_tratamiento_custom',
     'sppat_epi_causa_ext_txt', 'sppat_epi_causa_ext_cie',
@@ -63,6 +64,10 @@ async function runSppatTests() {
   ].forEach(id => {
     assert(html.includes(`id="${id}"`), `HTML debe contener #${id}`);
   });
+
+  const tagSwitchEpi = html.match(/<input[^>]*id="sppat_incluir_epicrisis"[^>]*>/)?.[0] || '';
+  assert(tagSwitchEpi && !/\schecked(?:\s|>|=)/.test(tagSwitchEpi), '#sppat_incluir_epicrisis debe iniciar apagado por defecto');
+  assert(mainJs.includes('export function alternarEpicrisisSppat'), 'main.js debe exportar alternarEpicrisisSppat');
 
   ['sppat_diag_tipo_1', 'sppat_diag_tipo_2', 'sppat_diag_tipo_3'].forEach(selId => {
     const selChunk = html.slice(html.indexOf(`id="${selId}"`), html.indexOf(`id="${selId}"`) + 240);
@@ -377,7 +382,7 @@ async function runSppatTests() {
     PDFDocument,
     StandardFonts,
     { acta: 2, form024: 1, reclamacion: 1, form008: 2, epicrisis: 2, form012a: 1 },
-    baseDatos
+    { ...baseDatos, incluirEpicrisis: true }
   );
   assert.strictEqual(doc9.getPageCount(), 9, 'Debe generar 9 páginas cuando incluye Epicrisis (2) + 012A (1)');
 
@@ -453,6 +458,7 @@ async function runSppatTests() {
     { acta: 2, form024: 1, reclamacion: 1, form008: 2, epicrisis: 2, form012a: null },
     {
       ...baseDatos,
+      incluirEpicrisis: true,
       incluir012a: false,
       egresoDestino: 'ALTA DEFINITIVA',
       atencionTipo: 'AMBULATORIO',
@@ -466,7 +472,24 @@ async function runSppatTests() {
   assert(egrAltaFechaDraws.length >= 6, 'Reclamación debe estampar Fecha de Egreso cuando es ALTA DEFINITIVA');
   assert(p4AltaDraws.some(d => d.text === '13D01-SPPAT'), 'Reclamación debe estampar 2.3 cuando se marca vehículo asegurado');
 
-  console.log('✓ PASS: Compilación offline SPPAT + Epicrisis verificada en escenarios de 9 y 8 páginas');
+  // Caso D: Switch Epicrisis APAGADO (paciente queda ingresado) -> 7 págs con 012A y 6 págs sin 012A
+  const doc7SinEpi = await compilarExpedienteSppatDoc(
+    PDFDocument,
+    StandardFonts,
+    { acta: 2, form024: 1, reclamacion: 1, form008: 2, epicrisis: 2, form012a: 1 },
+    { ...baseDatos, incluirEpicrisis: false, incluir012a: true }
+  );
+  assert.strictEqual(doc7SinEpi.getPageCount(), 7, 'Switch Epicrisis OFF + 012A debe generar exactamente 7 páginas');
+
+  const doc6SinEpi = await compilarExpedienteSppatDoc(
+    PDFDocument,
+    StandardFonts,
+    { acta: 2, form024: 1, reclamacion: 1, form008: 2, epicrisis: 2, form012a: null },
+    { ...baseDatos, incluirEpicrisis: false, incluir012a: false }
+  );
+  assert.strictEqual(doc6SinEpi.getPageCount(), 6, 'Switch Epicrisis OFF sin 012A debe generar exactamente 6 páginas');
+
+  console.log('✓ PASS: Compilación offline SPPAT verificada en 9, 8, 7 (sin Epicrisis) y 6 páginas');
   console.log('\n--- All SPPAT Refinements & Engine Tests Passed! ---');
 }
 

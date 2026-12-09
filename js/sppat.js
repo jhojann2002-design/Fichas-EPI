@@ -1004,7 +1004,10 @@ export function recopilarDatosSppat() {
     egresoObs: up(getVal('sppat_egreso_obs')),
     diasReposo: up(getVal('sppat_dias_reposo')),
 
-    // Epicrisis (Form. 006 integrada en SPPAT)
+    // Epicrisis (Form. 006 opcional según switch — por defecto solo si egresa el mismo día)
+    incluirEpicrisis: typeof document !== 'undefined' && document.getElementById('sppat_incluir_epicrisis')
+      ? getChk('sppat_incluir_epicrisis')
+      : false,
     epicrisisEvolucion: up(limpiarTextoAS400(getVal('sppat_epi_evolucion'))),
     epicrisisHallazgos: up(limpiarTextoAS400(getVal('sppat_epi_hallazgos'))),
     epicrisisIndicaciones: up(limpiarTextoAS400(getVal('sppat_epi_indicaciones'))),
@@ -1748,8 +1751,9 @@ export async function compilarExpedienteSppatDoc(PDFDocument, StandardFonts, pla
   masterDoc.addPage(page008_2);
   estamparForm008(page008_1, page008_2, d, fontBold);
 
-  // 6. Epicrisis (Form. 006 - siempre incluida cuando se proporciona buffer/doc)
-  if (plantillas.epicrisis) {
+  // 6. Epicrisis (Form. 006 - opcional según switch cuando egresa el mismo día)
+  const incluirEpi = d.incluirEpicrisis !== undefined ? Boolean(d.incluirEpicrisis) : Boolean(plantillas.epicrisis);
+  if (incluirEpi && plantillas.epicrisis) {
     const docEpi = await PDFDocument.load(plantillas.epicrisis, { ignoreEncryption: true });
     const epiPages = await masterDoc.copyPages(docEpi, docEpi.getPageIndices());
     epiPages.forEach(p => masterDoc.addPage(p));
@@ -1781,7 +1785,8 @@ export async function generarExpedienteSppatBlob(datosSppat) {
     return await res.arrayBuffer();
   };
 
-  const datosEpicrisis = construirDatosEpicrisisDesdeSppat(datosSppat);
+  const quiereEpicrisis = datosSppat.incluirEpicrisis !== undefined ? Boolean(datosSppat.incluirEpicrisis) : true;
+  const datosEpicrisis = quiereEpicrisis ? construirDatosEpicrisisDesdeSppat(datosSppat) : null;
 
   const [acta, form024, reclamacion, form008, form012a, epicrisisDoc] = await Promise.all([
     cargarBytes('./plantillas_sppat/acta_y_autorizacion.pdf'),
@@ -1789,10 +1794,10 @@ export async function generarExpedienteSppatBlob(datosSppat) {
     cargarBytes('./plantillas_sppat/reclamacion_sppat.pdf'),
     cargarBytes('./plantillas_sppat/form_008_emergencia.pdf'),
     datosSppat.incluir012a ? cargarBytes('./plantillas_sppat/form_012a_imagenologia.pdf') : Promise.resolve(null),
-    generarEpicrisisPdfDoc(datosEpicrisis)
+    quiereEpicrisis ? generarEpicrisisPdfDoc(datosEpicrisis) : Promise.resolve(null)
   ]);
 
-  const epicrisisBytes = await epicrisisDoc.save();
+  const epicrisisBytes = epicrisisDoc ? await epicrisisDoc.save() : null;
 
   const masterDoc = await compilarExpedienteSppatDoc(
     PDFDocument,
@@ -1810,6 +1815,6 @@ export async function generarExpedienteSppatBlob(datosSppat) {
     fileName,
     pageCount: masterDoc.getPageCount(),
     includes012a: Boolean(datosSppat.incluir012a),
-    includesEpicrisis: true
+    includesEpicrisis: Boolean(quiereEpicrisis && epicrisisBytes)
   };
 }

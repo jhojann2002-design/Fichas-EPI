@@ -167,11 +167,17 @@ function resetearCamposBaseEnDOM(modo) {
     if (chkAsegurado) chkAsegurado.checked = false;
     const chkActaCabecera = document.getElementById('sppat_acta_incluir_cabecera');
     if (chkActaCabecera) chkActaCabecera.checked = false;
+    const chkEpi = document.getElementById('sppat_incluir_epicrisis');
+    if (chkEpi) {
+      chkEpi.checked = false;
+      delete chkEpi.dataset.editadoManual;
+    }
     const indSppat = document.getElementById('sppat_epi_indicaciones');
     if (indSppat) delete indSppat.dataset.editadoManual;
     window.alternarQuienFirmaSppat?.('PACIENTE');
     window.actualizarVisibilidadSppatDiag3?.();
     window.sincronizarChipsRx?.();
+    window.alternarEpicrisisSppat?.(false, false);
     window.sincronizarEgresoConEpicrisisSppat?.();
   } else if (modo === 'epicrisis') {
     // R3: En modo epicrisis, asegurar inicialización limpia en blanco/cero de todos los campos demográficos y propios
@@ -497,7 +503,12 @@ export function loadFormData(modoExplicito = null, desdeCambioModo = false) {
       window.alternarQuienFirmaSppat?.(quienFirma);
       window.actualizarVisibilidadSppatDiag3?.();
       window.sincronizarChipsRx?.();
-      window.sincronizarEgresoConEpicrisisSppat?.();
+      const chkEpi = document.getElementById('sppat_incluir_epicrisis');
+      if (chkEpi && data.sppat_incluir_epicrisis !== undefined) {
+        window.alternarEpicrisisSppat?.(Boolean(data.sppat_incluir_epicrisis), true);
+      } else {
+        window.sincronizarEgresoConEpicrisisSppat?.();
+      }
     } else if (modo === 'epicrisis') {
       ['bloqueMedico2', 'bloqueMedico3', 'bloqueMedico4'].forEach((bId, idx) => {
         const medNum = idx + 2;
