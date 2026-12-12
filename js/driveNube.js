@@ -7,21 +7,8 @@ export const DRIVE_NUBE_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbw
 export const MAX_NUBE_FILE_BYTES = 25 * 1024 * 1024; // 25 MB
 export const SHARE_INBOX_CACHE = 'fichas-epi-share-inbox-v1';
 
-const STORAGE_URL_KEY = 'driveNubeScriptUrl';
-
 export function obtenerUrlDriveNube() {
-  if (DRIVE_NUBE_SCRIPT_URL) return DRIVE_NUBE_SCRIPT_URL.trim();
-  try {
-    return (localStorage.getItem(STORAGE_URL_KEY) || '').trim();
-  } catch (_) {
-    return '';
-  }
-}
-
-export function guardarUrlDriveNube(url) {
-  try {
-    localStorage.setItem(STORAGE_URL_KEY, String(url || '').trim());
-  } catch (_) {}
+  return String(DRIVE_NUBE_SCRIPT_URL || '').trim();
 }
 
 export function formatearTamanoBytes(bytes) {
@@ -164,32 +151,6 @@ async function descargarArchivoNube(fileId, fileName, mimeType, downloadUrl) {
   }
 }
 
-export async function configurarUrlDriveModal() {
-  const actual = obtenerUrlDriveNube();
-  const { value: nuevaUrl } = await Swal.fire({
-    title: 'Conectar Google Drive (5TB)',
-    html: `
-      <div class="text-start small mb-2">
-        Pega la URL de tu <b>Google Apps Script Web App</b> (termina en <code>/exec</code>).<br>
-        <span class="text-muted">Archivo guía en el proyecto: <code>scripts/drive_nube_apps_script.gs</code></span>
-      </div>
-    `,
-    input: 'url',
-    inputValue: actual,
-    inputPlaceholder: 'https://script.google.com/macros/s/.../exec',
-    showCancelButton: true,
-    confirmButtonText: 'Guardar URL',
-    cancelButtonText: 'Cancelar',
-    confirmButtonColor: 'var(--apple-blue)'
-  });
-
-  if (nuevaUrl) {
-    guardarUrlDriveNube(nuevaUrl);
-    Swal.fire({ icon: 'success', title: 'URL guardada', timer: 1300, showConfirmButton: false })
-      .then(() => abrirMiNubeDrive());
-  }
-}
-
 export async function abrirMiNubeDrive(archivoCompartido = null) {
   if (typeof Swal === 'undefined') return;
 
@@ -224,7 +185,7 @@ export async function abrirMiNubeDrive(archivoCompartido = null) {
 
   const scriptUrl = obtenerUrlDriveNube();
   if (!scriptUrl) {
-    return configurarUrlDriveModal();
+    return Swal.fire('Error', 'Servicio de nube no configurado.', 'error');
   }
 
   if (archivoCompartido) {
@@ -250,7 +211,6 @@ export async function abrirMiNubeDrive(archivoCompartido = null) {
         </span>
         <div class="d-flex gap-2">
           <button type="button" id="btnRefrescarNube" class="btn btn-sm btn-outline-primary py-0 px-2" style="font-size:0.75rem; border-radius:999px;">🔄 Actualizar</button>
-          <button type="button" id="btnConfigUrlNube" class="btn btn-sm btn-outline-secondary py-0 px-2" style="font-size:0.75rem; border-radius:999px;">⚙️ URL</button>
         </div>
       </div>
 
@@ -285,7 +245,6 @@ export async function abrirMiNubeDrive(archivoCompartido = null) {
       const listaEl = document.getElementById('nubeListaArchivos');
       const searchEl = document.getElementById('nubeSearchInput');
       const btnRef = document.getElementById('btnRefrescarNube');
-      const btnCfg = document.getElementById('btnConfigUrlNube');
 
       const renderLista = () => {
         if (!listaEl) return;
@@ -389,10 +348,6 @@ export async function abrirMiNubeDrive(archivoCompartido = null) {
       });
 
       btnRef?.addEventListener('click', cargarLista);
-      btnCfg?.addEventListener('click', () => {
-        Swal.close();
-        configurarUrlDriveModal();
-      });
 
       cargarLista();
     }
