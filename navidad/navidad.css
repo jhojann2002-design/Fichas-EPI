@@ -49,7 +49,89 @@
   }
 }
 
-/* 2. Gorrito de Papá Noel en los títulos de EPI, SPPAT y Epicrisis */
+/* 2. Guirnalda fina de foquitos LED titilando suavemente debajo del navbar */
+.navidad-led-strip {
+  position: sticky;
+  top: 62px;
+  left: 0;
+  width: 100%;
+  height: 16px;
+  display: flex;
+  justify-content: space-around;
+  align-items: flex-start;
+  pointer-events: none;
+  z-index: 995;
+  overflow: hidden;
+  margin-top: -12px;
+  margin-bottom: 4px;
+  border-top: 1.5px solid rgba(46, 125, 50, 0.45);
+}
+
+@media (max-width: 767px) {
+  .navidad-led-strip {
+    top: 54px;
+    height: 14px;
+    margin-top: -10px;
+  }
+}
+
+.navidad-led-bulb {
+  width: 6px;
+  height: 9px;
+  border-radius: 50% 50% 60% 60%;
+  margin-top: 1px;
+  position: relative;
+  pointer-events: none;
+  animation: nav-led-twinkle 2.4s ease-in-out infinite alternate;
+}
+
+.navidad-led-bulb::before {
+  content: '';
+  position: absolute;
+  top: -2px;
+  left: 1.5px;
+  width: 3px;
+  height: 2.5px;
+  background: rgba(60, 60, 67, 0.65);
+  border-radius: 1px;
+}
+
+.navidad-led-bulb.c1 { background: #ff453a; box-shadow: 0 1px 6px rgba(255, 69, 58, 0.75); animation-delay: 0s; }
+.navidad-led-bulb.c2 { background: #ffd60a; box-shadow: 0 1px 6px rgba(255, 214, 10, 0.8); animation-delay: 0.6s; }
+.navidad-led-bulb.c3 { background: #30d158; box-shadow: 0 1px 6px rgba(48, 209, 88, 0.75); animation-delay: 1.2s; }
+.navidad-led-bulb.c4 { background: #64d2ff; box-shadow: 0 1px 6px rgba(100, 210, 255, 0.75); animation-delay: 1.8s; }
+
+@keyframes nav-led-twinkle {
+  0% { opacity: 0.42; transform: scale(0.92); }
+  100% { opacity: 1; transform: scale(1.06); }
+}
+
+/* 3. Nieve acumulándose en los botones principales */
+body:not(.modo-grinch) .header-actions #btnExportarHeader,
+body:not(.modo-grinch) .action-buttons-container .action-btn {
+  position: relative;
+  overflow: visible !important;
+  border-top: 3px solid rgba(255, 255, 255, 0.92) !important;
+  box-shadow: inset 0 2px 3px rgba(255, 255, 255, 0.65), 0 6px 18px rgba(0, 0, 0, 0.14);
+}
+
+body:not(.modo-grinch) .header-actions #btnExportarHeader::before,
+body:not(.modo-grinch) .action-buttons-container .action-btn::before {
+  content: '';
+  position: absolute;
+  top: -4px;
+  left: 10%;
+  right: 10%;
+  height: 6px;
+  background: radial-gradient(circle at 12% 100%, rgba(255,255,255,0.96) 0 5px, transparent 5.5px),
+              radial-gradient(circle at 38% 100%, rgba(255,255,255,0.94) 0 6px, transparent 6.5px),
+              radial-gradient(circle at 66% 100%, rgba(255,255,255,0.96) 0 5px, transparent 5.5px),
+              radial-gradient(circle at 88% 100%, rgba(255,255,255,0.92) 0 4.5px, transparent 5px);
+  pointer-events: none;
+  border-radius: 999px;
+}
+
+/* 4. Gorrito de Papá Noel en los títulos de EPI, SPPAT y Epicrisis */
 .form-title-btn,
 .btn-mobile-title-switcher {
   position: relative;
@@ -67,7 +149,7 @@
   z-index: 5;
 }
 
-/* 3. Pequeños detalles navideños en distintas secciones */
+/* 5. Pequeños detalles navideños en distintas secciones */
 #cardEstablecimiento,
 #cardIdentificacion,
 #contenedorSppat .sppat-universal-card,
@@ -86,15 +168,52 @@
   filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.14));
 }
 
-.navidad-detalle-esquina.mini-izq {
-  right: auto;
-  left: 14px;
-  top: -9px;
-  width: 30px;
-  height: 22px;
+/* 6. Botón Interruptor "Modo Grinch" al lado del selector de tema (sol/luna) */
+.btn-grinch-toggle {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 1px solid var(--apple-border);
+  background: var(--apple-subcard-bg);
+  color: var(--apple-text);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.05rem;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  flex-shrink: 0;
+  padding: 0;
 }
 
-/* 4. Foto navideña transparente al final de la página (sin fondo negro) */
+.btn-grinch-toggle:hover {
+  transform: translateY(-1px);
+  border-color: #30d158;
+}
+
+.btn-grinch-toggle.active {
+  background: rgba(48, 209, 88, 0.16);
+  border-color: #30d158;
+  box-shadow: 0 0 0 3px rgba(48, 209, 88, 0.18);
+}
+
+@media (max-width: 768px) {
+  .btn-grinch-toggle {
+    width: 36px;
+    height: 36px;
+    font-size: 0.95rem;
+  }
+}
+
+/* Modo Grinch activo: apaga nieve, luces LED y adornos para vista clásica sin animaciones */
+body.modo-grinch #navidad-snow-layer,
+body.modo-grinch .navidad-led-strip,
+body.modo-grinch .navidad-gorrito-header,
+body.modo-grinch .navidad-detalle-esquina {
+  display: none !important;
+}
+
+/* 7. Foto navideña transparente al final de la página */
 #navidad-bottom-banner {
   position: relative;
   z-index: 2;
@@ -106,38 +225,6 @@
   text-align: center;
 }
 
-.navidad-bottom-texto {
-  margin-bottom: -36px;
-  position: relative;
-  z-index: 3;
-  pointer-events: none;
-}
-
-.navidad-bottom-titulo {
-  font-size: clamp(1.5rem, 3.6vw, 2.2rem);
-  font-weight: 900;
-  letter-spacing: 0.5px;
-  color: #c62828;
-  text-shadow: 0 2px 10px rgba(255, 215, 0, 0.25);
-  line-height: 1.1;
-}
-
-[data-theme="dark"] .navidad-bottom-titulo {
-  color: #ffd54f;
-  text-shadow: 0 2px 12px rgba(255, 69, 58, 0.45);
-}
-
-.navidad-bottom-sub {
-  font-size: clamp(1rem, 2.3vw, 1.3rem);
-  font-weight: 800;
-  color: #1b5e20;
-  margin-top: 2px;
-}
-
-[data-theme="dark"] .navidad-bottom-sub {
-  color: #ff6961;
-}
-
 #navidad-bottom-banner img {
   width: 100%;
   height: auto;
@@ -147,7 +234,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .navidad-copo {
+  .navidad-copo,
+  .navidad-led-bulb {
     animation: none !important;
   }
 }

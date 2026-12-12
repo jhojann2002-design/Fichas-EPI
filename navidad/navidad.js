@@ -3,6 +3,24 @@
 // Fácil de quitar en enero: basta borrar las 2 líneas de navidad/ en index.html
 // ==========================================================================
 
+function crearGuirnaldaLedFina() {
+  if (document.querySelector('.navidad-led-strip')) return;
+  const header = document.querySelector('.glass-header');
+  if (!header || !header.parentNode) return;
+
+  const strip = document.createElement('div');
+  strip.className = 'navidad-led-strip';
+  strip.setAttribute('aria-hidden', 'true');
+
+  const count = window.innerWidth < 600 ? 18 : 34;
+  for (let i = 0; i < count; i++) {
+    const bulb = document.createElement('span');
+    bulb.className = `navidad-led-bulb c${(i % 4) + 1}`;
+    strip.appendChild(bulb);
+  }
+  header.insertAdjacentElement('afterend', strip);
+}
+
 function crearGorritoHeader() {
   const btns = document.querySelectorAll('.form-title-btn, .btn-mobile-title-switcher');
   btns.forEach((btn) => {
@@ -53,19 +71,10 @@ function crearPequenosDetalles() {
     <path d="M14 5 Q18 2 22 5" fill="none" stroke="#2e7d32" stroke-width="2.5" stroke-linecap="round"/>
   `;
 
-  // 1. Establecimiento de Salud (acebo)
   insertarSvgDetalle(document.getElementById('cardEstablecimiento'), 'navidad-detalle-esquina', '0 0 56 36', svgAcebo);
-
-  // 2. Identificación / Datos del Paciente (esferita discreta)
   insertarSvgDetalle(document.getElementById('cardIdentificacion'), 'navidad-detalle-esquina', '0 0 40 32', svgEsfera);
-
-  // 3. Tarjeta Universal de SPPAT (campanita)
-  const sppatUniv = document.querySelector('#contenedorSppat .sppat-universal-card');
-  insertarSvgDetalle(sppatUniv, 'navidad-detalle-esquina', '0 0 36 28', svgCampana);
-
-  // 4. Primera tarjeta de Epicrisis (acebo)
-  const epiCard = document.querySelector('#contenedorEpicrisis .apple-card');
-  insertarSvgDetalle(epiCard, 'navidad-detalle-esquina', '0 0 56 36', svgAcebo);
+  insertarSvgDetalle(document.querySelector('#contenedorSppat .sppat-universal-card'), 'navidad-detalle-esquina', '0 0 36 28', svgCampana);
+  insertarSvgDetalle(document.querySelector('#contenedorEpicrisis .apple-card'), 'navidad-detalle-esquina', '0 0 56 36', svgAcebo);
 }
 
 function crearNieve() {
@@ -91,6 +100,67 @@ function crearNieve() {
   document.body.appendChild(layer);
 }
 
+function reemplazarIconosGuardadoNavidad(root = document.body) {
+  if (!root) return;
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
+  let node;
+  while ((node = walker.nextNode())) {
+    if (node.nodeValue && node.nodeValue.includes('💾')) {
+      node.nodeValue = node.nodeValue.replace(/💾/g, '🎁');
+    }
+  }
+}
+
+function observarIconosGuardado() {
+  reemplazarIconosGuardadoNavidad(document.body);
+  const obs = new MutationObserver((mutations) => {
+    for (const m of mutations) {
+      m.addedNodes.forEach((n) => {
+        if (n.nodeType === 1) reemplazarIconosGuardadoNavidad(n);
+      });
+    }
+  });
+  obs.observe(document.body, { childList: true, subtree: true });
+}
+
+function crearBotonModoGrinch() {
+  if (document.getElementById('btnModoGrinch')) return;
+  const themeBtn = document.getElementById('themeToggle');
+  if (!themeBtn || !themeBtn.parentNode) return;
+
+  const btn = document.createElement('button');
+  btn.id = 'btnModoGrinch';
+  btn.type = 'button';
+  btn.className = 'btn-grinch-toggle';
+
+  const grinchSvg = `<svg width="20" height="20" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="17" r="11" fill="#52b788" stroke="#1b4332" stroke-width="1.4"/><path d="M9 10 C12 4, 21 3, 25 9 Z" fill="#d32f2f"/><rect x="8" y="8.5" width="17" height="3.5" rx="1.7" fill="#ffffff"/><circle cx="25.5" cy="8.5" r="2.2" fill="#ffffff"/><path d="M10 14 L14 15.5 M22 14 L18 15.5" stroke="#1b4332" stroke-width="1.6" stroke-linecap="round"/><circle cx="12.2" cy="16.8" r="1.6" fill="#ffd60a"/><circle cx="19.8" cy="16.8" r="1.6" fill="#ffd60a"/><path d="M11 21.5 Q16 25 21 21.5" fill="none" stroke="#1b4332" stroke-width="1.6" stroke-linecap="round"/></svg>`;
+
+  const aplicarEstado = (grinchActivo) => {
+    document.body.classList.toggle('modo-grinch', grinchActivo);
+    btn.classList.toggle('active', grinchActivo);
+    btn.innerHTML = grinchActivo ? grinchSvg : '🎄';
+    btn.title = grinchActivo
+      ? 'Modo Grinch activo (vista clásica sin nieve). Clic para reactivar Navidad'
+      : 'Modo Grinch: apagar nieve y adornos';
+    btn.setAttribute('aria-label', btn.title);
+    try {
+      localStorage.setItem('modoGrinch', grinchActivo ? '1' : '0');
+    } catch (_) {}
+  };
+
+  let inicial = false;
+  try {
+    inicial = localStorage.getItem('modoGrinch') === '1';
+  } catch (_) {}
+  aplicarEstado(inicial);
+
+  btn.addEventListener('click', () => {
+    aplicarEstado(!document.body.classList.contains('modo-grinch'));
+  });
+
+  themeBtn.insertAdjacentElement('afterend', btn);
+}
+
 function crearFotoFinalNavidad() {
   if (document.getElementById('navidad-bottom-banner')) return;
   const actions = document.querySelector('.action-buttons-container');
@@ -103,9 +173,12 @@ function crearFotoFinalNavidad() {
 }
 
 function iniciarNavidad() {
+  crearGuirnaldaLedFina();
   crearGorritoHeader();
   crearPequenosDetalles();
   crearNieve();
+  observarIconosGuardado();
+  crearBotonModoGrinch();
   crearFotoFinalNavidad();
 }
 
