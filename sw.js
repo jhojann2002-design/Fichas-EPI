@@ -1,5 +1,5 @@
 // Service Worker para Fichas EPI - Capacidad Offline y PWA
-const CACHE_NAME = 'fichas-epi-cache-v66';
+const CACHE_NAME = 'fichas-epi-cache-v67';
 
 const STATIC_ASSETS = [
   './',
@@ -41,7 +41,7 @@ const STATIC_ASSETS = [
   './js/counter.js',
   './navidad/navidad.css',
   './navidad/navidad.js',
-  './navidad/elfos.png'
+  './navidad/feliz_navidad_elfos.jpg'
 ];
 
 const EXTERNAL_ASSETS = [

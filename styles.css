@@ -1680,13 +1680,19 @@ body[data-modo="sppat"] .btn-fecha-hoy:hover {
   color: #ffffff !important;
 }
 
-body[data-modo="sppat"] .text-primary {
+body[data-modo="sppat"] .text-primary:not(.icon-wrap-switch) {
   color: #ff453a !important;
 }
 
-body[data-modo="sppat"] .bg-primary,
+body[data-modo="sppat"] .bg-primary:not(.bg-opacity-10):not(.icon-wrap-switch),
 body[data-modo="sppat"] .badge.bg-primary {
   background-color: #ff453a !important;
+}
+
+body[data-modo="sppat"] #optSwitchEpi .icon-wrap-switch,
+body[data-modo="sppat"] #optSwitchEpiMobile .icon-wrap-switch {
+  color: #0071e3 !important;
+  background-color: rgba(0, 113, 227, 0.12) !important;
 }
 
 body[data-modo="sppat"] .btn-primary {

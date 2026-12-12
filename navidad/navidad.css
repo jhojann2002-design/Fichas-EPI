@@ -1,50 +1,60 @@
 /* ==========================================================================
-   AMBIENTE NAVIDEÑO ELEGANTE & FESTIVO (SOLO DICIEMBRE)
+   DETALLES NAVIDEÑOS SUTILES (SOLO DICIEMBRE)
    Fácil de quitar en enero: basta borrar las 2 líneas de navidad/ en index.html
    ========================================================================== */
 
-/* 1. Guirnalda de pino con esferas y luces cálidas bajo la barra superior */
-.navidad-guirnalda-wrap {
-  position: sticky;
-  top: 64px;
-  left: 0;
-  width: 100%;
-  height: 32px;
-  pointer-events: none;
-  z-index: 985;
-  overflow: hidden;
-  margin-bottom: -24px;
+/* Asegurar que las secciones queden por encima de la nieve */
+.main-container,
+.card,
+.accordion-item,
+.apple-card,
+.action-buttons-container,
+footer {
+  position: relative;
+  z-index: 2;
 }
 
-@media (max-width: 767px) {
-  .navidad-guirnalda-wrap {
-    top: 56px;
-    height: 26px;
-    margin-bottom: -18px;
+/* 1. Capa de nieve suave DETRÁS de las secciones */
+#navidad-snow-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  overflow: hidden;
+}
+
+.navidad-copo {
+  position: fixed;
+  top: -24px;
+  color: #ffffff;
+  text-shadow: 0 1px 4px rgba(0, 113, 227, 0.3), 0 0 6px rgba(255, 255, 255, 0.85);
+  user-select: none;
+  pointer-events: none;
+  animation: nav-caer linear infinite;
+}
+
+[data-theme="dark"] .navidad-copo {
+  text-shadow: 0 0 8px rgba(255, 255, 255, 0.75);
+}
+
+@keyframes nav-caer {
+  0% {
+    transform: translateY(-20px) translateX(0) rotate(0deg);
+    opacity: 0;
+  }
+  12% {
+    opacity: 0.75;
+  }
+  88% {
+    opacity: 0.65;
+  }
+  100% {
+    transform: translateY(104vh) translateX(22px) rotate(360deg);
+    opacity: 0;
   }
 }
 
-.navidad-guirnalda-svg {
-  width: 100%;
-  height: 100%;
-  display: block;
-}
-
-.nav-luz {
-  animation: nav-twinkle 2.4s ease-in-out infinite alternate;
-  transform-box: fill-box;
-  transform-origin: center;
-}
-.nav-luz.d2 { animation-delay: 0.6s; }
-.nav-luz.d3 { animation-delay: 1.2s; }
-.nav-luz.d4 { animation-delay: 1.8s; }
-
-@keyframes nav-twinkle {
-  0% { opacity: 0.55; filter: drop-shadow(0 0 1px currentColor); }
-  100% { opacity: 1; filter: drop-shadow(0 0 6px currentColor); }
-}
-
-/* 2. Gorrito de Santa en el título del header */
+/* 2. Gorrito de Papá Noel en los títulos de EPI, SPPAT y Epicrisis */
 .form-title-btn,
 .btn-mobile-title-switcher {
   position: relative;
@@ -62,308 +72,54 @@
   z-index: 5;
 }
 
-/* 3. Detalle discreto de acebo navideño en tarjetas principales */
-#cardEstablecimiento {
+/* 3. Pequeños detalles navideños en distintas secciones */
+#cardEstablecimiento,
+#cardIdentificacion,
+#contenedorSppat .sppat-universal-card,
+#contenedorEpicrisis .apple-card {
   position: relative;
 }
 
-.navidad-acebo-card {
+.navidad-detalle-esquina {
   position: absolute;
   top: -10px;
   right: 16px;
-  width: 42px;
-  height: 28px;
+  width: 40px;
+  height: 26px;
   pointer-events: none;
   z-index: 4;
-  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.15));
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.14));
 }
 
-/* 4. Árboles de Navidad SVG iluminados en esquinas inferiores (Solo Desktop) */
-.navidad-arbol-corner {
-  position: fixed;
-  bottom: 0;
-  width: 142px;
-  height: 215px;
-  pointer-events: none;
-  z-index: 980;
-  opacity: 0.94;
-  filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.18));
+.navidad-detalle-esquina.mini-izq {
+  right: auto;
+  left: 14px;
+  top: -9px;
+  width: 30px;
+  height: 22px;
 }
 
-.navidad-arbol-corner.izq {
-  left: 10px;
-}
-
-.navidad-arbol-corner.der {
-  right: 10px;
-  transform: scaleX(-1);
-}
-
-@media (max-width: 1180px) {
-  .navidad-arbol-corner {
-    width: 110px;
-    height: 168px;
-    opacity: 0.85;
-  }
-}
-
-@media (max-width: 991px) {
-  .navidad-arbol-corner {
-    display: none !important;
-  }
-}
-
-.nav-estrella-glow {
-  animation: nav-star-pulse 2.2s ease-in-out infinite alternate;
-}
-
-@keyframes nav-star-pulse {
-  0% { filter: drop-shadow(0 0 3px rgba(255, 215, 0, 0.7)); }
-  100% { filter: drop-shadow(0 0 11px rgba(255, 215, 0, 1)); }
-}
-
-/* 5. Capa de nieve suave (no bloquea clics ni lectura) */
-#navidad-snow-layer {
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  z-index: 975;
-  overflow: hidden;
-}
-
-.navidad-copo {
-  position: fixed;
-  top: -24px;
-  color: #ffffff;
-  text-shadow: 0 1px 4px rgba(0, 113, 227, 0.35), 0 0 6px rgba(255, 255, 255, 0.9);
-  user-select: none;
-  pointer-events: none;
-  animation: nav-caer linear infinite;
-}
-
-[data-theme="dark"] .navidad-copo {
-  text-shadow: 0 0 8px rgba(255, 255, 255, 0.8);
-}
-
-@keyframes nav-caer {
-  0% {
-    transform: translateY(-20px) translateX(0) rotate(0deg);
-    opacity: 0;
-  }
-  12% {
-    opacity: 0.8;
-  }
-  88% {
-    opacity: 0.7;
-  }
-  100% {
-    transform: translateY(104vh) translateX(24px) rotate(360deg);
-    opacity: 0;
-  }
-}
-
-/* 6. Botón flotante discreto para reabrir saludo */
-.navidad-fab {
-  position: fixed;
-  bottom: 14px;
-  left: 16px;
-  z-index: 1040;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 7px 14px;
-  border-radius: 999px;
-  border: 1px solid rgba(211, 47, 47, 0.35);
-  background: rgba(255, 255, 255, 0.92);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  color: #b71c1c;
-  font-size: 0.78rem;
-  font-weight: 700;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.14);
-  cursor: pointer;
-  transition: transform 0.2s ease, box-shadow 0.2s ease;
-}
-
-[data-theme="dark"] .navidad-fab {
-  background: rgba(28, 28, 30, 0.92);
-  color: #ff6961;
-  border-color: rgba(255, 105, 97, 0.45);
-}
-
-.navidad-fab:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 10px 24px rgba(211, 47, 47, 0.24);
-}
-
-/* 7. Modal de bienvenida navideña renovado */
-#modalNavidadOverlay {
-  position: fixed;
-  inset: 0;
-  z-index: 2050;
-  background: rgba(10, 18, 32, 0.68);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 16px;
-  animation: nav-fade-in 0.25s ease;
-}
-
-@keyframes nav-fade-in {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-
-.navidad-modal-card {
-  width: 100%;
-  max-width: 680px;
-  background: var(--apple-card, #ffffff);
-  color: var(--apple-text, #1d1d1f);
-  border-radius: 26px;
-  border: 2px solid rgba(211, 47, 47, 0.32);
-  box-shadow: 0 28px 70px rgba(0, 0, 0, 0.36), 0 0 0 5px rgba(255, 215, 0, 0.14);
-  overflow: hidden;
+/* 4. Foto navideña al final de la página (abajo de los botones de exportar) */
+#navidad-bottom-banner {
   position: relative;
-}
-
-.navidad-modal-banner {
-  background: linear-gradient(135deg, #9b1c1c 0%, #c62828 48%, #1b5e20 100%);
-  color: #ffffff;
-  padding: 18px 44px 14px 22px;
-  text-align: center;
-  position: relative;
-}
-
-.navidad-modal-banner h4 {
-  margin: 0;
-  font-weight: 800;
-  font-size: 1.24rem;
-  letter-spacing: -0.2px;
-}
-
-.navidad-modal-banner p {
-  margin: 4px 0 0;
-  font-size: 0.88rem;
-  opacity: 0.94;
-}
-
-.navidad-modal-close {
-  position: absolute;
-  top: 12px;
-  right: 14px;
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  border: none;
-  background: rgba(255, 255, 255, 0.22);
-  color: #ffffff;
-  font-weight: 700;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.navidad-modal-close:hover {
-  background: rgba(255, 255, 255, 0.36);
-}
-
-/* Escenario panorámico grande para integrar el recorte transparente de los elfos */
-.navidad-elfos-stage {
-  position: relative;
-  background: radial-gradient(circle at 20% 20%, rgba(255, 215, 0, 0.24), transparent 42%),
-              radial-gradient(circle at 82% 25%, rgba(255, 82, 82, 0.22), transparent 42%),
-              linear-gradient(180deg, #13293d 0%, #1b4332 68%, #2d6a4f 100%);
-  padding: 18px 18px 0;
-  display: flex;
-  justify-content: center;
-  align-items: flex-end;
+  z-index: 2;
+  max-width: 720px;
+  margin: 12px auto 30px;
+  border-radius: 22px;
   overflow: hidden;
-  min-height: 290px;
+  background: #000000;
+  border: 1px solid rgba(255, 215, 0, 0.28);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.18);
 }
 
-.navidad-elfos-stage img {
-  width: 100%;
-  max-width: 660px;
-  max-height: 360px;
-  object-fit: contain;
-  display: block;
-  filter: drop-shadow(0 10px 20px rgba(0, 0, 0, 0.38));
-}
-
-.navidad-modal-bottom {
-  display: grid;
-  grid-template-columns: 165px 1fr;
-  gap: 18px;
-  padding: 18px 22px 20px;
-  align-items: center;
-}
-
-@media (max-width: 576px) {
-  .navidad-modal-bottom {
-    grid-template-columns: 1fr;
-    text-align: center;
-    gap: 12px;
-  }
-}
-
-.navidad-meme-frame {
-  border-radius: 16px;
-  overflow: hidden;
-  background: #ffffff;
-  border: 2px solid rgba(211, 47, 47, 0.28);
-  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.1);
-  max-width: 165px;
-  margin: 0 auto;
-}
-
-.navidad-meme-frame img {
+#navidad-bottom-banner img {
   width: 100%;
   height: auto;
   display: block;
 }
 
-.navidad-modal-copy h5 {
-  font-weight: 800;
-  font-size: 1.05rem;
-  margin-bottom: 6px;
-  color: #c62828;
-}
-
-[data-theme="dark"] .navidad-modal-copy h5 {
-  color: #ff6961;
-}
-
-.navidad-modal-frase {
-  font-size: 0.9rem;
-  color: var(--apple-text-muted, #6e6e73);
-  margin-bottom: 14px;
-  line-height: 1.45;
-}
-
-.navidad-btn-entrar {
-  background: linear-gradient(135deg, #c62828, #2e7d32);
-  color: #ffffff;
-  border: none;
-  border-radius: 14px;
-  padding: 11px 24px;
-  font-weight: 700;
-  font-size: 0.94rem;
-  cursor: pointer;
-  box-shadow: 0 8px 20px rgba(198, 40, 40, 0.28);
-  transition: transform 0.15s ease;
-}
-
-.navidad-btn-entrar:hover {
-  transform: translateY(-1px);
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .navidad-copo,
-  .nav-luz,
-  .nav-estrella-glow {
+  .navidad-copo {
     animation: none !important;
   }
 }
