@@ -97,7 +97,17 @@ export async function subirArchivoADriveNube(file, cedula) {
   });
 }
 
-function imprimirArchivoNube(fileId, fileName, mimeType, viewUrl) {
+const _blobCache = new Map();
+
+function base64ToBlob(base64, mimeType) {
+  const bin = atob(base64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new Blob([bytes], { type: mimeType || 'application/octet-stream' });
+}
+
+async function imprimirArchivoNube(fileId, fileName, mimeType, viewUrl) {
+  const cedula = obtenerCedulaSesionActual();
   const isImg = String(mimeType || '').toLowerCase().startsWith('image/');
   if (isImg) {
     const imgUrl = `https://drive.google.com/thumbnail?id=${encodeURIComponent(fileId)}&sz=w2000`;
@@ -108,8 +118,46 @@ function imprimirArchivoNube(fileId, fileName, mimeType, viewUrl) {
       return;
     }
   }
-  const targetUrl = viewUrl || `https://drive.google.com/file/d/${encodeURIComponent(fileId)}/preview`;
-  window.open(targetUrl, '_blank', 'noopener');
+
+  // Para PDFs y documentos: cargar el Blob real para que el visor nativo imprima todas las páginas (no el wrapper /preview de Drive)
+  if (!cedula) {
+    window.open(viewUrl || `https://drive.google.com/file/d/${encodeURIComponent(fileId)}/preview`, '_blank', 'noopener');
+    return;
+  }
+
+  // Abrir pestaña síncronamente para evitar bloqueo de popups
+  const printWin = window.open('', '_blank');
+  if (printWin) {
+    printWin.document.write(`<!doctype html><html><head><title>Cargando ${escapeHtml(fileName)}...</title><style>body{font-family:-apple-system,sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;margin:0;color:#444;}</style></head><body><div>Preparando documento para imprimir...</div></body></html>`);
+  }
+
+  try {
+    let blob = _blobCache.get(fileId);
+    if (!blob) {
+      const data = await llamarDriveApi({ action: 'get', cedula, fileId });
+      blob = base64ToBlob(data.base64, data.mimeType || mimeType || 'application/pdf');
+      _blobCache.set(fileId, blob);
+    }
+    const blobUrl = URL.createObjectURL(blob);
+    if (printWin) {
+      printWin.location.href = blobUrl;
+      setTimeout(() => {
+        try { printWin.focus(); printWin.print(); } catch (_) {}
+      }, 700);
+    } else {
+      window.open(blobUrl, '_blank');
+    }
+  } catch (err) {
+    if (printWin) {
+      printWin.location.href = viewUrl || `https://drive.google.com/file/d/${encodeURIComponent(fileId)}/preview`;
+    } else {
+      Swal.fire('Error', err.message, 'error');
+    }
+  }
+}
+
+function verVistaPreviaNube(fileId, viewUrl) {
+  window.open(viewUrl || `https://drive.google.com/file/d/${encodeURIComponent(fileId)}/preview`, '_blank', 'noopener');
 }
 
 function descargarArchivoNube(fileId, fileName, downloadUrl) {
@@ -280,7 +328,10 @@ export async function abrirMiNubeDrive(archivoCompartido = null) {
           `;
         }).join('');
 
-        listaEl.querySelectorAll('.nube-thumb-wrap, .btn-nube-print').forEach(el => {
+        listaEl.querySelectorAll('.nube-thumb-wrap').forEach(el => {
+          el.addEventListener('click', () => verVistaPreviaNube(el.dataset.id, el.dataset.view));
+        });
+        listaEl.querySelectorAll('.btn-nube-print').forEach(el => {
           el.addEventListener('click', () => imprimirArchivoNube(el.dataset.id, el.dataset.name, el.dataset.mime, el.dataset.view));
         });
         listaEl.querySelectorAll('.btn-nube-dl').forEach(b => {
