@@ -11,6 +11,7 @@
  * 7. Autoriza los permisos de Google Drive y copia la URL (/exec).
  */
 
+var ROOT_FOLDER_ID = '1JS_nlUdkhuszY_VUgQ576WEEur4793Pr';
 var ROOT_FOLDER_NAME = 'Fichas-EPI-Nube';
 var MAX_BYTES = 26 * 1024 * 1024; // ~26 MB por archivo
 
@@ -139,10 +140,34 @@ function handleRequest(req) {
 }
 
 function getOrCreateUserFolder(cedula) {
-  var rootIt = DriveApp.getFoldersByName(ROOT_FOLDER_NAME);
-  var root = rootIt.hasNext() ? rootIt.next() : DriveApp.createFolder(ROOT_FOLDER_NAME);
+  var cache = CacheService.getScriptCache();
+  var cacheKey = 'folder_' + cedula;
+  var cachedId = cache.get(cacheKey);
+  if (cachedId) {
+    try {
+      return DriveApp.getFolderById(cachedId);
+    } catch (e) {
+      cache.remove(cacheKey);
+    }
+  }
+
+  var root = null;
+  if (ROOT_FOLDER_ID) {
+    try {
+      root = DriveApp.getFolderById(ROOT_FOLDER_ID);
+    } catch (e) {
+      root = null;
+    }
+  }
+  if (!root) {
+    var rootIt = DriveApp.getFoldersByName(ROOT_FOLDER_NAME);
+    root = rootIt.hasNext() ? rootIt.next() : DriveApp.createFolder(ROOT_FOLDER_NAME);
+  }
+
   var subIt = root.getFoldersByName(cedula);
-  return subIt.hasNext() ? subIt.next() : root.createFolder(cedula);
+  var sub = subIt.hasNext() ? subIt.next() : root.createFolder(cedula);
+  cache.put(cacheKey, sub.getId(), 21600);
+  return sub;
 }
 
 function fileBelongsToFolder(file, folder) {

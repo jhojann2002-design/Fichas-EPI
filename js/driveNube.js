@@ -2,7 +2,6 @@
 import { obtenerCedulaSesionActual, toggleLogin } from './cloud.js';
 import { mostrarLoader, ocultarLoader } from './ui.js';
 
-// Pega aquí tu URL de Google Apps Script (/exec) cuando la publiques para dejarla fija para todos los equipos:
 export const DRIVE_NUBE_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbw1KRfc-AmlXwfVk2FczbeyPQjidY6lwNIz-mZTXQK9OBmZ4iW1tVISXcXLvE3e3n2gag/exec';
 export const MAX_NUBE_FILE_BYTES = 25 * 1024 * 1024; // 25 MB
 export const SHARE_INBOX_CACHE = 'fichas-epi-share-inbox-v1';
@@ -28,6 +27,10 @@ export function obtenerIconoArchivoNube(mimeType = '', fileName = '') {
   return '📄';
 }
 
+export function obtenerMiniaturaDriveUrl(fileId) {
+  return `https://drive.google.com/thumbnail?id=${encodeURIComponent(fileId)}&sz=w200`;
+}
+
 function escapeHtml(str) {
   return String(str || '')
     .replace(/&/g, '&amp;')
@@ -49,18 +52,10 @@ function fileToBase64(file) {
   });
 }
 
-function base64ToBlob(base64, mimeType) {
-  const bin = atob(base64);
-  const bytes = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-  return new Blob([bytes], { type: mimeType || 'application/octet-stream' });
-}
-
 async function llamarDriveApi(payload) {
   const url = obtenerUrlDriveNube();
-  if (!url) throw new Error('Falta configurar la URL de Google Apps Script.');
+  if (!url) throw new Error('Servicio de nube no configurado.');
 
-  // text/plain evita CORS preflight OPTIONS que Google Apps Script no responde
   const res = await fetch(url, {
     method: 'POST',
     headers: { 'Content-Type': 'text/plain;charset=utf-8' },
@@ -92,63 +87,46 @@ export async function subirArchivoADriveNube(file, cedula) {
   });
 }
 
-async function imprimirArchivoNube(fileId, fileName, mimeType, viewUrl) {
-  const cedula = obtenerCedulaSesionActual();
-  if (!cedula) return;
-
-  mostrarLoader(`Preparando "${fileName}" para imprimir...`);
-  try {
-    const data = await llamarDriveApi({ action: 'get', cedula, fileId });
-    const blob = base64ToBlob(data.base64, data.mimeType || mimeType);
-    const blobUrl = URL.createObjectURL(blob);
-    ocultarLoader();
-
-    const isImg = (data.mimeType || mimeType || '').startsWith('image/');
-    if (isImg) {
-      const win = window.open('', '_blank');
-      if (win) {
-        win.document.write(`<!doctype html><html><head><title>${escapeHtml(fileName)}</title><style>body{margin:0;display:flex;justify-content:center;align-items:center;min-height:100vh;background:#fff;}img{max-width:100%;max-height:100vh;object-fit:contain;}</style></head><body><img src="${blobUrl}" onload="setTimeout(()=>window.print(),250)"></body></html>`);
-        win.document.close();
-        return;
-      }
-    }
-
-    const win = window.open(blobUrl, '_blank');
+function imprimirArchivoNube(fileId, fileName, mimeType, viewUrl) {
+  const isImg = String(mimeType || '').toLowerCase().startsWith('image/');
+  if (isImg) {
+    const imgUrl = `https://drive.google.com/thumbnail?id=${encodeURIComponent(fileId)}&sz=w2000`;
+    const win = window.open('', '_blank');
     if (win) {
-      win.addEventListener('load', () => {
-        setTimeout(() => { try { win.print(); } catch (_) {} }, 400);
-      });
-    } else {
-      window.open(viewUrl, '_blank');
+      win.document.write(`<!doctype html><html><head><title>${escapeHtml(fileName)}</title><style>body{margin:0;display:flex;justify-content:center;align-items:center;min-height:100vh;background:#fff;}img{max-width:100%;max-height:100vh;object-fit:contain;}</style></head><body><img src="${imgUrl}" onload="setTimeout(()=>window.print(),300)"></body></html>`);
+      win.document.close();
+      return;
     }
-  } catch (err) {
-    ocultarLoader();
-    if (viewUrl) window.open(viewUrl, '_blank');
-    else Swal.fire('Error', err.message, 'error');
+  }
+  const targetUrl = viewUrl || `https://drive.google.com/file/d/${encodeURIComponent(fileId)}/preview`;
+  window.open(targetUrl, '_blank', 'noopener');
+}
+
+function descargarArchivoNube(fileId, fileName, downloadUrl) {
+  const url = downloadUrl || `https://drive.google.com/uc?export=download&id=${encodeURIComponent(fileId)}`;
+  const a = document.createElement('a');
+  a.href = url;
+  a.target = '_blank';
+  a.rel = 'noopener';
+  if (fileName) a.download = fileName;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+}
+
+function leerCacheNube(cedula) {
+  try {
+    const raw = sessionStorage.getItem(`nubeCache_${cedula}`);
+    return raw ? JSON.parse(raw) : null;
+  } catch (_) {
+    return null;
   }
 }
 
-async function descargarArchivoNube(fileId, fileName, mimeType, downloadUrl) {
-  const cedula = obtenerCedulaSesionActual();
-  if (!cedula) return;
-  mostrarLoader(`Descargando "${fileName}"...`);
+function guardarCacheNube(cedula, files) {
   try {
-    const data = await llamarDriveApi({ action: 'get', cedula, fileId });
-    const blob = base64ToBlob(data.base64, data.mimeType || mimeType);
-    const blobUrl = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = blobUrl;
-    a.download = data.name || fileName || 'archivo';
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(blobUrl), 5000);
-    ocultarLoader();
-  } catch (err) {
-    ocultarLoader();
-    if (downloadUrl) window.open(downloadUrl, '_blank');
-    else Swal.fire('Error', err.message, 'error');
-  }
+    sessionStorage.setItem(`nubeCache_${cedula}`, JSON.stringify(files || []));
+  } catch (_) {}
 }
 
 export async function abrirMiNubeDrive(archivoCompartido = null) {
@@ -183,25 +161,31 @@ export async function abrirMiNubeDrive(archivoCompartido = null) {
     return;
   }
 
-  const scriptUrl = obtenerUrlDriveNube();
-  if (!scriptUrl) {
+  if (!obtenerUrlDriveNube()) {
     return Swal.fire('Error', 'Servicio de nube no configurado.', 'error');
   }
+
+  let archivos = leerCacheNube(cedula) || [];
 
   if (archivoCompartido) {
     mostrarLoader(`Subiendo "${archivoCompartido.name}" a Mi Nube...`);
     try {
-      await subirArchivoADriveNube(archivoCompartido, cedula);
+      const upRes = await subirArchivoADriveNube(archivoCompartido, cedula);
+      if (upRes?.file) {
+        archivos = [upRes.file, ...archivos.filter(x => x.id !== upRes.file.id)];
+        guardarCacheNube(cedula, archivos);
+      }
       ocultarLoader();
-      Swal.fire({ icon: 'success', title: '¡Subido a tu Nube!', text: archivoCompartido.name, timer: 1600, showConfirmButton: false });
+      Swal.fire({ icon: 'success', title: '¡Subido a tu Nube!', text: archivoCompartido.name, timer: 1400, showConfirmButton: false });
     } catch (err) {
       ocultarLoader();
       Swal.fire('Error al subir', err.message, 'error');
     }
   }
 
-  let archivos = [];
   let filtro = '';
+  let pollTimer = null;
+  let ultimaFirma = JSON.stringify(archivos.map(a => `${a.id}:${a.updatedAt}`));
 
   const html = `
     <div id="miNubeWrap" class="text-start">
@@ -209,14 +193,12 @@ export async function abrirMiNubeDrive(archivoCompartido = null) {
         <span class="badge bg-primary-subtle text-primary border border-primary-subtle" style="font-size:0.75rem;">
           ☁️ Carpeta Drive · C.I: ${escapeHtml(cedula)}
         </span>
-        <div class="d-flex gap-2">
-          <button type="button" id="btnRefrescarNube" class="btn btn-sm btn-outline-primary py-0 px-2" style="font-size:0.75rem; border-radius:999px;">🔄 Actualizar</button>
-        </div>
+        <span id="nubeSyncStatus" class="small text-muted" style="font-size:0.74rem;">● Sincronización automática</span>
       </div>
 
       <div id="nubeDropzone" class="nube-dropzone mb-3" tabindex="0">
         <input type="file" id="nubeFileInput" multiple hidden>
-        <div style="font-size:1.6rem;">📤</div>
+        <div style="font-size:1.5rem;">📤</div>
         <div class="fw-semibold" style="font-size:0.9rem;">Arrastra archivos aquí o toca para subir</div>
         <small class="text-muted" style="font-size:0.76rem;">PDFs, imágenes, Word, Excel (máx. 25 MB c/u)</small>
       </div>
@@ -225,8 +207,8 @@ export async function abrirMiNubeDrive(archivoCompartido = null) {
         <input type="search" id="nubeSearchInput" class="form-control form-control-sm" placeholder="🔍 Buscar archivo en tu nube...">
       </div>
 
-      <div id="nubeListaArchivos" class="list-group" style="max-height: 310px; overflow-y: auto;">
-        <div class="text-center text-muted py-4 small">Cargando archivos de Google Drive...</div>
+      <div id="nubeListaArchivos" class="list-group" style="max-height: 330px; overflow-y: auto;">
+        <div class="text-center text-muted py-4 small">Cargando archivos...</div>
       </div>
     </div>
   `;
@@ -234,17 +216,23 @@ export async function abrirMiNubeDrive(archivoCompartido = null) {
   Swal.fire({
     title: '☁️ Mi Nube (Cola de Impresión)',
     html,
-    width: '680px',
+    width: '700px',
     focusConfirm: false,
     showCancelButton: false,
     confirmButtonText: 'Cerrar',
     confirmButtonColor: 'var(--apple-blue)',
+    willClose: () => {
+      if (pollTimer) {
+        clearInterval(pollTimer);
+        pollTimer = null;
+      }
+    },
     didOpen: () => {
       const dropzone = document.getElementById('nubeDropzone');
       const fileInput = document.getElementById('nubeFileInput');
       const listaEl = document.getElementById('nubeListaArchivos');
       const searchEl = document.getElementById('nubeSearchInput');
-      const btnRef = document.getElementById('btnRefrescarNube');
+      const syncStatus = document.getElementById('nubeSyncStatus');
 
       const renderLista = () => {
         if (!listaEl) return;
@@ -260,52 +248,73 @@ export async function abrirMiNubeDrive(archivoCompartido = null) {
 
         listaEl.innerHTML = items.map(f => {
           const ico = obtenerIconoArchivoNube(f.mimeType, f.name);
+          const thumbUrl = obtenerMiniaturaDriveUrl(f.id);
           const tam = formatearTamanoBytes(f.size);
           const fecha = f.updatedAt ? new Date(f.updatedAt).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' }) : '';
           return `
             <div class="list-group-item nube-file-item d-flex flex-wrap justify-content-between align-items-center gap-2 py-2 px-3 mb-2">
-              <div style="min-width: 180px; flex: 1 1 220px;">
-                <div class="fw-semibold text-truncate" style="font-size:0.88rem; max-width:340px;" title="${escapeHtml(f.name)}">${ico} ${escapeHtml(f.name)}</div>
-                <small class="text-muted" style="font-size:0.74rem;">${tam}${fecha ? ' · ' + fecha : ''}</small>
+              <div class="d-flex align-items-center gap-2" style="min-width: 190px; flex: 1 1 240px;">
+                <div class="nube-thumb-wrap" data-id="${escapeHtml(f.id)}" data-name="${escapeHtml(f.name)}" data-mime="${escapeHtml(f.mimeType || '')}" data-view="${escapeHtml(f.viewUrl || '')}" title="Ver vista previa">
+                  <img src="${thumbUrl}" alt="" loading="lazy" onerror="this.style.display='none';this.nextElementSibling.style.display='flex';">
+                  <span class="nube-thumb-fallback" style="display:none;">${ico}</span>
+                </div>
+                <div style="min-width: 0; flex: 1;">
+                  <div class="fw-semibold text-truncate" style="font-size:0.88rem; max-width:300px;" title="${escapeHtml(f.name)}">${escapeHtml(f.name)}</div>
+                  <small class="text-muted" style="font-size:0.74rem;">${tam}${fecha ? ' · ' + fecha : ''}</small>
+                </div>
               </div>
               <div class="d-flex align-items-center gap-1">
-                <button type="button" class="btn btn-sm btn-primary py-1 px-2 btn-nube-print" data-id="${escapeHtml(f.id)}" data-name="${escapeHtml(f.name)}" data-mime="${escapeHtml(f.mimeType || '')}" data-view="${escapeHtml(f.viewUrl || '')}" title="Ver / Imprimir">🖨️ Imprimir</button>
-                <button type="button" class="btn btn-sm btn-outline-secondary py-1 px-2 btn-nube-dl" data-id="${escapeHtml(f.id)}" data-name="${escapeHtml(f.name)}" data-mime="${escapeHtml(f.mimeType || '')}" data-dl="${escapeHtml(f.downloadUrl || '')}" title="Descargar">⬇️</button>
+                <button type="button" class="btn btn-sm btn-primary py-1 px-2 btn-nube-print" data-id="${escapeHtml(f.id)}" data-name="${escapeHtml(f.name)}" data-mime="${escapeHtml(f.mimeType || '')}" data-view="${escapeHtml(f.viewUrl || '')}" title="Ver / Imprimir">🖨️ Ver / Imprimir</button>
+                <button type="button" class="btn btn-sm btn-outline-secondary py-1 px-2 btn-nube-dl" data-id="${escapeHtml(f.id)}" data-name="${escapeHtml(f.name)}" data-dl="${escapeHtml(f.downloadUrl || '')}" title="Descargar">⬇️</button>
                 <button type="button" class="btn btn-sm btn-outline-danger py-1 px-2 btn-nube-del" data-id="${escapeHtml(f.id)}" data-name="${escapeHtml(f.name)}" title="Eliminar">🗑️</button>
               </div>
             </div>
           `;
         }).join('');
 
-        listaEl.querySelectorAll('.btn-nube-print').forEach(b => {
-          b.addEventListener('click', () => imprimirArchivoNube(b.dataset.id, b.dataset.name, b.dataset.mime, b.dataset.view));
+        listaEl.querySelectorAll('.nube-thumb-wrap, .btn-nube-print').forEach(el => {
+          el.addEventListener('click', () => imprimirArchivoNube(el.dataset.id, el.dataset.name, el.dataset.mime, el.dataset.view));
         });
         listaEl.querySelectorAll('.btn-nube-dl').forEach(b => {
-          b.addEventListener('click', () => descargarArchivoNube(b.dataset.id, b.dataset.name, b.dataset.mime, b.dataset.dl));
+          b.addEventListener('click', () => descargarArchivoNube(b.dataset.id, b.dataset.name, b.dataset.dl));
         });
         listaEl.querySelectorAll('.btn-nube-del').forEach(b => {
           b.addEventListener('click', async () => {
             if (!confirm(`¿Eliminar "${b.dataset.name}" de tu nube?`)) return;
+            const idDel = b.dataset.id;
+            archivos = archivos.filter(x => x.id !== idDel);
+            guardarCacheNube(cedula, archivos);
+            renderLista();
             try {
-              b.disabled = true;
-              await llamarDriveApi({ action: 'delete', cedula, fileId: b.dataset.id });
-              await cargarLista();
+              await llamarDriveApi({ action: 'delete', cedula, fileId: idDel });
             } catch (err) {
-              b.disabled = false;
               alert('No se pudo eliminar: ' + err.message);
+              cargarLista(true);
             }
           });
         });
       };
 
-      const cargarLista = async () => {
-        if (listaEl) listaEl.innerHTML = '<div class="text-center text-muted py-4 small">Cargando archivos...</div>';
+      const cargarLista = async (silencioso = false) => {
+        if (!document.getElementById('miNubeWrap')) return;
+        if (!silencioso && archivos.length === 0 && listaEl) {
+          listaEl.innerHTML = '<div class="text-center text-muted py-4 small">Cargando archivos...</div>';
+        }
+        if (syncStatus) syncStatus.textContent = '↻ Actualizando...';
         try {
           const res = await llamarDriveApi({ action: 'list', cedula });
-          archivos = Array.isArray(res.files) ? res.files : [];
-          renderLista();
+          const nuevos = Array.isArray(res.files) ? res.files : [];
+          const nuevaFirma = JSON.stringify(nuevos.map(a => `${a.id}:${a.updatedAt}`));
+          archivos = nuevos;
+          guardarCacheNube(cedula, archivos);
+          if (nuevaFirma !== ultimaFirma || !silencioso) {
+            ultimaFirma = nuevaFirma;
+            renderLista();
+          }
+          if (syncStatus) syncStatus.textContent = '● Al día';
         } catch (err) {
-          if (listaEl) {
+          if (syncStatus) syncStatus.textContent = '⚠️ Sin conexión';
+          if (!silencioso && archivos.length === 0 && listaEl) {
             listaEl.innerHTML = `<div class="text-center text-danger py-3 small">Error: ${escapeHtml(err.message)}</div>`;
           }
         }
@@ -314,15 +323,26 @@ export async function abrirMiNubeDrive(archivoCompartido = null) {
       const manejarSubida = async (fileList) => {
         const filesArr = Array.from(fileList || []);
         if (filesArr.length === 0) return;
-        if (listaEl) listaEl.innerHTML = `<div class="text-center text-primary py-4 small fw-semibold">Subiendo ${filesArr.length} archivo(s)...</div>`;
-        for (const f of filesArr) {
-          try {
-            await subirArchivoADriveNube(f, cedula);
-          } catch (err) {
-            alert(`Error subiendo ${f.name}: ${err.message}`);
+        if (syncStatus) syncStatus.textContent = `📤 Subiendo ${filesArr.length}...`;
+
+        const resultados = await Promise.allSettled(
+          filesArr.map(f => subirArchivoADriveNube(f, cedula))
+        );
+
+        let errores = [];
+        resultados.forEach((r, idx) => {
+          if (r.status === 'fulfilled' && r.value?.file) {
+            archivos = [r.value.file, ...archivos.filter(x => x.id !== r.value.file.id)];
+          } else if (r.status === 'rejected') {
+            errores.push(`${filesArr[idx].name}: ${r.reason?.message || 'Error'}`);
           }
-        }
-        await cargarLista();
+        });
+
+        guardarCacheNube(cedula, archivos);
+        ultimaFirma = JSON.stringify(archivos.map(a => `${a.id}:${a.updatedAt}`));
+        renderLista();
+        if (syncStatus) syncStatus.textContent = '● Al día';
+        if (errores.length > 0) alert(errores.join('\n'));
       };
 
       dropzone?.addEventListener('click', () => fileInput?.click());
@@ -347,9 +367,10 @@ export async function abrirMiNubeDrive(archivoCompartido = null) {
         renderLista();
       });
 
-      btnRef?.addEventListener('click', cargarLista);
-
-      cargarLista();
+      // Mostrar caché al instante (0ms) y sincronizar en segundo plano cada 5s
+      if (archivos.length > 0) renderLista();
+      cargarLista(archivos.length > 0);
+      pollTimer = setInterval(() => cargarLista(true), 5000);
     }
   });
 }
