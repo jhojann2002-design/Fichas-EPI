@@ -841,9 +841,11 @@ export function configurarAutocompletadoMedicos(inputId, opciones = {}) {
   const input = document.getElementById(inputId);
   if (!input) return;
 
-  if (opciones.mantenerDatalist !== false) {
+  if (opciones.mantenerDatalist === true) {
     actualizarDatalistMedicos();
     input.setAttribute('list', 'listaMedicosDatalist');
+  } else {
+    input.removeAttribute('list');
   }
 
   const container = input.parentElement;

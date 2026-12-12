@@ -1760,7 +1760,7 @@ function estamparForm012A(page, d, fontBold) {
  */
 export function construirDatosEpicrisisDesdeSppat(d) {
   const cuadroClinico = up(d.epiCuadro ?? d.epicrisisCuadroCustom ?? '');
-  const evolucion = up(d.epiEvolucion ?? d.epicrisisEvolucion ?? '');
+  const evolucion = up(d.epiEvolucion ?? d.epicrisisEvolucion ?? '') || cuadroClinico;
   const hallazgos = up(d.epiHallazgos ?? d.epicrisisHallazgos ?? '');
   const tratamiento = up(d.epiTratamiento ?? d.epicrisisTratamientoCustom ?? '');
   const indicacionesAlta = up(d.epiIndicaciones ?? d.epicrisisIndicaciones ?? '');

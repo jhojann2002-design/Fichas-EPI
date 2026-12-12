@@ -548,11 +548,27 @@ export function establecerFechaHoy(inputId) {
 window.establecerFechaHoy = establecerFechaHoy;
 
 // ==========================================
-// REGISTRO DE SERVICE WORKER (PWA OFFLINE)
+// REGISTRO DE SERVICE WORKER (PWA OFFLINE + ACTUALIZACIÓN INSTANTÁNEA)
 // ==========================================
 if ('serviceWorker' in navigator) {
+  const hadController = Boolean(navigator.serviceWorker.controller);
+  let recargandoPorSw = false;
+
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadController || recargandoPorSw) return;
+    recargandoPorSw = true;
+    window.location.reload();
+  });
+
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js').catch(err => {
+    navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then((reg) => {
+      reg.update().catch(() => {});
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') {
+          reg.update().catch(() => {});
+        }
+      });
+    }).catch(err => {
       console.warn('Registro de Service Worker falló:', err);
     });
   });
@@ -1346,6 +1362,27 @@ export function eliminarSppatDiag3() {
   if (contBtn) contBtn.style.display = 'block';
 }
 
+export function inicializarSyncCuadroEvolucionSppat() {
+  const txtCuadro = document.getElementById('sppat_epi_cuadro_custom');
+  const txtEvolucion = document.getElementById('sppat_epi_evolucion');
+  if (!txtCuadro || !txtEvolucion || txtCuadro.dataset.syncInit === '1') return;
+  txtCuadro.dataset.syncInit = '1';
+
+  let editadoManualmente = Boolean(txtEvolucion.value && txtEvolucion.value !== txtCuadro.value);
+
+  txtEvolucion.addEventListener('input', () => {
+    const valEvo = txtEvolucion.value;
+    editadoManualmente = Boolean(valEvo) && (valEvo !== txtCuadro.value);
+  });
+
+  txtCuadro.addEventListener('input', () => {
+    if (!editadoManualmente) {
+      txtEvolucion.value = txtCuadro.value;
+      txtEvolucion.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+  });
+}
+
 export function copiarCuadroAEvolucionSppat() {
   const custom = (document.getElementById('sppat_epi_cuadro_custom')?.value || '').trim();
   const el = document.getElementById('sppat_epi_evolucion');
@@ -1897,6 +1934,7 @@ function inicializarModuloMedicos() {
   }
 
   inicializarCie10Sppat();
+  inicializarSyncCuadroEvolucionSppat();
   renderizarChipsRx();
   restaurarFilasTratamientoSppat([], '');
 

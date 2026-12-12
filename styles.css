@@ -1626,6 +1626,60 @@ body[data-modo="epi"] .app-container {
 /* ========================================================
    SPPAT ACORDEÓN POR FORMULARIOS, PALETA ROJO/NARANJA Y ESPACIADO
    ======================================================== */
+body[data-modo="sppat"] {
+  --apple-blue: #ff453a;
+  --apple-blue-hover: #e0352b;
+  --apple-blue-tint: rgba(255, 69, 58, 0.12);
+}
+
+body[data-modo="sppat"] #cardEstablecimiento,
+body[data-modo="sppat"] #cardIdentificacion {
+  border-radius: 18px !important;
+  border-color: var(--apple-border) !important;
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.03) !important;
+}
+
+body[data-modo="sppat"] #cardEstablecimiento .card-header-custom {
+  color: #ff453a !important;
+  background: linear-gradient(90deg, rgba(255, 69, 58, 0.08), rgba(255, 149, 0, 0.05)) !important;
+  border-bottom: 1px solid rgba(255, 69, 58, 0.14) !important;
+  border-radius: 18px 18px 0 0 !important;
+  padding: 16px 22px !important;
+}
+
+body[data-modo="sppat"] #cardEstablecimiento .card-header-custom svg,
+body[data-modo="sppat"] #cardEstablecimiento .card-header-custom #txtTituloUnidadCard {
+  color: #ff453a !important;
+}
+
+body[data-modo="sppat"] #cardIdentificacion .accordion-button {
+  padding: 18px 22px !important;
+  font-size: 1.02rem !important;
+  border-radius: 18px !important;
+}
+
+body[data-modo="sppat"] #cardIdentificacion .accordion-button:not(.collapsed) {
+  background: linear-gradient(90deg, rgba(255, 69, 58, 0.1), rgba(255, 149, 0, 0.06)) !important;
+  color: #ff453a !important;
+  border-bottom: 1px solid rgba(255, 69, 58, 0.14) !important;
+  border-radius: 18px 18px 0 0 !important;
+}
+
+body[data-modo="sppat"] #cardIdentificacion .accordion-button:not(.collapsed) svg {
+  color: #ff453a !important;
+}
+
+body[data-modo="sppat"] .btn-fecha-hoy {
+  color: #ff453a !important;
+  background: rgba(255, 69, 58, 0.1) !important;
+  border-color: rgba(255, 69, 58, 0.25) !important;
+}
+
+body[data-modo="sppat"] .btn-fecha-hoy:hover {
+  background: #ff453a !important;
+  color: #ffffff !important;
+}
+
 body[data-modo="sppat"] .text-primary {
   color: #ff453a !important;
 }
