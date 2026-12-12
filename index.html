@@ -21,9 +21,13 @@
   <script>
     (function() {
       var currentTheme = localStorage.getItem('theme');
-      if (!currentTheme && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+      /* NAVIDAD DICIEMBRE: Modo oscuro predeterminado este mes */
+      if (!localStorage.getItem('navidad_dark_init_2026')) {
         currentTheme = 'dark';
+        localStorage.setItem('theme', 'dark');
+        localStorage.setItem('navidad_dark_init_2026', '1');
       }
+      if (!currentTheme) currentTheme = 'dark';
       if (currentTheme === 'dark') {
         document.documentElement.setAttribute('data-theme', 'dark');
         document.documentElement.setAttribute('data-bs-theme', 'dark');

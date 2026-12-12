@@ -42,7 +42,7 @@ export function initTheme() {
   const themeToggleBtn = document.getElementById('themeToggle');
   const moonIcon = document.getElementById('moonIcon');
   const sunIcon = document.getElementById('sunIcon');
-  const currentTheme = localStorage.getItem('theme') || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+  const currentTheme = localStorage.getItem('theme') || 'dark';
   
   if (currentTheme === 'dark') {
     document.documentElement.setAttribute('data-theme', 'dark');

@@ -3,8 +3,9 @@
    Fácil de quitar en enero: basta borrar las 2 líneas de navidad/ en index.html
    ========================================================================== */
 
-/* Asegurar que el contenedor principal quede por encima de la nieve sin crear stacking contexts por tarjeta */
-.main-container {
+/* Asegurar que todas las secciones (.app-container) queden POR DELANTE de la nieve (#navidad-snow-layer z-index:0) */
+.app-container,
+footer {
   position: relative;
   z-index: 2;
 }
@@ -106,29 +107,42 @@
   100% { opacity: 1; transform: scale(1.06); }
 }
 
-/* 3. Nieve acumulándose en los botones principales */
+/* 3. Acumulación de nieve esponjosa con gotas sobre los botones principales (estilo ilustración) */
 body:not(.modo-grinch) .header-actions #btnExportarHeader,
 body:not(.modo-grinch) .action-buttons-container .action-btn {
   position: relative;
   overflow: visible !important;
-  border-top: 3px solid rgba(255, 255, 255, 0.92) !important;
-  box-shadow: inset 0 2px 3px rgba(255, 255, 255, 0.65), 0 6px 18px rgba(0, 0, 0, 0.14);
 }
 
 body:not(.modo-grinch) .header-actions #btnExportarHeader::before,
 body:not(.modo-grinch) .action-buttons-container .action-btn::before {
   content: '';
   position: absolute;
-  top: -4px;
-  left: 10%;
-  right: 10%;
-  height: 6px;
-  background: radial-gradient(circle at 12% 100%, rgba(255,255,255,0.96) 0 5px, transparent 5.5px),
-              radial-gradient(circle at 38% 100%, rgba(255,255,255,0.94) 0 6px, transparent 6.5px),
-              radial-gradient(circle at 66% 100%, rgba(255,255,255,0.96) 0 5px, transparent 5.5px),
-              radial-gradient(circle at 88% 100%, rgba(255,255,255,0.92) 0 4.5px, transparent 5px);
+  top: -7px;
+  left: -3px;
+  right: -3px;
+  height: 15px;
   pointer-events: none;
-  border-radius: 999px;
+  z-index: 3;
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 220 26' preserveAspectRatio='none'%3E%3Cpath d='M4,12 C2,6 14,3 28,6 C38,1 58,1 70,5 C84,1 106,2 118,6 C132,1 156,1 168,6 C182,2 204,3 216,9 C220,12 218,17 212,17 C207,17 206,23 201,23 C196,23 195,15 188,15 C180,15 178,20 172,20 C166,20 164,14 152,14 C140,14 138,24 132,24 C126,24 125,15 114,15 C102,15 100,21 94,21 C88,21 86,14 72,14 C60,14 58,23 52,23 C46,23 45,14 34,14 C24,14 22,19 16,19 C10,19 6,16 4,12 Z' fill='%23d8ecfa'/%3E%3Cpath d='M4,10 C3,5 15,2 28,5 C38,0 58,0 70,4 C84,0 106,1 118,5 C132,0 156,0 168,5 C182,1 204,2 216,8 C219,10 217,14 212,14 C207,14 206,20 201,20 C196,20 195,12 188,12 C180,12 178,17 172,17 C166,17 164,12 152,12 C140,12 138,21 132,21 C126,21 125,12 114,12 C102,12 100,18 94,18 C88,18 86,12 72,12 C60,12 58,20 52,20 C46,20 45,12 34,12 C24,12 22,16 16,16 C10,16 5,13 4,10 Z' fill='%23ffffff'/%3E%3C/svg%3E");
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.22));
+}
+
+body:not(.modo-grinch) .action-buttons-container .action-btn::after {
+  content: '';
+  position: absolute;
+  bottom: -4px;
+  right: 8px;
+  width: 58px;
+  height: 11px;
+  pointer-events: none;
+  z-index: 3;
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 80 16' preserveAspectRatio='none'%3E%3Cpath d='M2,12 C6,5 18,4 28,7 C38,2 54,3 64,7 C72,4 78,8 78,12 C74,15 10,15 2,12 Z' fill='%23d8ecfa'/%3E%3Cpath d='M4,11 C8,5 18,4 28,6 C38,2 54,3 64,6 C71,4 76,7 76,10 C70,13 12,13 4,11 Z' fill='%23ffffff'/%3E%3C/svg%3E");
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.18));
 }
 
 /* 4. Gorrito de Papá Noel en los títulos de EPI, SPPAT y Epicrisis */

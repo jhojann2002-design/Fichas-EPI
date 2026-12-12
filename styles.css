@@ -1710,10 +1710,25 @@ body[data-modo="sppat"] .btn-outline-primary:hover {
   color: #ffffff !important;
 }
 
-body[data-modo="sppat"] .btn-apple:not(.btn-apple-danger):not(.btn-apple-excel) {
+body[data-modo="sppat"] #btnExportarHeader,
+body[data-modo="sppat"] #btnGenerarSppatBottom,
+body[data-modo="sppat"] #btnSaveCloud,
+body[data-modo="sppat"] #btnSaveCloudBottom,
+body[data-modo="sppat"] #contenedorSppat .btn-apple:not(.btn-apple-danger):not(.btn-apple-excel) {
   background: linear-gradient(135deg, #ff453a, #ff7a00) !important;
   border-color: #ff453a !important;
+  color: #ffffff !important;
   box-shadow: 0 6px 18px rgba(255, 69, 58, 0.28) !important;
+}
+
+body[data-modo="sppat"] #menuOpciones #btnInstallAppMenu {
+  background-color: rgba(255, 69, 58, 0.12) !important;
+  color: #d93025 !important;
+  border-color: rgba(255, 69, 58, 0.28) !important;
+}
+
+[data-theme="dark"] body[data-modo="sppat"] #menuOpciones #btnInstallAppMenu {
+  color: #ff6961 !important;
 }
 
 body[data-modo="sppat"] .form-control:focus,
@@ -1831,10 +1846,25 @@ body[data-modo="epicrisis"] .badge.bg-primary {
   background-color: #28a745 !important;
 }
 
-body[data-modo="epicrisis"] .btn-apple:not(.btn-apple-danger):not(.btn-apple-excel) {
+body[data-modo="epicrisis"] #btnExportarHeader,
+body[data-modo="epicrisis"] #btnGenerarEpicrisisPdfBottom,
+body[data-modo="epicrisis"] #btnSaveCloud,
+body[data-modo="epicrisis"] #btnSaveCloudBottom,
+body[data-modo="epicrisis"] #contenedorEpicrisis .btn-apple:not(.btn-apple-danger):not(.btn-apple-excel) {
   background: linear-gradient(135deg, #28a745, #20c997) !important;
   border-color: #28a745 !important;
+  color: #ffffff !important;
   box-shadow: 0 6px 18px rgba(40, 167, 69, 0.25) !important;
+}
+
+body[data-modo="epicrisis"] #menuOpciones #btnInstallAppMenu {
+  background-color: rgba(40, 167, 69, 0.12) !important;
+  color: #1e7e34 !important;
+  border-color: rgba(40, 167, 69, 0.28) !important;
+}
+
+[data-theme="dark"] body[data-modo="epicrisis"] #menuOpciones #btnInstallAppMenu {
+  color: #30d158 !important;
 }
 
 body[data-modo="epicrisis"] .btn-outline-primary {
