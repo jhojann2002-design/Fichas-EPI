@@ -193,7 +193,6 @@ export async function abrirMiNubeDrive(archivoCompartido = null) {
         <span class="badge bg-primary-subtle text-primary border border-primary-subtle" style="font-size:0.75rem;">
           ☁️ Carpeta Drive · C.I: ${escapeHtml(cedula)}
         </span>
-        <span id="nubeSyncStatus" class="small text-muted" style="font-size:0.74rem;">● Sincronización automática</span>
       </div>
 
       <div id="nubeDropzone" class="nube-dropzone mb-3" tabindex="0">
@@ -232,7 +231,6 @@ export async function abrirMiNubeDrive(archivoCompartido = null) {
       const fileInput = document.getElementById('nubeFileInput');
       const listaEl = document.getElementById('nubeListaArchivos');
       const searchEl = document.getElementById('nubeSearchInput');
-      const syncStatus = document.getElementById('nubeSyncStatus');
 
       const renderLista = () => {
         if (!listaEl) return;
@@ -300,7 +298,6 @@ export async function abrirMiNubeDrive(archivoCompartido = null) {
         if (!silencioso && archivos.length === 0 && listaEl) {
           listaEl.innerHTML = '<div class="text-center text-muted py-4 small">Cargando archivos...</div>';
         }
-        if (syncStatus) syncStatus.textContent = '↻ Actualizando...';
         try {
           const res = await llamarDriveApi({ action: 'list', cedula });
           const nuevos = Array.isArray(res.files) ? res.files : [];
@@ -311,9 +308,7 @@ export async function abrirMiNubeDrive(archivoCompartido = null) {
             ultimaFirma = nuevaFirma;
             renderLista();
           }
-          if (syncStatus) syncStatus.textContent = '● Al día';
         } catch (err) {
-          if (syncStatus) syncStatus.textContent = '⚠️ Sin conexión';
           if (!silencioso && archivos.length === 0 && listaEl) {
             listaEl.innerHTML = `<div class="text-center text-danger py-3 small">Error: ${escapeHtml(err.message)}</div>`;
           }
@@ -323,7 +318,9 @@ export async function abrirMiNubeDrive(archivoCompartido = null) {
       const manejarSubida = async (fileList) => {
         const filesArr = Array.from(fileList || []);
         if (filesArr.length === 0) return;
-        if (syncStatus) syncStatus.textContent = `📤 Subiendo ${filesArr.length}...`;
+        if (listaEl && archivos.length === 0) {
+          listaEl.innerHTML = `<div class="text-center text-primary py-4 small fw-semibold">Subiendo ${filesArr.length} archivo(s)...</div>`;
+        }
 
         const resultados = await Promise.allSettled(
           filesArr.map(f => subirArchivoADriveNube(f, cedula))
@@ -341,7 +338,6 @@ export async function abrirMiNubeDrive(archivoCompartido = null) {
         guardarCacheNube(cedula, archivos);
         ultimaFirma = JSON.stringify(archivos.map(a => `${a.id}:${a.updatedAt}`));
         renderLista();
-        if (syncStatus) syncStatus.textContent = '● Al día';
         if (errores.length > 0) alert(errores.join('\n'));
       };
 
