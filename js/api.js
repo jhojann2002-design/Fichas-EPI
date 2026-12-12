@@ -5,6 +5,7 @@ import { mostrarLoader, ocultarLoader, enfocarElementoSeguro } from './ui.js';
 import { setCatData, catData, fillCantones, fillParroquias, getVal, recopilarDatos, calcularZonaDistrito, actualizarFormatoSegunEstablecimiento } from './formLogic.js';
 import { loadFormData } from './storage.js';
 import { registrarFichaGenerada, mostrarModalEstadisticas } from './counter.js';
+import { registrarMedicoAlExportar } from './medicos.js';
 import { calcularSemanaEpidemiologica, splitDireccion, esFormatoRodriguezZambrano } from './epiUtils.js';
 import { aplanarFormularioSeguro, generarPdfFichaEpi } from './epiPdf.js';
 import { procesarFichaEpiExcelLocalmente } from './epiExcel.js';
@@ -263,6 +264,15 @@ export async function descargarFichaSegura(formato = 'pdf', retornarBlob = false
         medico: getVal('medico_tratante') || '',
         diagnostico: getVal('diagnostico_cie10') || ''
       });
+      const medNomEpi = (getVal('medico_tratante') || '').trim();
+      if (medNomEpi) {
+        registrarMedicoAlExportar({
+          nombreCompleto: medNomEpi,
+          cargo: getVal('medico_cargo') || 'MEDICO',
+          institucion: getVal('institucion') || '',
+          establecimiento: getVal('establecimiento') || ''
+        });
+      }
     } catch (eCnt) {
       console.warn('Aviso en contador EPI:', eCnt);
     }

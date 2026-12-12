@@ -468,12 +468,31 @@ h6 { font-weight: 600; color: var(--apple-text); margin-top: 10px; }
 .ts-control > input { color: var(--apple-input-text) !important; }
 
 .form-select {
+  -webkit-appearance: none !important;
+  -moz-appearance: none !important;
+  appearance: none !important;
+  padding-right: 2.25rem !important;
   background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%2386868b' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='m2 5 6 6 6-6'/%3e%3c/svg%3e") !important;
   background-repeat: no-repeat !important;
   background-position: right 0.75rem center !important;
   background-size: 16px 12px !important;
   color: var(--apple-input-text) !important;
   background-color: var(--apple-input-bg) !important;
+}
+
+.form-select.form-select-sm {
+  padding: 0.35rem 2.1rem 0.35rem 0.65rem !important;
+  font-size: 0.84rem !important;
+  line-height: 1.35 !important;
+  min-height: 31px;
+  background-position: right 0.6rem center !important;
+}
+
+.form-control.form-control-sm {
+  padding: 0.35rem 0.65rem;
+  font-size: 0.84rem;
+  line-height: 1.35;
+  min-height: 31px;
 }
 
 [data-theme="dark"] .form-select {
@@ -1536,4 +1555,145 @@ body[data-modo="epi"] .app-container {
 [data-theme="dark"] .btn-outline-secondary:hover {
   background-color: rgba(255, 255, 255, 0.1) !important;
   color: var(--apple-text) !important;
+}
+
+/* ========================================================
+   MÉDICOS FRECUENTES: BARRA DE SUGERIDOS Y AUTOCOMPLETADO
+   ======================================================== */
+.medicos-sugeridos-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.medicos-sugeridos-label {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--apple-text-muted, #6e6e73);
+}
+
+.medico-chip-sugerido {
+  font-size: 0.73rem !important;
+  padding: 2px 10px !important;
+  border-radius: 999px !important;
+  background: var(--apple-blue-tint, rgba(0, 113, 227, 0.1)) !important;
+  color: var(--apple-blue, #0071e3) !important;
+  border: 1px solid rgba(0, 113, 227, 0.25) !important;
+  font-weight: 500;
+  transition: transform 0.15s ease, background-color 0.15s ease;
+}
+
+.medico-chip-sugerido:hover {
+  background: var(--apple-blue, #0071e3) !important;
+  color: #ffffff !important;
+  transform: translateY(-1px);
+}
+
+.medico-chip-gestionar {
+  font-size: 0.72rem !important;
+  padding: 2px 9px !important;
+  border-radius: 999px !important;
+  border: 1px dashed var(--apple-border) !important;
+  background: transparent !important;
+  color: var(--apple-text-muted, #6e6e73) !important;
+}
+
+.medico-chip-gestionar:hover {
+  border-color: var(--apple-blue) !important;
+  color: var(--apple-blue) !important;
+}
+
+[data-theme="dark"] .medicos-sugeridos-label {
+  color: #a1a1a6;
+}
+
+[data-theme="dark"] .medicos-modal-wrap input.form-control {
+  background-color: var(--apple-input-bg);
+  color: var(--apple-text);
+  border-color: var(--apple-border);
+}
+
+.med-chk-inline {
+  width: 16px;
+  height: 16px;
+  cursor: pointer;
+  accent-color: var(--apple-blue, #0071e3);
+  margin: 0;
+  flex-shrink: 0;
+}
+
+/* ========================================================
+   SPPAT ACORDEÓN POR FORMULARIOS, TABLA 008-N Y CHIPS RX
+   ======================================================== */
+#accordionSppat .accordion-item {
+  border: 1px solid var(--apple-border) !important;
+  border-radius: 16px !important;
+  background-color: var(--apple-card) !important;
+  margin-bottom: 14px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.03);
+  overflow: visible !important;
+}
+
+#cardIdentificacion,
+#contenedorSppat .card,
+#contenedorEpicrisis .apple-card {
+  overflow: visible !important;
+}
+
+#accordionSppat .accordion-button.collapsed {
+  border-radius: 16px !important;
+  background: transparent !important;
+  color: var(--apple-text) !important;
+  font-weight: 600;
+  gap: 10px;
+}
+
+#accordionSppat .accordion-button:not(.collapsed) {
+  border-radius: 16px 16px 0 0 !important;
+  font-weight: 600;
+  gap: 10px;
+}
+
+#accordionSppat .accordion-button:focus {
+  box-shadow: none;
+}
+
+.sppat-form-pill {
+  font-size: 0.71rem;
+  font-weight: 700;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--apple-blue-tint, rgba(0, 113, 227, 0.12));
+  color: var(--apple-blue, #0071e3);
+  letter-spacing: 0.02em;
+  flex-shrink: 0;
+}
+
+.sppat-tt-row {
+  background: var(--apple-subcard-bg);
+  border: 1px solid var(--apple-border);
+  border-radius: 10px;
+  padding: 8px;
+}
+
+.chip-rx-wrapper {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.btn-chip-rx-del {
+  border: none;
+  background: transparent;
+  color: var(--apple-red, #ff3b30);
+  font-size: 0.78rem;
+  line-height: 1;
+  padding: 2px 5px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.btn-chip-rx-del:hover {
+  background: rgba(255, 59, 48, 0.14);
 }

@@ -465,6 +465,18 @@ export async function eliminarFichaNube(cedula) {
   }
 }
 
+export async function leerDocumentoCompartido(coleccion, docId) {
+  if (!coleccion || !docId) return null;
+  const docSnap = await getDoc(doc(db, String(coleccion), String(docId)));
+  return docSnap.exists() ? docSnap.data() : null;
+}
+
+export async function guardarDocumentoCompartido(coleccion, docId, payload, options = { merge: true }) {
+  if (!coleccion || !docId || !payload) return false;
+  await setDoc(doc(db, String(coleccion), String(docId)), payload, options || { merge: true });
+  return true;
+}
+
 window.toggleLogin = toggleLogin;
 window.guardarFichaNube = guardarFichaNube;
 window.cargarFichaNube = cargarFichaNube;

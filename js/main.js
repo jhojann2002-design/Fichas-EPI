@@ -13,14 +13,30 @@ import {
 // 1. IMPORTAMOS LA FUNCIÓN DE LA NUBE
 import { initCloudAuth } from './cloud.js';
 
-// 2. IMPORTAMOS FUNCIONES SPPAT, MÉDICOS Y EXPORTACIÓN
-import { 
-  configurarAutocompletadoMedicos, 
-  abrirGestionMedicos, 
-  registrarOActualizarMedico,
-  obtenerMedicos
+// 2. IMPORTAMOS FUNCIONES SPPAT, MÉDICOS, CATÁLOGO RX Y EXPORTACIÓN
+import {
+  configurarAutocompletadoMedicos,
+  abrirGestionMedicos,
+  registrarMedicoAlExportar,
+  sincronizarMedicosNube,
+  registrarBarraSugeridosMedicos,
+  refrescarUiMedicosActivos,
+  desglosarNombreMedicoCompleto,
+  obtenerEstablecimientoActivo,
+  obtenerInstitucionActiva
 } from './medicos.js';
-import { recopilarDatosSppat, generarExpedienteSppatBlob } from './sppat.js';
+import {
+  obtenerCatalogoRxCompleto,
+  formatearEstudioRx,
+  guardarEstudioRxPersonalizado,
+  eliminarEstudioRxPersonalizado,
+  sincronizarCatalogoRxNube
+} from './rxCatalog.js';
+import {
+  recopilarDatosSppat,
+  generarExpedienteSppatBlob,
+  parseTratamientoLineas
+} from './sppat.js';
 import { descargarFichaSegura } from './api.js';
 import {
   descargarEpicrisisSegura,
@@ -945,39 +961,35 @@ export function actualizarTipoEventoSppat() {
 export function alternarEstudioRx(chipBtn, estudio) {
   const inputRx = document.getElementById('sppat_rx_estudio');
   if (!inputRx) return;
-  const target = (estudio || chipBtn?.getAttribute('data-estudio') || '').trim();
+  const target = (estudio || chipBtn?.getAttribute('data-estudio') || '').trim().toUpperCase();
   if (!target) return;
 
-  const targetCodigoMatch = target.match(/\b\d{5}\b/);
-  const targetCodigo = targetCodigoMatch ? targetCodigoMatch[0] : null;
-  const targetDesc = target.replace(/^\d{5}\s*[-–—]\s*/, '').trim().toUpperCase();
+  const targetCodigoMatch = target.match(/^\s*(\d{4,6})\s*[-–—]\s*/);
+  const targetCodigo = targetCodigoMatch ? targetCodigoMatch[1] : null;
+  const targetDesc = target.replace(/^\d{4,6}\s*[-–—]\s*/, '').trim().toUpperCase();
 
   let items = inputRx.value
     .split(/[\/,;\n]+/)
-    .map(s => s.trim())
+    .map(s => s.trim().toUpperCase())
     .filter(s => s.length > 0);
 
-  // Comprobar si ya existe por código o por texto descriptivo
   const index = items.findIndex(item => {
     if (targetCodigo && item.includes(targetCodigo)) return true;
-    const itemDesc = item.replace(/^\d{5}\s*[-–—]\s*/, '').trim().toUpperCase();
-    return (targetDesc.length >= 4 && itemDesc === targetDesc) || item.toUpperCase() === target.toUpperCase();
+    const itemDesc = item.replace(/^\d{4,6}\s*[-–—]\s*/, '').trim().toUpperCase();
+    return (targetDesc.length >= 4 && itemDesc === targetDesc) || item === target;
   });
 
   if (index >= 0) {
-    // Si ya existe, se remueve completamente (toggle OFF)
     items.splice(index, 1);
   } else {
-    // Si no existe, se añade una sola vez (toggle ON)
     items.push(target);
   }
 
-  // Deduplicación estricta por código o nombre
   const listaUnica = [];
   const clavesVistas = new Set();
   for (const item of items) {
-    const codMatch = item.match(/\b\d{5}\b/);
-    const key = codMatch ? codMatch[0] : item.toUpperCase().trim();
+    const cleanDesc = item.replace(/^\d{4,6}\s*[-–—]\s*/, '').trim().toUpperCase();
+    const key = cleanDesc || item;
     if (!clavesVistas.has(key)) {
       clavesVistas.add(key);
       listaUnica.push(item);
@@ -990,31 +1002,89 @@ export function alternarEstudioRx(chipBtn, estudio) {
   sincronizarChipsRx();
 }
 
+export function renderizarChipsRx() {
+  const cont = document.getElementById('chipsRxContainer');
+  if (!cont) return;
+  const catalogo = obtenerCatalogoRxCompleto();
+  cont.innerHTML = '';
+
+  catalogo.forEach(item => {
+    const texto = formatearEstudioRx(item);
+    if (!texto) return;
+
+    const wrap = document.createElement('div');
+    wrap.className = 'chip-rx-wrapper';
+
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'btn-chip-rx';
+    btn.setAttribute('data-estudio', texto);
+    btn.textContent = item.codigo ? `${item.codigo} · ${item.estudio}` : item.estudio;
+    btn.title = item.personalizado ? 'Estudio personalizado guardado (Local/Nube)' : 'Estudio frecuente de emergencia';
+    btn.addEventListener('click', () => alternarEstudioRx(btn, texto));
+    wrap.appendChild(btn);
+
+    if (item.personalizado && item.id) {
+      const delBtn = document.createElement('button');
+      delBtn.type = 'button';
+      delBtn.className = 'btn-chip-rx-del';
+      delBtn.title = 'Eliminar estudio personalizado';
+      delBtn.textContent = '×';
+      delBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        eliminarEstudioRxPersonalizado(item.id);
+        renderizarChipsRx();
+      });
+      wrap.appendChild(delBtn);
+    }
+
+    cont.appendChild(wrap);
+  });
+
+  sincronizarChipsRx();
+}
+
+export function guardarNuevoEstudioRxSppat() {
+  const inEst = document.getElementById('nuevo_rx_estudio');
+  const inCod = document.getElementById('nuevo_rx_codigo');
+  const est = (inEst?.value || '').trim().toUpperCase();
+  const cod = (inCod?.value || '').trim().toUpperCase();
+  if (!est) {
+    inEst?.focus();
+    return;
+  }
+  const guardado = guardarEstudioRxPersonalizado({ estudio: est, codigo: cod });
+  if (inEst) inEst.value = '';
+  if (inCod) inCod.value = '';
+  renderizarChipsRx();
+  if (guardado) {
+    const texto = formatearEstudioRx(guardado);
+    const inputRx = document.getElementById('sppat_rx_estudio');
+    if (inputRx && !inputRx.value.toUpperCase().includes(guardado.estudio)) {
+      alternarEstudioRx(null, texto);
+    }
+  }
+}
+
 export function sincronizarChipsRx() {
   const inputRx = document.getElementById('sppat_rx_estudio');
   const valor = (inputRx?.value || '').toUpperCase();
   const chips = document.querySelectorAll('.btn-chip-rx');
 
   chips.forEach(chip => {
-    const estudio = (chip.getAttribute('data-estudio') || chip.getAttribute('onclick') || '').toUpperCase();
-    const codigoMatch = estudio.match(/\d{5}/);
-    const codigo = codigoMatch ? codigoMatch[0] : null;
+    const estudioFull = (chip.getAttribute('data-estudio') || '').toUpperCase();
+    const codigoMatch = estudioFull.match(/^\s*(\d{4,6})\s*[-–—]/);
+    const codigo = codigoMatch ? codigoMatch[1] : null;
+    const descLimpia = estudioFull.replace(/^\d{4,6}\s*[-–—]\s*/, '').trim();
 
     let activo = false;
     if (codigo && valor.includes(codigo)) {
       activo = true;
-    } else {
-      const textoBuscado = chip.textContent.replace('+', '').replace('Rx', '').replace('✓', '').trim().toUpperCase();
-      if (textoBuscado.length >= 3 && valor.includes(textoBuscado)) {
-        activo = true;
-      }
+    } else if (descLimpia.length >= 4 && valor.includes(descLimpia)) {
+      activo = true;
     }
 
-    if (activo) {
-      chip.classList.add('active');
-    } else {
-      chip.classList.remove('active');
-    }
+    chip.classList.toggle('active', activo);
   });
 }
 
@@ -1101,6 +1171,47 @@ export async function descargarExpedienteSppat() {
         medico: datos.medicoNombre || '',
         diagnostico: [datos.ciePrincipal, datos.diagnosticoPrincipal].filter(Boolean).join(' ') || 'SPPAT ACCIDENTE'
       });
+
+      const instSppatAct = document.getElementById('institucion')?.value || datos.institucion || '';
+      const estabSppatAct = datos.establecimiento || '';
+      if (datos.medicoNombre || datos.medicoCedula) {
+        registrarMedicoAlExportar({
+          nombreCompleto: datos.medicoNombre,
+          primerNombre: datos.primerNombreMed,
+          segundoNombre: datos.segundoNombreMed,
+          primerApellido: datos.primerApellidoMed,
+          segundoApellido: datos.segundoApellidoMed,
+          cedula: datos.medicoCedula,
+          registroMsp: datos.medicoCedula,
+          especialidad: datos.medicoEspecialidad || 'MEDICO',
+          institucion: instSppatAct,
+          establecimiento: estabSppatAct
+        });
+      }
+      if (datos.incluirEpicrisis && (datos.epiMed1Nombre || datos.epiMed1Doc)) {
+        registrarMedicoAlExportar({
+          nombreCompleto: datos.epiMed1Nombre,
+          primerNombre: datos.epiMed1PrimerNombre,
+          segundoNombre: datos.epiMed1SegundoNombre,
+          primerApellido: datos.epiMed1PrimerApellido,
+          segundoApellido: datos.epiMed1SegundoApellido,
+          cedula: datos.epiMed1Doc,
+          registroMsp: datos.epiMed1Doc,
+          especialidad: datos.epiMed1Esp || 'MEDICO',
+          institucion: instSppatAct,
+          establecimiento: estabSppatAct
+        });
+      }
+      if (datos.incluirEpicrisis && (datos.epiMed2Nombre || datos.epiMed2Doc)) {
+        registrarMedicoAlExportar({
+          nombreCompleto: datos.epiMed2Nombre,
+          cedula: datos.epiMed2Doc,
+          registroMsp: datos.epiMed2Doc,
+          especialidad: datos.epiMed2Esp || 'MEDICO',
+          institucion: instSppatAct,
+          establecimiento: estabSppatAct
+        });
+      }
     } catch (eCnt) {
       console.warn('Aviso en contador SPPAT:', eCnt);
     }
@@ -1232,15 +1343,275 @@ export function eliminarSppatDiag3() {
 
 export function copiarCuadroAEvolucionSppat() {
   const custom = (document.getElementById('sppat_epi_cuadro_custom')?.value || '').trim();
-  const relato = (document.getElementById('sppat_relato_accidente')?.value || '').trim();
-  const ef = (document.getElementById('sppat_examen_fisico')?.value || '').trim();
-  const trauma = (document.getElementById('sppat_examen_trauma')?.value || '').trim();
-  const texto = (custom || [relato, ef, trauma].filter(Boolean).join('\n\n')).toUpperCase();
   const el = document.getElementById('sppat_epi_evolucion');
-  if (el && texto) {
-    el.value = texto;
+  if (el && custom) {
+    el.value = custom.toUpperCase();
     el.dispatchEvent(new Event('input', { bubbles: true }));
     el.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+}
+
+export function copiarAtencionAAccidenteSppat() {
+  const fAte = document.getElementById('fecha_atencion')?.value || '';
+  const hAte = document.getElementById('sppat_hora_atencion')?.value || '';
+  const fAcc = document.getElementById('sppat_fecha_accidente');
+  const hAcc = document.getElementById('sppat_hora_accidente');
+  if (fAcc && fAte) fAcc.value = fAte;
+  if (hAcc && hAte) hAcc.value = hAte;
+  saveFormData('sppat');
+}
+
+export function alternarReclamacionPuntos3a5Sppat(activo) {
+  const on = Boolean(activo);
+  const chk = document.getElementById('sppat_recl_incluir_p3_5');
+  const bloque = document.getElementById('bloqueReclPuntos3a5');
+  const btnPre = document.getElementById('btnPrecargarRecl008');
+  if (chk) chk.checked = on;
+  if (bloque) bloque.style.display = on ? 'block' : 'none';
+  if (btnPre) btnPre.style.display = on ? 'inline-block' : 'none';
+}
+
+export function resumirRelatoParaReclamacionSppat() {
+  const relato008 = (document.getElementById('sppat_relato_accidente')?.value || '').trim().toUpperCase();
+  const dest = document.getElementById('sppat_relato_reclamacion');
+  if (!dest || !relato008) return;
+  const limpio = relato008.replace(/\s+/g, ' ').trim();
+  dest.value = limpio.length > 160 ? `${limpio.slice(0, 157).trim()}...` : limpio;
+  dest.dispatchEvent(new Event('input', { bubbles: true }));
+  dest.dispatchEvent(new Event('change', { bubbles: true }));
+}
+
+export function precargarReclamacionPuntos3a5Desde008() {
+  const getV = id => (document.getElementById(id)?.value || '').trim();
+  const setV = (id, v) => {
+    const el = document.getElementById(id);
+    if (el) {
+      el.value = v || '';
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+  };
+  setV('sppat_recl_fecha_ingreso', getV('fecha_atencion'));
+  setV('sppat_recl_hora_ingreso', getV('sppat_hora_atencion'));
+  setV('sppat_recl_atencion_tipo', getV('sppat_atencion_tipo') || 'OBSERVACION');
+  setV('sppat_recl_fecha_egreso', getV('sppat_fecha_egreso'));
+  setV('sppat_recl_dias_estada', getV('sppat_dias_estada'));
+
+  const d1 = getV('sppat_diag_principal_txt').toUpperCase();
+  const c1 = getV('sppat_diag_principal_cie').toUpperCase();
+  const d2 = getV('sppat_diag_sec_txt').toUpperCase();
+  const c2 = getV('sppat_diag_sec_cie').toUpperCase();
+  const dx1Str = d1 ? `${c1 ? c1 + ' - ' : ''}${d1}` : '';
+  const dx2Str = d2 ? `${c2 ? c2 + ' - ' : ''}${d2}` : dx1Str;
+  setV('sppat_recl_diag_ingreso', dx1Str);
+  setV('sppat_recl_diag_egreso', dx2Str);
+  saveFormData('sppat');
+}
+
+export function copiarResumen008A012aSppat() {
+  const partes = [
+    document.getElementById('sppat_relato_accidente')?.value,
+    document.getElementById('sppat_examen_fisico')?.value,
+    document.getElementById('sppat_examen_trauma')?.value
+  ].map(s => (s || '').replace(/\.+$/, '').trim()).filter(Boolean);
+  const resEl = document.getElementById('sppat_rx_resumen');
+  if (resEl && partes.length > 0) {
+    resEl.value = partes.join('. ').toUpperCase();
+    resEl.dispatchEvent(new Event('input', { bubbles: true }));
+    saveFormData('sppat');
+  }
+}
+
+export function copiarClinica008AEpicrisisSppat(tipo) {
+  if (tipo === 'cuadro') {
+    const texto = [
+      document.getElementById('sppat_relato_accidente')?.value,
+      document.getElementById('sppat_examen_fisico')?.value,
+      document.getElementById('sppat_examen_trauma')?.value
+    ].map(s => (s || '').trim()).filter(Boolean).join('\n').toUpperCase();
+    const el = document.getElementById('sppat_epi_cuadro_custom');
+    if (el && texto) {
+      el.value = texto;
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+      saveFormData('sppat');
+    }
+  } else if (tipo === 'tratamiento') {
+    const rows = recopilarFilasTratamientoDom();
+    const textoFilas = rows
+      .filter(r => r.med)
+      .map((r, i) => `${i + 1}. ${[r.med, r.dosis, r.via, r.pos, r.dias ? `X ${r.dias} D` : ''].filter(Boolean).join(' ')}`)
+      .join('\n');
+    const fallbackTxt = (document.getElementById('sppat_tratamiento')?.value || '').trim().toUpperCase();
+    const el = document.getElementById('sppat_epi_tratamiento_custom');
+    if (el && (textoFilas || fallbackTxt)) {
+      el.value = textoFilas || fallbackTxt;
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+      saveFormData('sppat');
+    }
+  }
+}
+
+export function copiarDx008AEpicrisisSppat() {
+  const getV = id => (document.getElementById(id)?.value || '').trim().toUpperCase();
+  const raws = [
+    { desc: getV('sppat_diag_principal_txt'), cie: getV('sppat_diag_principal_cie') },
+    { desc: getV('sppat_diag_sec_txt'), cie: getV('sppat_diag_sec_cie') },
+    { desc: getV('sppat_diag_3_txt'), cie: getV('sppat_diag_3_cie') }
+  ].filter(x => x.desc || x.cie);
+
+  const esExt = c => /^[VWXY]/.test(c || '');
+  const lesiones = raws.filter(x => !esExt(x.cie));
+  const externas = raws.filter(x => esExt(x.cie));
+
+  const setV = (id, v) => {
+    const el = document.getElementById(id);
+    if (el) el.value = v || '';
+  };
+  const prin = lesiones[0] || externas[0] || { desc: '', cie: '' };
+  const secList = lesiones.length > 0 ? lesiones.slice(1) : externas.slice(1);
+  const ext = lesiones.length > 0 ? (externas[0] || { desc: '', cie: '' }) : { desc: '', cie: '' };
+
+  setV('sppat_epi_diag_principal_txt', prin.desc);
+  setV('sppat_epi_diag_principal_cie', prin.cie);
+  setV('sppat_epi_diag_sec1_txt', secList[0]?.desc || '');
+  setV('sppat_epi_diag_sec1_cie', secList[0]?.cie || '');
+  setV('sppat_epi_diag_sec2_txt', secList[1]?.desc || '');
+  setV('sppat_epi_diag_sec2_cie', secList[1]?.cie || '');
+  setV('sppat_epi_causa_ext_txt', ext.desc);
+  setV('sppat_epi_causa_ext_cie', ext.cie);
+  saveFormData('sppat');
+}
+
+export function copiarMedico008AEpicrisisSppat() {
+  const pares = [
+    ['sppat_medico_nombre', 'sppat_epi_med1_nombre'],
+    ['sppat_medico_cedula', 'sppat_epi_med1_doc'],
+    ['sppat_medico_esp', 'sppat_epi_med1_esp'],
+    ['sppat_med_primer_nombre', 'sppat_epi_med1_primer_nombre'],
+    ['sppat_med_segundo_nombre', 'sppat_epi_med1_segundo_nombre'],
+    ['sppat_med_primer_ape', 'sppat_epi_med1_primer_ape'],
+    ['sppat_med_segundo_ape', 'sppat_epi_med1_segundo_ape']
+  ];
+  pares.forEach(([src, dst]) => {
+    const sEl = document.getElementById(src);
+    const dEl = document.getElementById(dst);
+    if (sEl && dEl) dEl.value = sEl.value || '';
+  });
+  const fAt = document.getElementById('fecha_atencion')?.value || '';
+  const per = document.getElementById('sppat_epi_med1_periodo');
+  if (per && !per.value && fAt) per.value = fAt;
+  saveFormData('sppat');
+}
+
+// Filas dinámicas estructuradas para 008-N Plan de Tratamiento
+let _sppatTtRowsData = [];
+
+export function recopilarFilasTratamientoDom() {
+  const res = [];
+  document.querySelectorAll('#sppat_tratamiento_rows .sppat-tt-row').forEach(row => {
+    res.push({
+      med: (row.querySelector('.tt-med')?.value || '').trim().toUpperCase(),
+      via: (row.querySelector('.tt-via')?.value || '').trim().toUpperCase(),
+      dosis: (row.querySelector('.tt-dosis')?.value || '').trim().toUpperCase(),
+      pos: (row.querySelector('.tt-pos')?.value || '').trim().toUpperCase(),
+      dias: (row.querySelector('.tt-dias')?.value || '').trim()
+    });
+  });
+  return res;
+}
+
+function renderizarListaFilasTratamiento(items) {
+  const cont = document.getElementById('sppat_tratamiento_rows');
+  if (!cont) return;
+
+  // Asegurar datalists compartidos de Vías y Posologías
+  if (!document.getElementById('listaViasMedSppat')) {
+    const dlV = document.createElement('datalist');
+    dlV.id = 'listaViasMedSppat';
+    dlV.innerHTML = ['IV', 'VO', 'IM', 'SC', 'TOPICA', 'INHAL'].map(v => `<option value="${v}">`).join('');
+    document.body.appendChild(dlV);
+  }
+  if (!document.getElementById('listaPosologiasSppat')) {
+    const dlP = document.createElement('datalist');
+    dlP.id = 'listaPosologiasSppat';
+    dlP.innerHTML = ['STAT', 'C/8H', 'C/12H', 'C/6H', 'C/24H', 'PRN'].map(p => `<option value="${p}">`).join('');
+    document.body.appendChild(dlP);
+  }
+
+  _sppatTtRowsData = (Array.isArray(items) && items.length > 0 ? items : [{}]).slice(0, 7);
+  cont.innerHTML = '';
+
+  _sppatTtRowsData.forEach((it, idx) => {
+    const row = document.createElement('div');
+    row.className = 'sppat-tt-row';
+    row.innerHTML = `
+      <div class="row g-1 align-items-center">
+        <div class="col-12 col-md-5">
+          <input type="text" class="form-control form-control-sm tt-med" value="${(it.med || '').replace(/"/g, '&quot;')}" placeholder="${idx + 1}. Medicamento (Ej: KETOROLACO 30MG)">
+        </div>
+        <div class="col-4 col-md-1">
+          <input type="text" class="form-control form-control-sm tt-via text-center" list="listaViasMedSppat" value="${(it.via || '').replace(/"/g, '&quot;')}" placeholder="Vía">
+        </div>
+        <div class="col-4 col-md-2">
+          <input type="text" class="form-control form-control-sm tt-dosis text-center" value="${(it.dosis || '').replace(/"/g, '&quot;')}" placeholder="Dosis">
+        </div>
+        <div class="col-4 col-md-2">
+          <input type="text" class="form-control form-control-sm tt-pos text-center" list="listaPosologiasSppat" value="${(it.pos || '').replace(/"/g, '&quot;')}" placeholder="Posología">
+        </div>
+        <div class="col-9 col-md-1">
+          <input type="text" class="form-control form-control-sm tt-dias text-center" value="${(it.dias || '').replace(/"/g, '&quot;')}" placeholder="Días">
+        </div>
+        <div class="col-3 col-md-1 text-end">
+          <button type="button" class="btn btn-sm btn-outline-danger w-100 py-0 btn-del-tt-row" title="Quitar fila">×</button>
+        </div>
+      </div>
+    `;
+    row.querySelectorAll('input').forEach(inp => {
+      inp.addEventListener('input', () => saveFormData('sppat'));
+    });
+    row.querySelector('.btn-del-tt-row')?.addEventListener('click', () => {
+      const actuales = recopilarFilasTratamientoDom();
+      actuales.splice(idx, 1);
+      renderizarListaFilasTratamiento(actuales);
+      saveFormData('sppat');
+    });
+    cont.appendChild(row);
+  });
+}
+
+export function agregarFilaTratamientoSppat(item = {}) {
+  const actuales = recopilarFilasTratamientoDom();
+  if (actuales.length >= 7) {
+    if (typeof Swal !== 'undefined') {
+      Swal.fire({ icon: 'info', title: 'Límite Form. 008', text: 'El cuadro N admite hasta 7 filas.', timer: 2000, showConfirmButton: false });
+    }
+    return;
+  }
+  actuales.push(item || {});
+  renderizarListaFilasTratamiento(actuales);
+  saveFormData('sppat');
+}
+
+export function restaurarFilasTratamientoSppat(items, legacyText = '') {
+  if (Array.isArray(items) && items.length > 0) {
+    renderizarListaFilasTratamiento(items);
+    return;
+  }
+  if (legacyText && legacyText.trim()) {
+    const parsed = parseTratamientoLineas(legacyText).filter(r => r.med || r.via || r.dosis || r.pos);
+    renderizarListaFilasTratamiento(parsed.length > 0 ? parsed : [{}]);
+    return;
+  }
+  renderizarListaFilasTratamiento([{}]);
+}
+
+export function convertirTratamientoLibreAFilasSppat() {
+  const txtEl = document.getElementById('sppat_tratamiento');
+  const raw = (txtEl?.value || '').trim();
+  if (!raw) return;
+  const parsed = parseTratamientoLineas(raw).filter(r => r.med || r.via || r.dosis || r.pos);
+  if (parsed.length > 0) {
+    renderizarListaFilasTratamiento(parsed);
+    saveFormData('sppat');
   }
 }
 
@@ -1275,7 +1646,6 @@ export function alternarEpicrisisSppat(activo, manual = false) {
 
 export function sincronizarEgresoConEpicrisisSppat() {
   const destino = (document.getElementById('sppat_egreso_destino')?.value || 'OBSERVACION').toUpperCase();
-  const estado = (document.getElementById('sppat_egreso_estado')?.value || 'ESTABLE').toUpperCase();
   const atTipo = document.getElementById('sppat_atencion_tipo');
   if (atTipo) {
     if (['ALTA DEFINITIVA', 'ALTA', 'CONSULTA EXTERNA', 'CONSULTA'].includes(destino)) {
@@ -1284,19 +1654,6 @@ export function sincronizarEgresoConEpicrisisSppat() {
       atTipo.value = 'HOSPITALIZACION';
     } else {
       atTipo.value = 'OBSERVACION';
-    }
-  }
-
-  const indEl = document.getElementById('sppat_epi_indicaciones');
-  if (indEl) {
-    const valActual = (indEl.value || '').trim().toUpperCase();
-    const esPresetBase = !valActual ||
-      valActual === 'PACIENTE HEMODINAMICAMENTE ESTABLE' ||
-      valActual === 'PACIENTE HEMODINAMICAMENTE INESTABLE';
-    if (esPresetBase && indEl.dataset.editadoManual !== '1') {
-      indEl.value = estado === 'INESTABLE'
-        ? 'PACIENTE HEMODINAMICAMENTE INESTABLE'
-        : 'PACIENTE HEMODINAMICAMENTE ESTABLE';
     }
   }
 
@@ -1315,6 +1672,9 @@ function inicializarCie10Sppat() {
     ['sppat_diag_principal_txt', 'sppat_diag_principal_cie'],
     ['sppat_diag_sec_txt', 'sppat_diag_sec_cie'],
     ['sppat_diag_3_txt', 'sppat_diag_3_cie'],
+    ['sppat_epi_diag_principal_txt', 'sppat_epi_diag_principal_cie'],
+    ['sppat_epi_diag_sec1_txt', 'sppat_epi_diag_sec1_cie'],
+    ['sppat_epi_diag_sec2_txt', 'sppat_epi_diag_sec2_cie'],
     ['sppat_epi_causa_ext_txt', 'sppat_epi_causa_ext_cie']
   ];
   let catalogoPreloadIniciado = false;
@@ -1338,17 +1698,42 @@ function inicializarCie10Sppat() {
   actualizarVisibilidadSppatDiag3();
 }
 
-// Configuración de autocompletado de médicos (independiente entre EPI y SPPAT)
+export function sincronizarMedicosPorEstablecimientoActual() {
+  const estab = obtenerEstablecimientoActivo();
+  const inst = obtenerInstitucionActiva();
+  if (!estab) {
+    refrescarUiMedicosActivos();
+    return;
+  }
+  sincronizarMedicosNube(estab, inst).catch(() => {});
+}
+
+// Configuración de autocompletado y sugeridos de médicos en EPI, Epicrisis y SPPAT
 function inicializarModuloMedicos() {
+  const rellenarBloquesMedico = (prefix, medico) => {
+    const fallback = desglosarNombreMedicoCompleto(medico?.nombreCompleto || '');
+    const setV = (suf, val) => {
+      const el = document.getElementById(`${prefix}_${suf}`);
+      if (el) el.value = String(val || '').toUpperCase();
+    };
+    setV('primer_nombre', medico?.primerNombre || fallback.primerNombre);
+    setV('segundo_nombre', medico?.segundoNombre || fallback.segundoNombre);
+    setV('primer_ape', medico?.primerApellido || fallback.primerApellido);
+    setV('segundo_ape', medico?.segundoApellido || fallback.segundoApellido);
+  };
+
+  // 1. EPI / TB
   const alSeleccionarMedicoEpi = (medico) => {
     const elMedTrat = document.getElementById('medico_tratante');
     const elMedCargo = document.getElementById('medico_cargo');
     const elTbResp = document.getElementById('tb_responsable');
-    if (elMedTrat) elMedTrat.value = medico.nombreCompleto;
+    if (elMedTrat) elMedTrat.value = medico.nombreCompleto || '';
     if (elMedCargo) elMedCargo.value = (medico.especialidad || 'MEDICO').toUpperCase();
-    if (elTbResp) elTbResp.value = medico.nombreCompleto;
+    if (elTbResp) elTbResp.value = medico.nombreCompleto || '';
+    saveFormData('epi');
   };
 
+  // 2. SPPAT Universal (008 / 012A)
   const alSeleccionarMedicoSppat = (medico) => {
     const elSppatNom = document.getElementById('sppat_medico_nombre');
     const elSppatCed = document.getElementById('sppat_medico_cedula');
@@ -1358,76 +1743,128 @@ function inicializarModuloMedicos() {
       if (elSppatNom) elSppatNom.value = medico.nombreCompleto || '';
       if (elSppatCed) elSppatCed.value = medico.cedula || medico.registroMsp || '';
       if (elSppatEsp) elSppatEsp.value = medico.especialidad || 'MEDICO RESIDENTE';
-      const fallback = dividirNombreMedicoSppat(medico.nombreCompleto || '');
-      const setBloque = (id, v) => { const el = document.getElementById(id); if (el) el.value = (v || '').toUpperCase(); };
-      setBloque('sppat_med_primer_nombre', medico.primerNombre || fallback.primerNombre);
-      setBloque('sppat_med_segundo_nombre', medico.segundoNombre || fallback.segundoNombre);
-      setBloque('sppat_med_primer_ape', medico.primerApellido || fallback.primerApellido);
-      setBloque('sppat_med_segundo_ape', medico.segundoApellido || fallback.segundoApellido);
+      rellenarBloquesMedico('sppat_med', medico);
     } finally {
       _sincronizandoMedicoSppat = false;
     }
     saveFormData('sppat');
   };
 
-  configurarAutocompletadoMedicos('medico_tratante', { onSelect: alSeleccionarMedicoEpi });
-  configurarAutocompletadoMedicos('sppat_medico_nombre', { onSelect: alSeleccionarMedicoSppat });
+  // 3. Epicrisis standalone (006)
+  const alSeleccionarMedicoEpicrisis = (medico) => {
+    rellenarBloquesMedico('epicrisis_med1', medico);
+    const setE = (id, v) => {
+      const el = document.getElementById(id);
+      if (el) {
+        el.value = v || '';
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+    };
+    setE('epicrisis_med1_doc', medico.cedula || medico.registroMsp || '');
+    setE('epicrisis_med1_esp', medico.especialidad || 'MEDICO');
+    setE('epicrisis_med1_nombre', medico.nombreCompleto || '');
+    saveFormData('epicrisis');
+  };
 
+  // 4. Epicrisis independiente dentro de SPPAT (006)
+  const alSeleccionarMedicoSppatEpi = (medico) => {
+    const setV = (id, v) => { const el = document.getElementById(id); if (el) el.value = v || ''; };
+    setV('sppat_epi_med1_nombre', medico.nombreCompleto || '');
+    setV('sppat_epi_med1_doc', medico.cedula || medico.registroMsp || '');
+    setV('sppat_epi_med1_esp', medico.especialidad || 'MEDICO');
+    rellenarBloquesMedico('sppat_epi_med1', medico);
+    const per = document.getElementById('sppat_epi_med1_periodo');
+    const fAt = document.getElementById('fecha_atencion')?.value || '';
+    if (per && !per.value && fAt) per.value = fAt;
+    saveFormData('sppat');
+  };
+
+  // Conectar autocompletado flotante moderno en los 3 formularios
+  configurarAutocompletadoMedicos('medico_tratante', { onSelect: alSeleccionarMedicoEpi });
+
+  ['sppat_medico_nombre', 'sppat_med_primer_nombre', 'sppat_med_primer_ape', 'sppat_medico_cedula'].forEach(id => {
+    configurarAutocompletadoMedicos(id, { onSelect: alSeleccionarMedicoSppat, autoRellenarInput: false });
+  });
+
+  ['epicrisis_med1_primer_nombre', 'epicrisis_med1_primer_ape', 'epicrisis_med1_doc'].forEach(id => {
+    configurarAutocompletadoMedicos(id, { onSelect: alSeleccionarMedicoEpicrisis, autoRellenarInput: false, mantenerDatalist: false });
+  });
+
+  [2, 3, 4].forEach(num => {
+    configurarAutocompletadoMedicos(`epicrisis_med${num}_nombre`, {
+      mantenerDatalist: false,
+      onSelect: (m) => {
+        const setV = (id, v) => { const el = document.getElementById(id); if (el) el.value = v || ''; };
+        setV(`epicrisis_med${num}_nombre`, m.nombreCompleto || '');
+        setV(`epicrisis_med${num}_esp`, m.especialidad || '');
+        setV(`epicrisis_med${num}_doc`, m.cedula || m.registroMsp || '');
+        saveFormData('epicrisis');
+      }
+    });
+  });
+
+  ['sppat_epi_med1_nombre', 'sppat_epi_med1_primer_nombre', 'sppat_epi_med1_primer_ape', 'sppat_epi_med1_doc'].forEach(id => {
+    configurarAutocompletadoMedicos(id, { onSelect: alSeleccionarMedicoSppatEpi, autoRellenarInput: false, mantenerDatalist: false });
+  });
+
+  configurarAutocompletadoMedicos('sppat_epi_med2_nombre', {
+    mantenerDatalist: false,
+    onSelect: (m) => {
+      const setV = (id, v) => { const el = document.getElementById(id); if (el) el.value = v || ''; };
+      setV('sppat_epi_med2_nombre', m.nombreCompleto || '');
+      setV('sppat_epi_med2_esp', m.especialidad || '');
+      setV('sppat_epi_med2_doc', m.cedula || m.registroMsp || '');
+      saveFormData('sppat');
+    }
+  });
+
+  // Barras rápidas de Médicos Frecuentes del establecimiento
+  registrarBarraSugeridosMedicos('epi_medicos_sugeridos', { onSelect: alSeleccionarMedicoEpi });
+  registrarBarraSugeridosMedicos('epicrisis_medicos_sugeridos', { onSelect: alSeleccionarMedicoEpicrisis });
+  registrarBarraSugeridosMedicos('sppat_medicos_sugeridos', { onSelect: alSeleccionarMedicoSppat });
+  registrarBarraSugeridosMedicos('sppat_epi_medicos_sugeridos', { onSelect: alSeleccionarMedicoSppatEpi });
+
+  // Sincronización bidireccional SPPAT Universal
   const elMedSppatNom = document.getElementById('sppat_medico_nombre');
   if (elMedSppatNom) {
     elMedSppatNom.addEventListener('input', sincronizarMedicoSppatABloques);
   }
-  const camposBloqueMed = [
-    'sppat_med_primer_nombre', 'sppat_med_segundo_nombre',
-    'sppat_med_primer_ape', 'sppat_med_segundo_ape'
-  ];
-  camposBloqueMed.forEach(id => {
+  ['sppat_med_primer_nombre', 'sppat_med_segundo_nombre', 'sppat_med_primer_ape', 'sppat_med_segundo_ape'].forEach(id => {
     const el = document.getElementById(id);
     if (el) el.addEventListener('input', sincronizarBloquesSppatANombre);
   });
 
-  // Auto-aprendizaje al perder el foco (blur)
-  const guardarMedicoSilencioso = (esSppatField) => {
-    if (esSppatField) {
-      const pNom = (document.getElementById('sppat_med_primer_nombre')?.value || '').trim().toUpperCase();
-      const sNom = (document.getElementById('sppat_med_segundo_nombre')?.value || '').trim().toUpperCase();
-      const pApe = (document.getElementById('sppat_med_primer_ape')?.value || '').trim().toUpperCase();
-      const sApe = (document.getElementById('sppat_med_segundo_ape')?.value || '').trim().toUpperCase();
-      const nomBloques = [pNom, sNom, pApe, sApe].filter(Boolean).join(' ');
-      const nom = (nomBloques || document.getElementById('sppat_medico_nombre')?.value || '').trim().toUpperCase();
-      const ced = (document.getElementById('sppat_medico_cedula')?.value || '').trim();
-      const esp = (document.getElementById('sppat_medico_esp')?.value || 'MEDICO RESIDENTE').trim().toUpperCase();
-      if (nom.length >= 5 || ced.length >= 7) {
-        registrarOActualizarMedico({
-          nombreCompleto: nom,
-          primerNombre: pNom,
-          segundoNombre: sNom,
-          primerApellido: pApe,
-          segundoApellido: sApe,
-          cedula: ced,
-          registroMsp: ced,
-          especialidad: esp
-        });
-      }
-    } else {
-      const nom = (document.getElementById('medico_tratante')?.value || '').trim();
-      const cargo = (document.getElementById('medico_cargo')?.value || 'MEDICO').trim();
-      if (nom.length >= 5) {
-        registrarOActualizarMedico({ nombreCompleto: nom, especialidad: cargo || 'MEDICO' });
-      }
+  // Sincronización bidireccional SPPAT Epicrisis Médico 1
+  const elSppatEpiNom = document.getElementById('sppat_epi_med1_nombre');
+  if (elSppatEpiNom) {
+    elSppatEpiNom.addEventListener('input', () => {
+      const d = desglosarNombreMedicoCompleto(elSppatEpiNom.value);
+      const setV = (id, v) => { const el = document.getElementById(id); if (el) el.value = v || ''; };
+      setV('sppat_epi_med1_primer_nombre', d.primerNombre);
+      setV('sppat_epi_med1_segundo_nombre', d.segundoNombre);
+      setV('sppat_epi_med1_primer_ape', d.primerApellido);
+      setV('sppat_epi_med1_segundo_ape', d.segundoApellido);
+    });
+  }
+  ['sppat_epi_med1_primer_nombre', 'sppat_epi_med1_segundo_nombre', 'sppat_epi_med1_primer_ape', 'sppat_epi_med1_segundo_ape'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) {
+      el.addEventListener('input', () => {
+        const nom = ['sppat_epi_med1_primer_nombre', 'sppat_epi_med1_segundo_nombre', 'sppat_epi_med1_primer_ape', 'sppat_epi_med1_segundo_ape']
+          .map(x => (document.getElementById(x)?.value || '').trim().toUpperCase())
+          .filter(Boolean)
+          .join(' ');
+        if (elSppatEpiNom) elSppatEpiNom.value = nom;
+      });
     }
-  };
-
-  [
-    'sppat_medico_nombre', 'sppat_medico_cedula', 'sppat_medico_esp',
-    ...camposBloqueMed
-  ].forEach(id => {
-    const el = document.getElementById(id);
-    if (el) el.addEventListener('blur', () => guardarMedicoSilencioso(true));
   });
-  ['medico_tratante', 'medico_cargo'].forEach(id => {
-    const el = document.getElementById(id);
-    if (el) el.addEventListener('blur', () => guardarMedicoSilencioso(false));
+
+  // Re-filtrar y sincronizar médicos cuando cambie institución o establecimiento
+  document.getElementById('establecimiento')?.addEventListener('change', () => {
+    sincronizarMedicosPorEstablecimientoActual();
+  });
+  document.getElementById('institucion')?.addEventListener('change', () => {
+    refrescarUiMedicosActivos();
   });
 
   const rxInput = document.getElementById('sppat_rx_estudio');
@@ -1440,17 +1877,23 @@ function inicializarModuloMedicos() {
   if (indAltaSppat) {
     indAltaSppat.addEventListener('input', () => {
       const v = (indAltaSppat.value || '').trim().toUpperCase();
-      indAltaSppat.dataset.editadoManual = (v && v !== 'PACIENTE HEMODINAMICAMENTE ESTABLE' && v !== 'PACIENTE HEMODINAMICAMENTE INESTABLE') ? '1' : '';
+      indAltaSppat.dataset.editadoManual = v ? '1' : '';
     });
   }
 
   inicializarCie10Sppat();
+  renderizarChipsRx();
+  restaurarFilasTratamientoSppat([], '');
+
+  // Sincronización perezosa de catálogos compartidos (Rx y Médicos del establecimiento activo)
+  sincronizarCatalogoRxNube().then(() => renderizarChipsRx()).catch(() => {});
 
   setTimeout(() => {
     actualizarTipoEventoSppat();
     sincronizarChipsRx();
     sincronizarEgresoConEpicrisisSppat();
-  }, 100);
+    sincronizarMedicosPorEstablecimientoActual();
+  }, 150);
 }
 
 // Inicializar al cargar el DOM
@@ -1477,8 +1920,11 @@ window.ejecutarExportarHeader = ejecutarExportarHeader;
 window.actualizarTipoEventoSppat = actualizarTipoEventoSppat;
 window.agregarEstudioRx = alternarEstudioRx;
 window.alternarEstudioRx = alternarEstudioRx;
+window.renderizarChipsRx = renderizarChipsRx;
+window.guardarNuevoEstudioRxSppat = guardarNuevoEstudioRxSppat;
 window.sincronizarChipsRx = sincronizarChipsRx;
 window.abrirGestionMedicos = abrirGestionMedicos;
+window.sincronizarMedicosPorEstablecimientoActual = sincronizarMedicosPorEstablecimientoActual;
 window.alternarQuienFirmaSppat = alternarQuienFirmaSppat;
 window.seleccionarObservacionEntrega = seleccionarObservacionEntrega;
 window.agregarSppatDiag3 = agregarSppatDiag3;
@@ -1486,6 +1932,17 @@ window.eliminarSppatDiag3 = eliminarSppatDiag3;
 window.actualizarVisibilidadSppatDiag3 = actualizarVisibilidadSppatDiag3;
 window.sincronizarMedicoSppatABloques = sincronizarMedicoSppatABloques;
 window.copiarCuadroAEvolucionSppat = copiarCuadroAEvolucionSppat;
+window.copiarAtencionAAccidenteSppat = copiarAtencionAAccidenteSppat;
+window.alternarReclamacionPuntos3a5Sppat = alternarReclamacionPuntos3a5Sppat;
+window.resumirRelatoParaReclamacionSppat = resumirRelatoParaReclamacionSppat;
+window.precargarReclamacionPuntos3a5Desde008 = precargarReclamacionPuntos3a5Desde008;
+window.copiarResumen008A012aSppat = copiarResumen008A012aSppat;
+window.copiarClinica008AEpicrisisSppat = copiarClinica008AEpicrisisSppat;
+window.copiarDx008AEpicrisisSppat = copiarDx008AEpicrisisSppat;
+window.copiarMedico008AEpicrisisSppat = copiarMedico008AEpicrisisSppat;
+window.agregarFilaTratamientoSppat = agregarFilaTratamientoSppat;
+window.restaurarFilasTratamientoSppat = restaurarFilasTratamientoSppat;
+window.convertirTratamientoLibreAFilasSppat = convertirTratamientoLibreAFilasSppat;
 window.seleccionarIndicacionAltaSppat = seleccionarIndicacionAltaSppat;
 window.sincronizarEgresoConEpicrisisSppat = sincronizarEgresoConEpicrisisSppat;
 window.alternarEpicrisisSppat = alternarEpicrisisSppat;

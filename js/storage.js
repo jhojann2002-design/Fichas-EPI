@@ -64,6 +64,19 @@ export function saveFormData(modoExplicito) {
       });
     });
     data.contactos = contacts;
+  } else if (modo === 'sppat') {
+    const ttRows = [];
+    document.querySelectorAll('#sppat_tratamiento_rows .sppat-tt-row').forEach(row => {
+      const med = (row.querySelector('.tt-med')?.value || '').trim();
+      const via = (row.querySelector('.tt-via')?.value || '').trim();
+      const dosis = (row.querySelector('.tt-dosis')?.value || '').trim();
+      const pos = (row.querySelector('.tt-pos')?.value || '').trim();
+      const dias = (row.querySelector('.tt-dias')?.value || '').trim();
+      if (med || via || dosis || pos || dias) {
+        ttRows.push({ med, via, dosis, pos, dias });
+      }
+    });
+    data.sppat_tratamiento_rows = ttRows;
   }
 
   localStorage.setItem(storageKey, JSON.stringify(data));
@@ -145,6 +158,10 @@ function resetearCamposBaseEnDOM(modo) {
     if (sppatHora && !sppatHora.value) {
       sppatHora.value = new Date().toTimeString().slice(0, 5);
     }
+    const sppatFechaAcc = document.getElementById('sppat_fecha_accidente');
+    if (sppatFechaAcc && !sppatFechaAcc.value && fAte?.value) {
+      sppatFechaAcc.value = fAte.value;
+    }
     const defaultsSppat = {
       sppat_unicodigo: '13D01',
       sppat_condicion_llegada: 'ESTABLE',
@@ -152,12 +169,12 @@ function resetearCamposBaseEnDOM(modo) {
       sppat_egreso_vital: 'VIVO',
       sppat_egreso_estado: 'ESTABLE',
       sppat_egreso_destino: 'OBSERVACION',
+      sppat_epi_cond_vital: 'VIVO',
       sppat_incluir_012a: 'AUTO',
       sppat_prioridad_012a: 'URGENTE',
       sppat_diag_tipo_1: 'PRE',
       sppat_diag_tipo_2: 'PRE',
-      sppat_diag_tipo_3: 'PRE',
-      sppat_epi_indicaciones: 'PACIENTE HEMODINAMICAMENTE ESTABLE'
+      sppat_diag_tipo_3: 'PRE'
     };
     Object.entries(defaultsSppat).forEach(([id, val]) => {
       const el = document.getElementById(id);
@@ -165,6 +182,8 @@ function resetearCamposBaseEnDOM(modo) {
     });
     const chkAsegurado = document.getElementById('sppat_veh_asegurado');
     if (chkAsegurado) chkAsegurado.checked = false;
+    const chkReclP35 = document.getElementById('sppat_recl_incluir_p3_5');
+    if (chkReclP35) chkReclP35.checked = false;
     const chkActaCabecera = document.getElementById('sppat_acta_incluir_cabecera');
     if (chkActaCabecera) chkActaCabecera.checked = false;
     const chkEpi = document.getElementById('sppat_incluir_epicrisis');
@@ -175,8 +194,10 @@ function resetearCamposBaseEnDOM(modo) {
     const indSppat = document.getElementById('sppat_epi_indicaciones');
     if (indSppat) delete indSppat.dataset.editadoManual;
     window.alternarQuienFirmaSppat?.('PACIENTE');
+    window.alternarReclamacionPuntos3a5Sppat?.(false);
     window.actualizarVisibilidadSppatDiag3?.();
-    window.sincronizarChipsRx?.();
+    window.renderizarChipsRx?.();
+    window.restaurarFilasTratamientoSppat?.([], '');
     window.alternarEpicrisisSppat?.(false, false);
     window.sincronizarEgresoConEpicrisisSppat?.();
   } else if (modo === 'epicrisis') {
@@ -501,14 +522,17 @@ export function loadFormData(modoExplicito = null, desdeCambioModo = false) {
       }
       const quienFirma = data.sppat_quien_firma || (data.sppat_acom_nombre ? 'REPRESENTANTE' : 'PACIENTE');
       window.alternarQuienFirmaSppat?.(quienFirma);
+      window.alternarReclamacionPuntos3a5Sppat?.(Boolean(data.sppat_recl_incluir_p3_5));
       window.actualizarVisibilidadSppatDiag3?.();
-      window.sincronizarChipsRx?.();
+      window.restaurarFilasTratamientoSppat?.(data.sppat_tratamiento_rows, data.sppat_tratamiento);
+      window.renderizarChipsRx?.();
       const chkEpi = document.getElementById('sppat_incluir_epicrisis');
       if (chkEpi && data.sppat_incluir_epicrisis !== undefined) {
         window.alternarEpicrisisSppat?.(Boolean(data.sppat_incluir_epicrisis), true);
       } else {
         window.sincronizarEgresoConEpicrisisSppat?.();
       }
+      window.sincronizarMedicosPorEstablecimientoActual?.();
     } else if (modo === 'epicrisis') {
       ['bloqueMedico2', 'bloqueMedico3', 'bloqueMedico4'].forEach((bId, idx) => {
         const medNum = idx + 2;

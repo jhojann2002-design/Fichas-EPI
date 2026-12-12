@@ -18,6 +18,8 @@ async function runSppatTests() {
   // 1. Verificar carga segura en Node.js sin dependencia de CDN en tiempo de import
   assert(!/cdn\.jsdelivr\.net/.test(sppatJs), 'js/sppat.js debe usar asegurarPdfLib (sin import estático CDN)');
   const sppatMod = await import('../js/sppat.js');
+  const rxMod = await import('../js/rxCatalog.js');
+  const medicosMod = await import('../js/medicos.js');
   const {
     BOXES_SPPAT,
     compactarPupilas,
@@ -30,6 +32,8 @@ async function runSppatTests() {
   assert.strictEqual(typeof compilarExpedienteSppatDoc, 'function', 'compilarExpedienteSppatDoc debe exportarse');
   assert.strictEqual(typeof construirDatosEpicrisisDesdeSppat, 'function', 'construirDatosEpicrisisDesdeSppat debe exportarse');
   assert.strictEqual(typeof recopilarDatosSppat, 'function', 'recopilarDatosSppat debe exportarse');
+  assert.strictEqual(typeof rxMod.guardarEstudioRxPersonalizado, 'function', 'rxCatalog.js debe importar limpio en Node');
+  assert.strictEqual(typeof medicosMod.validarCedulaEcuatoriana, 'function', 'medicos.js debe importar limpio en Node');
 
   const epicrisisJs = fs.readFileSync(path.join(root, 'js/epicrisis.js'), 'utf8');
   assert(epicrisisJs.includes('export async function generarEpicrisisPdfDoc'), 'epicrisis.js debe exportar generarEpicrisisPdfDoc para reutilización en SPPAT');
@@ -60,10 +64,23 @@ async function runSppatTests() {
     'sppat_epi_cuadro_custom', 'sppat_epi_tratamiento_custom',
     'sppat_epi_causa_ext_txt', 'sppat_epi_causa_ext_cie',
     'sppat_epi_hora', 'sppat_fecha_egreso', 'sppat_relato_reclamacion',
-    'sppat_acta_incluir_cabecera'
+    'sppat_acta_incluir_cabecera',
+    'accordionSppat', 'sppat_fecha_accidente', 'sppat_hora_accidente',
+    'sppat_recl_incluir_p3_5', 'bloqueReclPuntos3a5', 'sppat_recl_diag_ingreso', 'sppat_recl_diag_egreso',
+    'sppat_tratamiento_rows', 'chipsRxContainer', 'nuevo_rx_estudio', 'sppat_rx_resumen',
+    'sppat_epi_diag_principal_txt', 'sppat_epi_med1_primer_nombre',
+    'epi_medicos_sugeridos', 'epicrisis_medicos_sugeridos',
+    'sppat_medicos_sugeridos', 'sppat_epi_medicos_sugeridos'
   ].forEach(id => {
     assert(html.includes(`id="${id}"`), `HTML debe contener #${id}`);
   });
+
+  // Sin códigos numéricos Rx erróneos hardcoded en catálogo base ni HTML
+  assert(
+    rxMod.ESTUDIOS_RX_BASE.every(it => !it.codigo && !/^\d{4,6}\s*-/.test(it.estudio)),
+    'ESTUDIOS_RX_BASE no debe traer códigos numéricos erróneos prefijados'
+  );
+  assert(!/onclick="window\.alternarEstudioRx\(this,\s*'736/.test(html), 'index.html no debe quemar códigos Rx erróneos');
 
   const tagSwitchEpi = html.match(/<input[^>]*id="sppat_incluir_epicrisis"[^>]*>/)?.[0] || '';
   assert(tagSwitchEpi && !/\schecked(?:\s|>|=)/.test(tagSwitchEpi), '#sppat_incluir_epicrisis debe iniciar apagado por defecto');
@@ -281,6 +298,8 @@ async function runSppatTests() {
     acomTelefono: '0991122334',
     fechaAtencion: '2026-12-08',
     horaAtencion: '14:35',
+    fechaAccidente: '2026-12-07',
+    horaAccidente: '22:15',
     motivoAtencion: 'TRAUMA POR ACCIDENTE DE TRÁNSITO',
     condicionLlegada: 'ESTABLE',
     lugarAccidente: 'VIA PORTOVIEJO CRUCITA',
@@ -315,6 +334,10 @@ async function runSppatTests() {
     examenFisicoDetalle: 'HERIDA SUPERFICIAL EN PIERNA.',
     examenTraumaDetalle: 'EDEMA EN TOBILLO DERECHO.',
     tratamiento: 'PARACETAMOL 150MG VO C/8H',
+    tratamientoItems: [
+      { med: 'PARACETAMOL', via: 'VO', dosis: '150MG', pos: 'C/8H', dias: '3' },
+      { med: 'KETOROLACO', via: 'IV', dosis: '30MG', pos: 'STAT', dias: '1' }
+    ],
     // Caso clave: Diag 1 = DEF, Diag 2 = PRE (Causa Ext), Diag 3 = PRE -> debe compactar L1/L2 y M1 sin huecos
     diagnosticoPrincipal: 'FRACTURA DEL MALEOLO EXTERNO',
     ciePrincipal: 'S82.6',
@@ -331,12 +354,31 @@ async function runSppatTests() {
     egresoEstablecimiento: '',
     egresoObs: 'OBSERVACION Y ANALGESIA',
     diasReposo: '10',
-    epicrisisEvolucion: '',
-    epicrisisHallazgos: 'RX DE TOBILLO: FRACTURA NO DESPLAZADA DEL MALEOLO EXTERNO.',
-    epicrisisIndicaciones: '',
+    incluirReclPuntos3a5: false,
+    epiCuadro: 'CUADRO CLINICO INDEPENDIENTE DE EPICRISIS',
+    epiEvolucion: 'EVOLUCION FAVORABLE DURANTE ESTANCIA EN OBSERVACION',
+    epiHallazgos: 'RX DE TOBILLO: FRACTURA NO DESPLAZADA DEL MALEOLO EXTERNO.',
+    epiTratamiento: 'KETOROLACO 30MG IV STAT + ANALGESIA AMBULATORIA',
+    epiIndicaciones: 'ALTA CON SIGNOS DE ALARMA Y FERULA',
+    epiDiagPrincipal: 'FRACTURA DEL MALEOLO EXTERNO',
+    epiCiePrincipal: 'S82.6',
+    epiDiagSec1: 'HERIDA DEL CUERO CABELLUDO',
+    epiCieSec1: 'S01.0',
+    epiCausaExtDesc: 'MOTOCICLISTA LESIONADO',
+    epiCausaExtCie: 'V23.4',
+    epiCondVital: 'VIVO',
+    epiDiasEstada: '1',
+    epiDiasReposo: '10',
+    epiMed1PrimerNombre: 'MAYRA',
+    epiMed1SegundoNombre: 'ALEJANDRA',
+    epiMed1PrimerApellido: 'CEDEÑO',
+    epiMed1SegundoApellido: 'MERA',
+    epiMed1Nombre: 'DRA. MAYRA ALEJANDRA CEDEÑO MERA',
+    epiMed1Doc: '1312124991',
+    epiMed1Esp: 'CIRUGIA GENERAL',
     incluir012a: true,
     prioridad012a: 'URGENTE',
-    estudioImagenSolicitado: '73600 - RX TOBILLO AP Y LATERAL',
+    estudioImagenSolicitado: 'RX TOBILLO AP Y LATERAL',
     motivoImagen: 'DESCARTAR FRACTURA',
     primerNombreMed: 'YANDRY',
     segundoNombreMed: 'ALBERTO',
@@ -355,29 +397,45 @@ async function runSppatTests() {
     actaRespCedula: ''
   };
 
-  // Pruebas unitarias de construirDatosEpicrisisDesdeSppat
+  // Pruebas unitarias de construirDatosEpicrisisDesdeSppat (Independencia total respecto al 008)
   const dEpi = construirDatosEpicrisisDesdeSppat(baseDatos);
-  assert.strictEqual(dEpi.cie_principal, 'S82.6', 'Epicrisis debe priorizar lesión anatómica en Diagnóstico Principal');
-  assert.strictEqual(dEpi.cie_sec_1, 'S01.0', 'Epicrisis debe colocar lesión adicional en Secundario 1');
-  assert.strictEqual(dEpi.cie_causa_ext, 'V23.4', 'Epicrisis debe separar código V/W/X/Y hacia Causa Externa');
-  assert.strictEqual(dEpi.indicaciones_alta, 'PACIENTE HEMODINAMICAMENTE ESTABLE', 'Indicaciones por defecto según estado ESTABLE');
-  assert(dEpi.evolucion.includes('MOTOCICLETA'), 'Evolución vacía debe heredar del Cuadro / Relato');
+  assert.strictEqual(dEpi.cie_principal, 'S82.6', 'Epicrisis debe usar su propio diagnóstico principal');
+  assert.strictEqual(dEpi.cie_sec_1, 'S01.0', 'Epicrisis debe usar su propio diagnóstico secundario');
+  assert.strictEqual(dEpi.cie_causa_ext, 'V23.4', 'Epicrisis debe usar su propia causa externa');
+  assert.strictEqual(dEpi.cuadro_clinico, 'CUADRO CLINICO INDEPENDIENTE DE EPICRISIS');
+  assert.strictEqual(dEpi.tratamiento, 'KETOROLACO 30MG IV STAT + ANALGESIA AMBULATORIA');
+  assert.strictEqual(dEpi.medico_1_doc, '1312124991', 'Epicrisis usa su médico independiente y no el del 008');
 
-  const dEpiSoloExterna = construirDatosEpicrisisDesdeSppat({
+  const dEpiSolo008Vacio = construirDatosEpicrisisDesdeSppat({
     ...baseDatos,
-    diagnosticoPrincipal: 'MOTOCICLISTA LESIONADO',
-    ciePrincipal: 'V23.4',
-    diagnosticoSecundario: '',
-    cieSecundario: '',
-    diagnosticoTercero: '',
-    cieTercero: '',
-    egresoEstado: 'INESTABLE'
+    epiCuadro: '',
+    epiEvolucion: '',
+    epiHallazgos: '',
+    epiTratamiento: '',
+    epiIndicaciones: '',
+    epiDiagPrincipal: '',
+    epiCiePrincipal: '',
+    epiDiagSec1: '',
+    epiCieSec1: '',
+    epiCausaExtDesc: '',
+    epiCausaExtCie: '',
+    epiDiasEstada: '',
+    epiDiasReposo: '',
+    epiMed1PrimerNombre: '',
+    epiMed1SegundoNombre: '',
+    epiMed1PrimerApellido: '',
+    epiMed1SegundoApellido: '',
+    epiMed1Nombre: '',
+    epiMed1Doc: '',
+    epiMed1Esp: ''
   });
-  assert.strictEqual(dEpiSoloExterna.cie_principal, 'V23.4', 'Si solo hay código V/W/X/Y debe ubicarse en Principal como respaldo');
-  assert.strictEqual(dEpiSoloExterna.indicaciones_alta, 'PACIENTE HEMODINAMICAMENTE INESTABLE');
-  console.log('✓ PASS: construirDatosEpicrisisDesdeSppat clasifica lesiones vs causa externa V/W/X/Y correctamente');
+  assert.strictEqual(dEpiSolo008Vacio.cuadro_clinico, '', 'Form 006 NO debe heredar en silencio el relato del 008');
+  assert.strictEqual(dEpiSolo008Vacio.tratamiento, '', 'Form 006 NO debe heredar en silencio el tratamiento del 008');
+  assert.strictEqual(dEpiSolo008Vacio.cie_principal, '', 'Form 006 NO debe heredar en silencio los diagnósticos del 008');
+  assert.strictEqual(dEpiSolo008Vacio.medico_1_nombre, '', 'Form 006 NO debe heredar en silencio el médico del 008');
+  console.log('✓ PASS: construirDatosEpicrisisDesdeSppat es 100% independiente del Form. 008');
 
-  // Caso A: Con Epicrisis (2 págs) y Form 012A -> 9 páginas totales
+  // Caso A: Con Epicrisis (2 págs) y Form 012A + Reclamación Puntos 3-5 APAGADOS -> 9 páginas totales
   const doc9 = await compilarExpedienteSppatDoc(
     PDFDocument,
     StandardFonts,
@@ -411,15 +469,19 @@ async function runSppatTests() {
   assert(!p3Texts.includes('RPIS - IESS'), 'Acta NO debe estampar cuadro superior de prestador por defecto');
   assert(!p3Texts.includes('NINGUNA'), 'Acta NO debe estampar texto NINGUNA');
 
-  // Reclamación: Relato en 2 líneas alineadas en x >= 219, sin 2.3 Vehículo y sin Fecha Egreso en OBSERVACION
+  // Reclamación (Puntos 3-5 APAGADOS por defecto): 2.2 usa Fecha/Hora Accidente (2026-12-07 22:15), Puntos 3-5 completamente en blanco
   const relatoDraws = p4Draws.filter(d => d.y >= 508 && d.y <= 530);
   assert(relatoDraws.length >= 2, `Informe del Accidente debe aprovechar las 2 líneas cuando es largo (actual: ${relatoDraws.length})`);
   assert(relatoDraws.every(d => d.x >= 218.5), 'Ambas líneas de Informe del Accidente deben iniciar en x >= 218.5 (nunca a la izquierda x=62)');
   assert(!p4Texts.includes('13D01-SPPAT'), 'Reclamación NO debe forzar 2.3 Vehículo Asegurado por defecto');
-  const egrFechaDraws = p4Draws.filter(d => d.y >= 354 && d.y <= 366 && d.x >= 139 && d.x <= 245);
-  assert.strictEqual(egrFechaDraws.length, 0, 'Reclamación NO debe estampar Fecha de Egreso cuando está en OBSERVACION sin alta');
-  assert(p4Texts.includes('S82.6 - FRACTURA DEL MALEOLO EXTERNO'), 'Reclamación debe estampar diagnóstico');
+  const p4Punto3a5Draws = p4Draws.filter(d => d.y <= 400);
+  assert.strictEqual(p4Punto3a5Draws.length, 0, 'Con incluirReclPuntos3a5=false, Puntos 3, 4 y 5 deben quedar completamente en blanco');
+  assert(p4Draws.some(d => d.y >= 565 && d.x >= 510 && d.text === '2'), 'Reclamación 2.2 debe estampar hora del ACCIDENTE (22:15)');
 
+  // Form. 008 Pág 1: Admisionista = nombre médico + Punto D usa fecha/hora del ACCIDENTE, Punto B/C conserva atención
+  assert(p5Texts.includes('SALTOS MEZA YANDRY ALBERTO'), '008-B Admisionista debe estampar nombre del médico responsable');
+  assert(p5Texts.includes('2026-12-07') && p5Texts.includes('22:15'), '008-D debe estampar fecha y hora del ACCIDENTE');
+  assert(p5Texts.includes('2026-12-08') && p5Texts.includes('14:35'), '008 B/C debe conservar fecha y hora de ATENCIÓN');
   assert(p5Texts.includes('5') && p5Texts.includes('X'), '008-B debe marcar edad pediátrica 5 meses');
 
   // 008-L / M: Compactación independiente desde la fila 1 (S82.6 DEF -> M1; V23.4 PRE -> L1; S01.0 PRE -> L2)
@@ -432,7 +494,7 @@ async function runSppatTests() {
 
   assert(p6Texts.includes('YANDRY ALBERTO') || p6Texts.includes('YANDRY'), '008-P debe estampar primer nombre del médico');
   assert(p6Texts.includes('SALTOS') && p6Texts.includes('MEZA'), '008-P debe estampar ambos apellidos del médico');
-  assert(p6Texts.includes('PARACETAMOL') && p6Texts.includes('C/8H'), '008-N debe estampar tratamiento');
+  assert(p6Texts.includes('PARACETAMOL') && p6Texts.includes('C/8H') && p6Texts.includes('KETOROLACO') && p6Texts.includes('STAT'), '008-N debe estampar filas estructuradas tratamientoItems');
   assert(p6Texts.includes('10'), '008-O debe estampar días de reposo');
   assert(p9Texts.includes('S82.6') && p9Texts.includes('V23.4') && p9Texts.includes('S01.0'), '012A debe estampar los 3 diagnósticos en pág 9');
 
@@ -451,7 +513,7 @@ async function runSppatTests() {
   );
   assert.strictEqual(doc8.getPageCount(), 8, 'Debe omitir página 012A manteniendo Epicrisis (8 páginas)');
 
-  // Caso C: Reclamación con ALTA DEFINITIVA + vehículo explícito sí estampa Fecha Egreso y 2.3
+  // Caso C: Reclamación con Puntos 3-5 ACTIVOS + ALTA DEFINITIVA + Diagnósticos editados + 3.2/4/5 + vehículo explícito
   const docAlta = await compilarExpedienteSppatDoc(
     PDFDocument,
     StandardFonts,
@@ -460,17 +522,28 @@ async function runSppatTests() {
       ...baseDatos,
       incluirEpicrisis: true,
       incluir012a: false,
+      incluirReclPuntos3a5: true,
       egresoDestino: 'ALTA DEFINITIVA',
       atencionTipo: 'AMBULATORIO',
+      reclDiagIngreso: 'S82.6 - DIAGNOSTICO EDITADO INGRESO RECLAMACION',
+      reclDiagEgreso: 'S82.6 - DIAGNOSTICO EDITADO EGRESO RECLAMACION',
+      reclRefDeServicio: 'C.S. CRUCITA',
+      reclRefDeCiudad: 'PORTOVIEJO',
+      reclRefDeFecha: '2026-12-08',
+      reclDeclAutorizado: 'DR. DIRECTOR HOSPITALARIO',
+      reclDeclFecha: '2026-12-08',
       vehiculoAsegurado: true,
       vehiculoAseguradora: 'SPPAT',
       llenarVehiculoSppat: true
     }
   );
   const p4AltaDraws = docAlta._pages[3]._draws;
+  const p4AltaTexts = p4AltaDraws.map(x => x.text);
   const egrAltaFechaDraws = p4AltaDraws.filter(d => d.y >= 354 && d.y <= 366 && d.x >= 139 && d.x <= 245);
-  assert(egrAltaFechaDraws.length >= 6, 'Reclamación debe estampar Fecha de Egreso cuando es ALTA DEFINITIVA');
+  assert(egrAltaFechaDraws.length >= 6, 'Reclamación con Puntos 3-5 activos debe estampar Fecha de Egreso en ALTA DEFINITIVA');
   assert(p4AltaDraws.some(d => d.text === '13D01-SPPAT'), 'Reclamación debe estampar 2.3 cuando se marca vehículo asegurado');
+  assert(p4AltaTexts.some(t => t.includes('DIAGNOSTICO EDITADO INGRESO RECLAMACION')), 'Reclamación debe respetar diagnóstico editable propio');
+  assert(p4AltaTexts.includes('C.S. CRUCITA') && p4AltaTexts.includes('DR. DIRECTOR HOSPITALARIO'), 'Reclamación debe estampar 3.2 Referencia y 5 Declaración cuando Puntos 3-5 están activos');
 
   // Caso D: Switch Epicrisis APAGADO (paciente queda ingresado) -> 7 págs con 012A y 6 págs sin 012A
   const doc7SinEpi = await compilarExpedienteSppatDoc(
@@ -488,6 +561,53 @@ async function runSppatTests() {
     { ...baseDatos, incluirEpicrisis: false, incluir012a: false }
   );
   assert.strictEqual(doc6SinEpi.getPageCount(), 6, 'Switch Epicrisis OFF sin 012A debe generar exactamente 6 páginas');
+
+  // Caso E: Catálogo Rx personalizado en Node (sin códigos erróneos y CRUD limpio)
+  const rxSaved = rxMod.guardarEstudioRxPersonalizado({ estudio: 'RX CLAVICULA AP', codigo: '73000' }, { sincronizarNube: false });
+  assert(rxSaved && rxMod.formatearEstudioRx(rxSaved) === '73000 - RX CLAVICULA AP', 'rxCatalog debe guardar y formatear estudio personalizado');
+  assert(rxMod.obtenerEstudiosRxGuardados().some(x => x.id === rxSaved.id), 'Estudio guardado debe aparecer en obtenerEstudiosRxGuardados');
+  rxMod.eliminarEstudioRxPersonalizado(rxSaved.id, { sincronizarNube: false });
+  assert(!rxMod.obtenerEstudiosRxGuardados().some(x => x.id === rxSaved.id), 'Estudio eliminado no debe aparecer');
+
+  // Caso F: Módulo Médicos Frecuentes (Validación C.I. Mod 10, Anti-Basura, Aislamiento por Hospital y Edición sin Duplicados)
+  assert.strictEqual(medicosMod.validarCedulaEcuatoriana('1311851735'), true, 'Cédula real 1311851735 debe pasar Módulo 10');
+  assert.strictEqual(medicosMod.validarCedulaEcuatoriana('1312124991'), true, 'Cédula real 1312124991 debe pasar Módulo 10');
+  assert.strictEqual(medicosMod.validarCedulaEcuatoriana('0000000000'), false, 'Cédula ceros repetidos debe rechazarse');
+  assert.strictEqual(medicosMod.validarCedulaEcuatoriana('1311851739'), false, 'Cédula con dígito verificador incorrecto debe rechazarse');
+
+  assert.strictEqual(medicosMod.esNombreMedicoValidoParaNube('DR. CARLOS ANDRES LOPEZ VERA').valido, true, 'Nombre real debe validarse');
+  assert.strictEqual(medicosMod.esNombreMedicoValidoParaNube('PRUEBA TEST').valido, false, 'Nombres de prueba deben bloquearse para la nube');
+  assert.strictEqual(medicosMod.esNombreMedicoValidoParaNube('DR. JUAN').valido, false, 'Palabra única tras prefijo debe bloquearse');
+  assert.strictEqual(medicosMod.esNombreMedicoValidoParaNube('ASDFGH QWRTY').valido, false, 'Teclazos sin vocales o basura deben bloquearse');
+
+  const prepBasura = medicosMod.prepararMedicoParaNube({
+    nombreCompleto: 'PRUEBA RANDOM',
+    cedula: '1311851735',
+    establecimiento: 'HOSPITAL GENERAL PORTOVIEJO'
+  });
+  assert.strictEqual(prepBasura.elegible, false, 'Nombre basura aunque traiga cédula válida no debe subir a la nube');
+
+  const medManta = medicosMod.registrarOActualizarMedico({
+    nombreCompleto: 'DRA. ELENA MARIA BRAVO MENDOZA',
+    cedula: '1311851735',
+    establecimiento: 'HOSPITAL GENERAL MANTA',
+    especialidad: 'CIRUGIA'
+  }, { esEdicionManual: true, sincronizarNube: false });
+  assert(medManta, 'Debe registrar médico en Hospital Manta');
+  const soloPortoviejo = medicosMod.obtenerMedicos('HOSPITAL GENERAL PORTOVIEJO');
+  const soloManta = medicosMod.obtenerMedicos('HOSPITAL GENERAL MANTA');
+  assert(soloPortoviejo.every(m => m.establecimiento === 'HOSPITAL GENERAL PORTOVIEJO'), 'Portoviejo solo debe listar médicos de Portoviejo');
+  assert(soloManta.some(m => m.id === medManta.id) && soloManta.every(m => m.establecimiento === 'HOSPITAL GENERAL MANTA'), 'Manta solo debe listar médicos de Manta');
+
+  const editadoManta = medicosMod.registrarOActualizarMedico({
+    _editingKey: medManta.id,
+    nombreCompleto: 'DRA. ELENA BRAVO TORRES',
+    cedula: '1311851735',
+    establecimiento: 'HOSPITAL GENERAL MANTA',
+    especialidad: 'TRAUMATOLOGIA'
+  }, { esEdicionManual: true, sincronizarNube: false });
+  assert.strictEqual(editadoManta.especialidad, 'TRAUMATOLOGIA', 'Edición manual debe actualizar especialidad');
+  assert.strictEqual(medicosMod.obtenerMedicos('HOSPITAL GENERAL MANTA').filter(m => m.cedula === '1311851735').length, 1, 'Editar un médico por _editingKey no debe duplicar');
 
   console.log('✓ PASS: Compilación offline SPPAT verificada en 9, 8, 7 (sin Epicrisis) y 6 páginas');
   console.log('\n--- All SPPAT Refinements & Engine Tests Passed! ---');

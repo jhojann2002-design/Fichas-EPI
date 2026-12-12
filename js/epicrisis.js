@@ -18,6 +18,7 @@ export async function asegurarPdfLib() {
 
 import { mostrarLoader, ocultarLoader, enfocarElementoSeguro } from './ui.js';
 import { registrarFichaGenerada } from './counter.js';
+import { registrarMedicoAlExportar } from './medicos.js';
 
 function getVal(id) {
   if (typeof document === 'undefined') return '';
@@ -1671,6 +1672,38 @@ export async function descargarEpicrisisSegura(formato = 'excel') {
         institucion: 'IESS',
         medico: d.medico_primer_apellido ? `${d.medico_primer_apellido} ${d.medico_primer_nombre || ''}`.trim() : '',
         diagnostico: d.diag_alta_prin_desc || d.diag_ing_prin_desc || 'EPICRISIS'
+      });
+
+      const instEpiAct = getVal('institucion') || 'INSTITUTO ECUATORIANO DE SEGURIDAD SOCIAL';
+      const estabEpiAct = d.establecimiento || getVal('establecimiento') || 'HOSPITAL GENERAL PORTOVIEJO';
+      if (d.medico_1_nombre || d.medico_1_doc) {
+        registrarMedicoAlExportar({
+          nombreCompleto: d.medico_1_nombre,
+          primerNombre: getVal('epicrisis_med1_primer_nombre'),
+          segundoNombre: getVal('epicrisis_med1_segundo_nombre'),
+          primerApellido: getVal('epicrisis_med1_primer_ape'),
+          segundoApellido: getVal('epicrisis_med1_segundo_ape'),
+          cedula: d.medico_1_doc,
+          registroMsp: d.medico_1_doc,
+          especialidad: d.medico_1_esp || 'MEDICO',
+          institucion: instEpiAct,
+          establecimiento: estabEpiAct
+        });
+      }
+      [2, 3, 4].forEach(n => {
+        const nom = d[`medico_${n}_nombre`];
+        const doc = d[`medico_${n}_doc`];
+        const esp = d[`medico_${n}_esp`];
+        if (nom || doc) {
+          registrarMedicoAlExportar({
+            nombreCompleto: nom,
+            cedula: doc,
+            registroMsp: doc,
+            especialidad: esp || 'MEDICO',
+            institucion: instEpiAct,
+            establecimiento: estabEpiAct
+          });
+        }
       });
     } catch (eCnt) {
       console.warn('Aviso en contador Epicrisis:', eCnt);
