@@ -98,7 +98,13 @@ function crearFotoFinalNavidad() {
 
   const box = document.createElement('div');
   box.id = 'navidad-bottom-banner';
-  box.innerHTML = `<img src="./navidad/feliz_navidad_elfos.jpg" alt="¡Feliz Navidad! ¡No me HOHOHO dan!" loading="lazy">`;
+  box.innerHTML = `
+    <div class="navidad-bottom-texto">
+      <div class="navidad-bottom-titulo">🎄 ¡FELIZ NAVIDAD! 🎅</div>
+      <div class="navidad-bottom-sub">✨ ¡No me HO-HO-HO dan! ✨</div>
+    </div>
+    <img src="./navidad/elfos.png" alt="¡Feliz Navidad! ¡No me HO-HO-HO dan!" loading="lazy">
+  `;
   actions.insertAdjacentElement('afterend', box);
 }
 
