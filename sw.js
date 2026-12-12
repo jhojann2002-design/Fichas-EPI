@@ -1,5 +1,5 @@
 // Service Worker para Fichas EPI - Capacidad Offline y PWA
-const CACHE_NAME = 'fichas-epi-cache-v73';
+const CACHE_NAME = 'fichas-epi-cache-v76';
 
 const STATIC_ASSETS = [
   './',
@@ -34,6 +34,7 @@ const STATIC_ASSETS = [
   './js/epiPdfGeneral.js',
   './js/epiExcel.js',
   './js/cloud.js',
+  './js/driveNube.js',
   './js/medicos.js',
   './js/rxCatalog.js',
   './js/sppat.js',
@@ -81,9 +82,33 @@ self.addEventListener('activate', (event) => {
 });
 
 self.addEventListener('fetch', (event) => {
+  const url = new URL(event.request.url);
+
+  // Web Share Target (PWA Android): recibir archivo compartido y redirigir a la app
+  if (event.request.method === 'POST' && url.origin === self.location.origin && url.pathname.endsWith('/share-target')) {
+    event.respondWith((async () => {
+      try {
+        const formData = await event.request.formData();
+        const sharedFile = formData.get('archivo');
+        if (sharedFile && typeof sharedFile.arrayBuffer === 'function') {
+          const cache = await caches.open('fichas-epi-share-inbox-v1');
+          const buf = await sharedFile.arrayBuffer();
+          const headers = new Headers({
+            'Content-Type': sharedFile.type || 'application/octet-stream',
+            'X-Shared-File-Name': encodeURIComponent(sharedFile.name || 'archivo_compartido')
+          });
+          await cache.put('./shared-file-latest', new Response(buf, { headers }));
+        }
+      } catch (err) {
+        // Continuar hacia la app aunque falle lectura
+      }
+      return Response.redirect('./index.html?shared=1', 303);
+    })());
+    return;
+  }
+
   // Ignorar llamadas POST y llamadas a APIs de base de datos
   if (event.request.method !== 'GET') return;
-  const url = new URL(event.request.url);
 
   if (url.origin.includes('script.google.com') || url.origin.includes('firestore.googleapis.com')) {
     return;

@@ -1996,3 +1996,48 @@ body[data-modo="epicrisis"] #optSwitchEpiMobile .icon-wrap-switch {
 .btn-chip-rx-del:hover {
   background: rgba(255, 59, 48, 0.14);
 }
+
+/* ========================================================
+   MI NUBE (GOOGLE DRIVE 5TB) — BOTÓN Y DROPZONE
+   ======================================================== */
+.btn-mi-nube {
+  background: var(--apple-subcard-bg);
+  color: var(--apple-text);
+  border: 1px solid var(--apple-border);
+  border-radius: 999px;
+  padding: 7px 14px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  flex-shrink: 0;
+}
+
+.btn-mi-nube:hover {
+  border-color: var(--apple-blue);
+  color: var(--apple-blue);
+  transform: translateY(-1px);
+}
+
+.nube-dropzone {
+  border: 2px dashed var(--apple-border);
+  border-radius: 16px;
+  padding: 18px 14px;
+  text-align: center;
+  background: var(--apple-subcard-bg, rgba(120, 120, 128, 0.08));
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.nube-dropzone:hover,
+.nube-dropzone.dragover {
+  border-color: var(--apple-blue, #0071e3);
+  background: var(--apple-blue-tint, rgba(0, 113, 227, 0.1));
+}
+
+.nube-file-item {
+  background: var(--apple-subcard-bg, rgba(120, 120, 128, 0.08)) !important;
+  color: var(--apple-text) !important;
+  border: 1px solid var(--apple-border) !important;
+  border-radius: 12px !important;
+}

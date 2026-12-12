@@ -12,6 +12,7 @@ import {
 
 // 1. IMPORTAMOS LA FUNCIÓN DE LA NUBE
 import { initCloudAuth } from './cloud.js';
+import { abrirMiNubeDrive, verificarArchivoCompartidoPWA } from './driveNube.js';
 
 // 2. IMPORTAMOS FUNCIONES SPPAT, MÉDICOS, CATÁLOGO RX Y EXPORTACIÓN
 import {
@@ -1996,6 +1997,7 @@ const initAppModoYMedicos = () => {
   inicializarModuloMedicos();
   inicializarEventosEpicrisis();
   cambiarModoApp(modoAppActual, true);
+  verificarArchivoCompartidoPWA();
 };
 
 if (document.readyState === 'loading') {

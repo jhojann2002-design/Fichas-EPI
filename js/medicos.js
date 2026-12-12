@@ -1030,6 +1030,25 @@ function escapeHtml(str = '') {
 export function abrirGestionMedicos(opciones = {}) {
   if (typeof Swal === 'undefined' || typeof document === 'undefined') return;
 
+  const offcanvasEl = document.getElementById('menuOpciones');
+  if (offcanvasEl && offcanvasEl.classList.contains('show') && !opciones._desdeOffcanvasCerrado) {
+    const inst = typeof bootstrap !== 'undefined' && bootstrap.Offcanvas
+      ? bootstrap.Offcanvas.getOrCreateInstance(offcanvasEl)
+      : null;
+    if (inst) {
+      let abierto = false;
+      const lanzar = () => {
+        if (abierto) return;
+        abierto = true;
+        abrirGestionMedicos({ ...opciones, _desdeOffcanvasCerrado: true });
+      };
+      offcanvasEl.addEventListener('hidden.bs.offcanvas', lanzar, { once: true });
+      setTimeout(lanzar, 350);
+      inst.hide();
+      return;
+    }
+  }
+
   const estabActivo = String(opciones.establecimiento || obtenerEstablecimientoActivo() || 'HOSPITAL GENERAL PORTOVIEJO').trim().toUpperCase();
   const instActiva = String(opciones.institucion || obtenerInstitucionActiva() || '').trim().toUpperCase();
   let verTodosEstab = false;
@@ -1100,11 +1119,13 @@ export function abrirGestionMedicos(opciones = {}) {
     title: 'Médicos Frecuentes',
     html,
     width: '680px',
+    focusConfirm: false,
     showCancelButton: false,
     confirmButtonText: 'Listo / Cerrar',
     confirmButtonColor: 'var(--apple-blue)',
     didOpen: () => {
       const iPnom = document.getElementById('nuevo_med_pnom');
+      setTimeout(() => iPnom?.focus(), 30);
       const iSnom = document.getElementById('nuevo_med_snom');
       const iPape = document.getElementById('nuevo_med_pape');
       const iSape = document.getElementById('nuevo_med_sape');

@@ -24,6 +24,14 @@ const storage = getStorage(app);
 
 let currentUser = null;
 
+export function obtenerCedulaSesionActual() {
+  if (!currentUser) return '';
+  if (currentUser.email && currentUser.email.includes('@')) {
+    return currentUser.email.split('@')[0].trim();
+  }
+  return currentUser.uid || '';
+}
+
 export function initCloudAuth() {
   onAuthStateChanged(auth, (user) => {
     const btnSave = document.getElementById('btnSaveCloud');

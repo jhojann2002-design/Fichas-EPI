@@ -111,6 +111,11 @@
       <svg id="moonIcon" xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
       <svg id="sunIcon" xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display: none;"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg>
     </button>
+
+    <!-- Mi Nube (Archivos e Impresión entre celular y PC) -->
+    <button type="button" id="btnMiNubeHeader" class="btn-mi-nube d-flex align-items-center gap-1" onclick="window.abrirMiNubeDrive?.()" title="Mi Nube: subir e imprimir archivos entre celular y PC">
+      <span>☁️</span><span class="d-none d-lg-inline">Mi Nube</span>
+    </button>
     
     <!-- Limpiar (Solo icono en móvil, texto completo en PC) -->
     <button type="button" class="btn-apple-danger d-none d-md-inline-flex align-items-center gap-2" onclick="limpiarFormulario()">Limpiar Ficha</button>
@@ -147,6 +152,12 @@
     <button type="button" id="btnMedicosMenu" class="btn-apple w-100" style="background-color: var(--apple-input-bg); color: var(--apple-text); border: 1px solid var(--apple-border); display: flex; align-items: center; justify-content: center; gap: 8px; padding: 12px 14px; font-weight: 500; box-shadow: none;" onclick="window.abrirGestionMedicos()">
       <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="8.5" cy="7" r="4"></circle><polyline points="17 11 19 13 23 9"></polyline></svg>
       <span>Médicos Frecuentes</span>
+    </button>
+
+    <!-- Botón Mi Nube (Google Drive 5TB) -->
+    <button type="button" id="btnMiNubeMenu" class="btn-apple w-100" style="background-color: var(--apple-input-bg); color: var(--apple-text); border: 1px solid var(--apple-border); display: flex; align-items: center; justify-content: center; gap: 8px; padding: 12px 14px; font-weight: 600; box-shadow: none;" onclick="window.abrirMiNubeDrive?.()">
+      <span>☁️</span>
+      <span>Mi Nube (Archivos / Imprimir)</span>
     </button>
 
     <!-- Botón Instalar App (PWA) -->
