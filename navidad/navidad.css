@@ -3,13 +3,8 @@
    Fácil de quitar en enero: basta borrar las 2 líneas de navidad/ en index.html
    ========================================================================== */
 
-/* Asegurar que las secciones queden por encima de la nieve */
-.main-container,
-.card,
-.accordion-item,
-.apple-card,
-.action-buttons-container,
-footer {
+/* Asegurar que el contenedor principal quede por encima de la nieve sin crear stacking contexts por tarjeta */
+.main-container {
   position: relative;
   z-index: 2;
 }

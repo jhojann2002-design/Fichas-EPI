@@ -333,17 +333,27 @@ document.addEventListener('DOMContentLoaded', () => {
     tablaContactos.addEventListener('mousedown', checkTablaFn); tablaContactos.addEventListener('touchend', checkTablaFn, {passive: false});
   }
 
-  // ACORDEÓN SCROLL (Ficha EPI y SPPAT)
+  // ACORDEÓN SCROLL (solo cuando el usuario hace clic manual en el botón del acordeón)
+  let _ultimoClickAcordeonAt = 0;
   const registrarScrollAcordeon = (id) => {
     const container = document.getElementById(id);
     if (!container) return;
+    container.addEventListener('click', (e) => {
+      if (e.target.closest('.accordion-button')) {
+        _ultimoClickAcordeonAt = Date.now();
+      }
+    });
     container.addEventListener('shown.bs.collapse', function (e) {
       if (!e.target.classList.contains('accordion-collapse')) return;
-      const header = document.querySelector('.glass-header');
+      if (Date.now() - _ultimoClickAcordeonAt > 1200) return;
+      _ultimoClickAcordeonAt = 0;
       const element = e.target.parentElement;
-      const headerOffset = header ? header.offsetHeight : 0;
-      const rect = element.getBoundingClientRect();
-      window.scrollBy({ top: rect.top - headerOffset - 15, behavior: 'smooth' });
+      requestAnimationFrame(() => {
+        const header = document.querySelector('.glass-header');
+        const headerOffset = header ? header.offsetHeight : 0;
+        const targetY = Math.max(0, window.scrollY + element.getBoundingClientRect().top - headerOffset - 12);
+        window.scrollTo({ top: targetY, behavior: 'smooth' });
+      });
     });
   };
   registrarScrollAcordeon('accordionFicha');
@@ -961,6 +971,38 @@ export function cambiarModoApp(modo, esCargaInicial = false) {
     if (btnGenSppatBottom) btnGenSppatBottom.style.display = 'none';
     if (btnGenEpicrisisExcelBottom) btnGenEpicrisisExcelBottom.style.display = 'none';
     if (btnGenEpicrisisPdfBottom) btnGenEpicrisisPdfBottom.style.display = 'none';
+  }
+
+  // Ubicar Fecha Atención dentro de SPPAT junto a Hora Atención, o restaurarla en Establecimiento
+  const colFechaAtencion = document.getElementById('colFechaAtencion');
+  const sppatRowAtencion = document.getElementById('sppatRowAtencion');
+  const anchorFechaEst = document.getElementById('anchorFechaAtencionEstablecimiento');
+  if (colFechaAtencion) {
+    if (modo === 'sppat' && sppatRowAtencion) {
+      colFechaAtencion.className = 'col-6 col-md-3';
+      sppatRowAtencion.insertBefore(colFechaAtencion, sppatRowAtencion.firstChild);
+    } else if (anchorFechaEst && anchorFechaEst.parentNode) {
+      colFechaAtencion.className = 'col-12 col-md-4';
+      anchorFechaEst.insertAdjacentElement('afterend', colFechaAtencion);
+    }
+  }
+
+  // En Epicrisis, asegurar siempre desplegado Datos del Usuario / Paciente (#sec1)
+  if (modo === 'epicrisis') {
+    const sec1 = document.getElementById('sec1');
+    const btnSec1 = document.querySelector('#headingIdentificacion .accordion-button');
+    if (sec1 && !sec1.classList.contains('show')) {
+      sec1.classList.add('show');
+    }
+    if (btnSec1) {
+      btnSec1.classList.remove('collapsed');
+      btnSec1.setAttribute('aria-expanded', 'true');
+    }
+  }
+
+  // Al cambiar manualmente de formulario, mantener el scroll arriba sin saltos
+  if (!esCargaInicial && modoAnterior !== modo) {
+    window.scrollTo({ top: 0, behavior: 'instant' });
   }
 }
 

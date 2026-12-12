@@ -1769,6 +1769,107 @@ body[data-modo="sppat"] .medico-chip-sugerido:hover {
   overflow: visible !important;
 }
 
+/* Mantener esquinas redondeadas limpias en #cardIdentificacion aunque overflow sea visible */
+#cardIdentificacion .accordion-header {
+  border-radius: 20px !important;
+}
+#cardIdentificacion .accordion-button {
+  border-radius: 20px 20px 0 0 !important;
+}
+#cardIdentificacion .accordion-button.collapsed {
+  border-radius: 20px !important;
+}
+#cardIdentificacion .accordion-body {
+  border-radius: 0 0 20px 20px !important;
+}
+
+/* Asegurar que menús flotantes (médicos, CIE-10, TomSelect) siempre floten por encima de secciones siguientes */
+.medicos-autocomplete-menu,
+.cie10-autocomplete-menu,
+.ts-dropdown {
+  z-index: 1080 !important;
+}
+
+.card:has(.medicos-autocomplete-menu.show, .cie10-autocomplete-menu.show, .ts-dropdown),
+.accordion-item:has(.medicos-autocomplete-menu.show, .cie10-autocomplete-menu.show, .ts-dropdown),
+.sppat-subcard:has(.medicos-autocomplete-menu.show, .cie10-autocomplete-menu.show),
+.apple-card:has(.medicos-autocomplete-menu.show, .cie10-autocomplete-menu.show) {
+  position: relative !important;
+  z-index: 1050 !important;
+}
+
+/* ========================================================
+   EPICRISIS: PALETA VERDE COMPLETA
+   ======================================================== */
+body[data-modo="epicrisis"] {
+  --apple-blue: #28a745;
+  --apple-blue-hover: #218838;
+  --apple-blue-tint: rgba(40, 167, 69, 0.12);
+}
+
+body[data-modo="epicrisis"] #cardEstablecimiento .card-header-custom,
+body[data-modo="epicrisis"] #cardEstablecimiento .card-header-custom svg,
+body[data-modo="epicrisis"] #cardEstablecimiento .card-header-custom #txtTituloUnidadCard {
+  color: #28a745 !important;
+}
+
+body[data-modo="epicrisis"] .text-primary:not(.icon-wrap-switch),
+body[data-modo="epicrisis"] .epicrisis-label {
+  color: #28a745 !important;
+}
+
+[data-theme="dark"] body[data-modo="epicrisis"] .text-primary:not(.icon-wrap-switch),
+[data-theme="dark"] body[data-modo="epicrisis"] .epicrisis-label,
+[data-theme="dark"] body[data-modo="epicrisis"] #cardEstablecimiento .card-header-custom,
+[data-theme="dark"] body[data-modo="epicrisis"] #cardEstablecimiento .card-header-custom svg,
+[data-theme="dark"] body[data-modo="epicrisis"] #cardEstablecimiento .card-header-custom #txtTituloUnidadCard {
+  color: #30d158 !important;
+}
+
+body[data-modo="epicrisis"] .bg-primary:not(.bg-opacity-10):not(.icon-wrap-switch),
+body[data-modo="epicrisis"] .badge.bg-primary {
+  background-color: #28a745 !important;
+}
+
+body[data-modo="epicrisis"] .btn-apple:not(.btn-apple-danger):not(.btn-apple-excel) {
+  background: linear-gradient(135deg, #28a745, #20c997) !important;
+  border-color: #28a745 !important;
+  box-shadow: 0 6px 18px rgba(40, 167, 69, 0.25) !important;
+}
+
+body[data-modo="epicrisis"] .btn-outline-primary {
+  color: #28a745 !important;
+  border-color: #28a745 !important;
+}
+
+body[data-modo="epicrisis"] .btn-outline-primary:hover {
+  background-color: #28a745 !important;
+  color: #ffffff !important;
+}
+
+body[data-modo="epicrisis"] .btn-fecha-hoy {
+  color: #28a745 !important;
+  background: rgba(40, 167, 69, 0.1) !important;
+  border-color: rgba(40, 167, 69, 0.25) !important;
+}
+
+body[data-modo="epicrisis"] .btn-fecha-hoy:hover {
+  background: #28a745 !important;
+  color: #ffffff !important;
+}
+
+body[data-modo="epicrisis"] .form-control:focus,
+body[data-modo="epicrisis"] .form-select:focus {
+  border-color: #28a745 !important;
+  box-shadow: 0 0 0 4px rgba(40, 167, 69, 0.18) !important;
+}
+
+body[data-modo="epicrisis"] #optSwitchEpi .icon-wrap-switch,
+body[data-modo="epicrisis"] #optSwitchEpiMobile .icon-wrap-switch {
+  color: #0071e3 !important;
+  background-color: rgba(0, 113, 227, 0.12) !important;
+}
+
 #accordionSppat .accordion-button {
   padding: 18px 22px;
   font-size: 1.02rem;
