@@ -803,9 +803,12 @@ export function renderizarSugeridosMedicos(containerId) {
     medicos.forEach(m => {
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = 'btn btn-sm medico-chip-sugerido';
-      const star = esMedicoFavorito(m) ? '⭐ ' : '';
-      btn.textContent = `${star}${formatearChipMedicoCorto(m)}`;
+      btn.className = 'btn btn-sm medico-chip-sugerido d-inline-flex align-items-center gap-1';
+      if (esMedicoFavorito(m)) {
+        btn.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.5"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg><span>${escapeHtml(formatearChipMedicoCorto(m))}</span>`;
+      } else {
+        btn.textContent = formatearChipMedicoCorto(m);
+      }
       btn.title = `${m.nombreCompleto}\nC.I: ${m.cedula || 'Local'}\nCargo: ${m.especialidad || 'MEDICO'}`;
       btn.addEventListener('click', () => {
         if (typeof opts.onSelect === 'function') opts.onSelect(m);
@@ -921,9 +924,12 @@ export function configurarAutocompletadoMedicos(inputId, opciones = {}) {
         badge.textContent = m.cedula ? m.cedula : 'LOCAL';
 
         const desc = document.createElement('span');
-        desc.className = 'cie10-desc-text';
-        const fav = esMedicoFavorito(m) ? '⭐ ' : '';
-        desc.textContent = `${fav}${m.nombreCompleto} · ${m.especialidad || 'MEDICO'}`;
+        desc.className = 'cie10-desc-text d-inline-flex align-items-center gap-1';
+        if (esMedicoFavorito(m)) {
+          desc.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="#f59e0b" stroke="#f59e0b" stroke-width="1.5"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg><span>${escapeHtml(m.nombreCompleto)} · ${escapeHtml(m.especialidad || 'MEDICO')}</span>`;
+        } else {
+          desc.textContent = `${m.nombreCompleto} · ${m.especialidad || 'MEDICO'}`;
+        }
 
         row.appendChild(badge);
         row.appendChild(desc);
@@ -1055,15 +1061,24 @@ export function abrirGestionMedicos(opciones = {}) {
   let filtroTexto = '';
   let editingKey = '';
 
+  const svgHospital = `<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"></path><path d="M5 21V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16"></path><path d="M9 21v-4a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v4"></path></svg>`;
+  const svgSync = `<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"></polyline><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path></svg>`;
+  const svgPlus = `<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>`;
+  const svgStar = `<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.5" style="color:#f59e0b;"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>`;
+  const svgSave = `<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><polyline points="17 21 17 13 7 13 7 21"></polyline><polyline points="7 3 7 8 15 8"></polyline></svg>`;
+  const svgCloud = `<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"></path></svg>`;
+  const svgEdit = `<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>`;
+  const svgTrash = `<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>`;
+
   const html = `
     <div id="modalMedicosWrap" class="text-start medicos-modal-wrap">
       <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2 pb-2 border-bottom" style="border-color: var(--apple-border) !important;">
         <div>
-          <span class="badge bg-primary-subtle text-primary border border-primary-subtle" style="font-size: 0.74rem;">🏥 ${escapeHtml(estabActivo)}</span>
+          <span class="badge bg-primary-subtle text-primary border border-primary-subtle d-inline-flex align-items-center gap-1" style="font-size: 0.74rem;">${svgHospital} ${escapeHtml(estabActivo)}</span>
           <span id="med_modal_cloud_badge" class="ms-1 small text-muted" style="font-size: 0.73rem;"></span>
         </div>
         <div class="d-flex align-items-center gap-2">
-          <button type="button" id="btnSyncMedicosModal" class="btn btn-sm btn-outline-primary py-0 px-2" style="font-size: 0.74rem; border-radius: 999px;">🔄 Sincronizar</button>
+          <button type="button" id="btnSyncMedicosModal" class="btn btn-sm btn-outline-primary py-0 px-2 d-inline-flex align-items-center gap-1" style="font-size: 0.74rem; border-radius: 999px;">${svgSync} Sincronizar</button>
           <label class="form-check-label d-flex align-items-center gap-1 small mb-0" style="font-size: 0.74rem; cursor: pointer;">
             <input type="checkbox" id="chkMedVerTodos" class="med-chk-inline">
             <span>Ver otros</span>
@@ -1074,7 +1089,7 @@ export function abrirGestionMedicos(opciones = {}) {
       <!-- Formulario fijo superior Agregar / Editar -->
       <div class="p-2 mb-2 rounded-3" style="background: var(--apple-subcard-bg, rgba(120,120,128,0.08)); border: 1px solid var(--apple-border);">
         <div class="d-flex justify-content-between align-items-center mb-1">
-          <strong id="titulo_form_medico_modal" style="font-size: 0.82rem;">➕ Agregar nuevo médico</strong>
+          <strong id="titulo_form_medico_modal" class="d-inline-flex align-items-center gap-1" style="font-size: 0.82rem;">${svgPlus} Agregar nuevo médico</strong>
           <button type="button" id="btnCancelarEdicionMedico" class="btn btn-sm btn-link text-secondary p-0" style="font-size: 0.74rem; display: none;">Cancelar edición</button>
         </div>
         <div class="row g-1">
@@ -1097,9 +1112,9 @@ export function abrirGestionMedicos(opciones = {}) {
           <div class="col-12 col-sm-5 d-flex align-items-center justify-content-between gap-2">
             <label class="d-flex align-items-center gap-1 small mb-0" style="font-size: 0.74rem; cursor: pointer;">
               <input type="checkbox" id="nuevo_med_fav" class="med-chk-inline">
-              <span>⭐ Favorito</span>
+              <span class="d-inline-flex align-items-center gap-1">${svgStar} Favorito</span>
             </label>
-            <button type="button" id="btnGuardarMedicoModal" class="btn btn-sm btn-primary fw-semibold px-3 py-1" style="font-size: 0.78rem;">💾 Guardar</button>
+            <button type="button" id="btnGuardarMedicoModal" class="btn btn-sm btn-primary fw-semibold px-3 py-1 d-inline-flex align-items-center gap-1" style="font-size: 0.78rem;">${svgSave} Guardar</button>
           </div>
           <div class="col-12">
             <div id="nuevo_med_status_ci" class="small" style="font-size: 0.72rem; min-height: 16px;"></div>
@@ -1109,7 +1124,7 @@ export function abrirGestionMedicos(opciones = {}) {
 
       <!-- Buscador + Lista desplazable -->
       <div class="mb-2">
-        <input type="search" id="buscarMedicoModal" class="form-control form-control-sm" placeholder="🔍 Filtrar por nombre, apellido, cédula o cargo...">
+        <input type="search" id="buscarMedicoModal" class="form-control form-control-sm" placeholder="Filtrar por nombre, apellido, cédula o cargo...">
       </div>
       <div id="listaMedicosModalContenedor" class="list-group" style="max-height: 250px; overflow-y: auto;"></div>
     </div>
@@ -1144,7 +1159,7 @@ export function abrirGestionMedicos(opciones = {}) {
         const slug = normalizarEstablecimientoSlug(estabActivo);
         const st = _cloudStatusBySlug[slug] || 'local';
         if (cloudBadge) {
-          cloudBadge.textContent = st === 'sincronizado' ? '☁️ Nube activa' : (st === 'cargando' ? '⏳ Sincronizando...' : '💾 Modo local/nube');
+          cloudBadge.textContent = st === 'sincronizado' ? 'Nube activa' : (st === 'cargando' ? 'Sincronizando...' : 'Local / Nube');
         }
       };
 
@@ -1172,9 +1187,9 @@ export function abrirGestionMedicos(opciones = {}) {
         if (ciOk && nomRes.valido) {
           if (statusCi) statusCi.innerHTML = '<span class="text-success fw-semibold">✓ C.I. y nombre válidos · Se guardará en nube del establecimiento y local.</span>';
         } else if (!ciOk) {
-          if (statusCi) statusCi.innerHTML = `<span class="text-warning-emphasis">⚠️ ${ced ? 'Cédula inválida' : 'Sin cédula'}: se guardará solo en este dispositivo (no sube a la nube).</span>`;
+          if (statusCi) statusCi.innerHTML = `<span class="text-warning-emphasis">${ced ? 'Cédula inválida' : 'Sin cédula'}: se guardará solo en este dispositivo (no sube a la nube).</span>`;
         } else {
-          if (statusCi) statusCi.innerHTML = `<span class="text-warning-emphasis">⚠️ ${escapeHtml(nomRes.motivo)}: se guardará solo en local.</span>`;
+          if (statusCi) statusCi.innerHTML = `<span class="text-warning-emphasis">${escapeHtml(nomRes.motivo)}: se guardará solo en local.</span>`;
         }
       };
 
@@ -1183,7 +1198,7 @@ export function abrirGestionMedicos(opciones = {}) {
         [iPnom, iSnom, iPape, iSape, iNom, iCed, iEsp].forEach(el => { if (el) el.value = ''; });
         if (iEstab) iEstab.value = estabActivo;
         if (iFav) iFav.checked = false;
-        if (tit) tit.textContent = '➕ Agregar nuevo médico';
+        if (tit) tit.innerHTML = `${svgPlus} Agregar nuevo médico`;
         if (btnCancel) btnCancel.style.display = 'none';
         actualizarValidacionVivo();
       };
@@ -1228,7 +1243,7 @@ export function abrirGestionMedicos(opciones = {}) {
         if (iEsp) iEsp.value = m.especialidad || 'MEDICO';
         if (iEstab) iEstab.value = m.establecimiento || estabActivo;
         if (iFav) iFav.checked = esMedicoFavorito(m);
-        if (tit) tit.textContent = `✏️ Editando: ${m.nombreCompleto}`;
+        if (tit) tit.innerHTML = `${svgEdit} Editando: ${escapeHtml(m.nombreCompleto)}`;
         if (btnCancel) btnCancel.style.display = 'inline-block';
         actualizarValidacionVivo();
         iPnom?.focus();
@@ -1251,8 +1266,8 @@ export function abrirGestionMedicos(opciones = {}) {
         listaEl.innerHTML = medicos.map(m => {
           const fav = esMedicoFavorito(m);
           const badgeScope = m.verificadoCi && m.alcance === 'nube'
-            ? '<span class="badge bg-success-subtle text-success border border-success-subtle" style="font-size:0.68rem;">☁️ Nube</span>'
-            : '<span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle" style="font-size:0.68rem;">💾 Local</span>';
+            ? `<span class="badge bg-success-subtle text-success border border-success-subtle d-inline-flex align-items-center gap-1" style="font-size:0.68rem;">${svgCloud} Nube</span>`
+            : `<span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle" style="font-size:0.68rem;">Local</span>`;
           const estabBadge = verTodosEstab ? `<span class="badge bg-light text-dark border ms-1" style="font-size:0.67rem;">${escapeHtml(m.establecimiento)}</span>` : '';
           const btnUsar = typeof opciones.onUsarMedico === 'function'
             ? `<button type="button" class="btn btn-sm btn-outline-success py-0 px-2 btn-usar-medico" data-id="${escapeHtml(m.id)}" title="Usar en formulario" style="font-size:0.74rem;">Usar</button>`
@@ -1262,16 +1277,16 @@ export function abrirGestionMedicos(opciones = {}) {
             <div class="list-group-item d-flex justify-content-between align-items-center gap-2 py-2" style="background: var(--apple-card); color: var(--apple-text); border-color: var(--apple-border);">
               <div style="min-width:0;">
                 <div class="d-flex align-items-center flex-wrap gap-1">
-                  <strong style="font-size:0.84rem;">${fav ? '⭐ ' : ''}${escapeHtml(m.nombreCompleto)}</strong>
+                  <strong class="d-inline-flex align-items-center gap-1" style="font-size:0.84rem;">${fav ? svgStar : ''}${escapeHtml(m.nombreCompleto)}</strong>
                   ${badgeScope}${estabBadge}
                 </div>
                 <small class="text-muted d-block" style="font-size:0.74rem;">C.I: ${escapeHtml(m.cedula || 'Sin C.I.')} · ${escapeHtml(m.especialidad || 'MEDICO')} · ${m.usoCount || 0} usos</small>
               </div>
               <div class="d-flex align-items-center gap-1 flex-shrink-0">
                 ${btnUsar}
-                <button type="button" class="btn btn-sm ${fav ? 'btn-warning' : 'btn-outline-secondary'} py-0 px-2 btn-fav-medico" data-id="${escapeHtml(m.id)}" title="Favorito" style="font-size:0.74rem;">★</button>
-                <button type="button" class="btn btn-sm btn-outline-primary py-0 px-2 btn-editar-medico" data-id="${escapeHtml(m.id)}" title="Editar médico">✏️</button>
-                <button type="button" class="btn btn-sm btn-outline-danger py-0 px-2 btn-borrar-medico" data-id="${escapeHtml(m.id)}" title="Ocultar / Eliminar">🗑️</button>
+                <button type="button" class="btn btn-sm ${fav ? 'btn-warning' : 'btn-outline-secondary'} py-0 px-2 d-inline-flex align-items-center btn-fav-medico" data-id="${escapeHtml(m.id)}" title="Favorito" style="font-size:0.74rem;">★</button>
+                <button type="button" class="btn btn-sm btn-outline-primary py-0 px-2 d-inline-flex align-items-center btn-editar-medico" data-id="${escapeHtml(m.id)}" title="Editar médico">${svgEdit}</button>
+                <button type="button" class="btn btn-sm btn-outline-danger py-0 px-2 d-inline-flex align-items-center btn-borrar-medico" data-id="${escapeHtml(m.id)}" title="Ocultar / Eliminar">${svgTrash}</button>
               </div>
             </div>
           `;

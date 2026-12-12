@@ -17,14 +17,24 @@ export function formatearTamanoBytes(bytes) {
   return `${(n / (1024 * 1024)).toFixed(2)} MB`;
 }
 
+const SVG_NUBE_CLOUD = `<svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"></path></svg>`;
+const SVG_NUBE_UPLOAD = `<svg xmlns="http://www.w3.org/2000/svg" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="color: var(--apple-blue);"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>`;
+const SVG_NUBE_PRINT = `<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>`;
+const SVG_NUBE_DL = `<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>`;
+const SVG_NUBE_TRASH = `<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>`;
+
 export function obtenerIconoArchivoNube(mimeType = '', fileName = '') {
   const m = String(mimeType).toLowerCase();
   const ext = String(fileName).split('.').pop()?.toLowerCase() || '';
-  if (m.includes('pdf') || ext === 'pdf') return '📕';
-  if (m.startsWith('image/') || ['jpg', 'jpeg', 'png', 'webp', 'gif'].includes(ext)) return '🖼️';
-  if (m.includes('sheet') || m.includes('excel') || ['xls', 'xlsx', 'csv'].includes(ext)) return '📗';
-  if (m.includes('word') || ['doc', 'docx'].includes(ext)) return '📘';
-  return '📄';
+  if (m.startsWith('image/') || ['jpg', 'jpeg', 'png', 'webp', 'gif'].includes(ext)) {
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="color:#0a84ff;"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg>`;
+  }
+  const color = (m.includes('pdf') || ext === 'pdf')
+    ? '#ff453a'
+    : ((m.includes('sheet') || m.includes('excel') || ['xls', 'xlsx', 'csv'].includes(ext))
+      ? '#30d158'
+      : ((m.includes('word') || ['doc', 'docx'].includes(ext)) ? '#0a84ff' : 'var(--apple-text-muted)'));
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>`;
 }
 
 export function obtenerMiniaturaDriveUrl(fileId) {
@@ -190,20 +200,20 @@ export async function abrirMiNubeDrive(archivoCompartido = null) {
   const html = `
     <div id="miNubeWrap" class="text-start">
       <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
-        <span class="badge bg-primary-subtle text-primary border border-primary-subtle" style="font-size:0.75rem;">
-          ☁️ Carpeta Drive · C.I: ${escapeHtml(cedula)}
+        <span class="badge bg-primary-subtle text-primary border border-primary-subtle d-inline-flex align-items-center gap-1" style="font-size:0.75rem;">
+          ${SVG_NUBE_CLOUD} Carpeta Drive · C.I: ${escapeHtml(cedula)}
         </span>
       </div>
 
       <div id="nubeDropzone" class="nube-dropzone mb-3" tabindex="0">
         <input type="file" id="nubeFileInput" multiple hidden>
-        <div style="font-size:1.5rem;">📤</div>
+        <div class="mb-1">${SVG_NUBE_UPLOAD}</div>
         <div class="fw-semibold" style="font-size:0.9rem;">Arrastra archivos aquí o toca para subir</div>
         <small class="text-muted" style="font-size:0.76rem;">PDFs, imágenes, Word, Excel (máx. 25 MB c/u)</small>
       </div>
 
       <div class="mb-2">
-        <input type="search" id="nubeSearchInput" class="form-control form-control-sm" placeholder="🔍 Buscar archivo en tu nube...">
+        <input type="search" id="nubeSearchInput" class="form-control form-control-sm" placeholder="Buscar archivo en tu nube...">
       </div>
 
       <div id="nubeListaArchivos" class="list-group" style="max-height: 330px; overflow-y: auto;">
@@ -213,7 +223,7 @@ export async function abrirMiNubeDrive(archivoCompartido = null) {
   `;
 
   Swal.fire({
-    title: '☁️ Mi Nube (Cola de Impresión)',
+    title: 'Mi Nube (Cola de Impresión)',
     html,
     width: '700px',
     focusConfirm: false,
@@ -262,9 +272,9 @@ export async function abrirMiNubeDrive(archivoCompartido = null) {
                 </div>
               </div>
               <div class="d-flex align-items-center gap-1">
-                <button type="button" class="btn btn-sm btn-primary py-1 px-2 btn-nube-print" data-id="${escapeHtml(f.id)}" data-name="${escapeHtml(f.name)}" data-mime="${escapeHtml(f.mimeType || '')}" data-view="${escapeHtml(f.viewUrl || '')}" title="Ver / Imprimir">🖨️ Ver / Imprimir</button>
-                <button type="button" class="btn btn-sm btn-outline-secondary py-1 px-2 btn-nube-dl" data-id="${escapeHtml(f.id)}" data-name="${escapeHtml(f.name)}" data-dl="${escapeHtml(f.downloadUrl || '')}" title="Descargar">⬇️</button>
-                <button type="button" class="btn btn-sm btn-outline-danger py-1 px-2 btn-nube-del" data-id="${escapeHtml(f.id)}" data-name="${escapeHtml(f.name)}" title="Eliminar">🗑️</button>
+                <button type="button" class="btn btn-sm btn-primary py-1 px-2 d-inline-flex align-items-center gap-1 btn-nube-print" data-id="${escapeHtml(f.id)}" data-name="${escapeHtml(f.name)}" data-mime="${escapeHtml(f.mimeType || '')}" data-view="${escapeHtml(f.viewUrl || '')}" title="Ver / Imprimir">${SVG_NUBE_PRINT}<span>Imprimir</span></button>
+                <button type="button" class="btn btn-sm btn-outline-secondary py-1 px-2 d-inline-flex align-items-center btn-nube-dl" data-id="${escapeHtml(f.id)}" data-name="${escapeHtml(f.name)}" data-dl="${escapeHtml(f.downloadUrl || '')}" title="Descargar">${SVG_NUBE_DL}</button>
+                <button type="button" class="btn btn-sm btn-outline-danger py-1 px-2 d-inline-flex align-items-center btn-nube-del" data-id="${escapeHtml(f.id)}" data-name="${escapeHtml(f.name)}" title="Eliminar">${SVG_NUBE_TRASH}</button>
               </div>
             </div>
           `;

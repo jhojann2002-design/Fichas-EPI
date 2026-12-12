@@ -114,7 +114,8 @@
 
     <!-- Mi Nube (Archivos e Impresión entre celular y PC) -->
     <button type="button" id="btnMiNubeHeader" class="btn-mi-nube d-flex align-items-center gap-1" onclick="window.abrirMiNubeDrive?.()" title="Mi Nube: subir e imprimir archivos entre celular y PC">
-      <span>☁️</span><span class="d-none d-lg-inline">Mi Nube</span>
+      <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"></path></svg>
+      <span class="d-none d-lg-inline">Mi Nube</span>
     </button>
     
     <!-- Limpiar (Solo icono en móvil, texto completo en PC) -->
@@ -156,7 +157,7 @@
 
     <!-- Botón Mi Nube (Google Drive 5TB) -->
     <button type="button" id="btnMiNubeMenu" class="btn-apple w-100" style="background-color: var(--apple-input-bg); color: var(--apple-text); border: 1px solid var(--apple-border); display: flex; align-items: center; justify-content: center; gap: 8px; padding: 12px 14px; font-weight: 600; box-shadow: none;" onclick="window.abrirMiNubeDrive?.()">
-      <span>☁️</span>
+      <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"></path></svg>
       <span>Mi Nube (Archivos / Imprimir)</span>
     </button>
 
@@ -502,7 +503,7 @@
               <div class="col-6 col-md-4 ocultar-en-sppat" id="col_medico_tratante">
                 <div class="d-flex justify-content-between align-items-center mb-1">
                   <label class="mb-0" for="medico_tratante">Médico Tratante:</label>
-                  <button type="button" class="btn btn-link p-0 text-decoration-none" style="font-size: 0.74rem;" onclick="window.abrirGestionMedicos()">👨‍⚕️ Gestionar</button>
+                  <button type="button" class="btn btn-link p-0 text-decoration-none d-inline-flex align-items-center gap-1" style="font-size: 0.74rem;" onclick="window.abrirGestionMedicos()"><svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M22 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>Gestionar</button>
                 </div>
                 <input type="text" id="medico_tratante" class="form-control save-state" autocomplete="off" oninput="const resp = document.getElementById('tb_responsable'); if(resp) { resp.value = this.value; resp.dispatchEvent(new Event('input', {bubbles:true})); }">
                 <div id="epi_medicos_sugeridos" class="medicos-sugeridos-bar mt-1"></div>
@@ -1694,7 +1695,7 @@
           <!-- Médico Responsable Universal (008 / 012A) -->
           <div class="p-3 p-md-4 sppat-subcard">
             <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
-              <strong class="text-primary" style="font-size: 0.9rem;">👨‍⚕️ Médico Responsable</strong>
+              <strong class="text-primary d-inline-flex align-items-center gap-2" style="font-size: 0.9rem;"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>Médico Responsable</strong>
               <button type="button" class="btn btn-sm btn-outline-primary py-1 px-3" style="font-size: 0.78rem; border-radius: 999px;" onclick="window.abrirGestionMedicos()">Gestionar Médicos</button>
             </div>
             <div id="sppat_medicos_sugeridos" class="medicos-sugeridos-bar mb-3"></div>
@@ -2720,7 +2721,7 @@
           <div class="p-3 mb-3 rounded-3" style="background: var(--apple-subcard-bg); border: 1px solid var(--apple-border);">
             <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
               <div class="fw-bold epicrisis-label" style="font-size: 0.85rem;">Médico Tratante Principal:</div>
-              <button type="button" class="btn btn-sm btn-outline-primary py-0 px-2" style="font-size: 0.74rem; border-radius: 999px;" onclick="window.abrirGestionMedicos()">👨‍⚕️ Ver / Gestionar Médicos</button>
+              <button type="button" class="btn btn-sm btn-outline-primary py-0 px-2 d-inline-flex align-items-center gap-1" style="font-size: 0.74rem; border-radius: 999px;" onclick="window.abrirGestionMedicos()"><svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M22 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>Ver / Gestionar Médicos</button>
             </div>
             <div id="epicrisis_medicos_sugeridos" class="medicos-sugeridos-bar mb-2"></div>
             <div class="row g-2 mb-2">
