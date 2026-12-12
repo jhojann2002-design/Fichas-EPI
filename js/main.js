@@ -333,16 +333,21 @@ document.addEventListener('DOMContentLoaded', () => {
     tablaContactos.addEventListener('mousedown', checkTablaFn); tablaContactos.addEventListener('touchend', checkTablaFn, {passive: false});
   }
 
-  // ACORDEÓN SCROLL
-  const accordionContainer = document.getElementById('accordionFicha');
-  if (accordionContainer) {
-    accordionContainer.addEventListener('shown.bs.collapse', function (e) {
-      if (!e.target.classList.contains('accordion-collapse')) return; 
-      const header = document.querySelector('.glass-header'); const element = e.target.parentElement;
-      const headerOffset = header ? header.offsetHeight : 0; const rect = element.getBoundingClientRect();
+  // ACORDEÓN SCROLL (Ficha EPI y SPPAT)
+  const registrarScrollAcordeon = (id) => {
+    const container = document.getElementById(id);
+    if (!container) return;
+    container.addEventListener('shown.bs.collapse', function (e) {
+      if (!e.target.classList.contains('accordion-collapse')) return;
+      const header = document.querySelector('.glass-header');
+      const element = e.target.parentElement;
+      const headerOffset = header ? header.offsetHeight : 0;
+      const rect = element.getBoundingClientRect();
       window.scrollBy({ top: rect.top - headerOffset - 15, behavior: 'smooth' });
     });
-  }
+  };
+  registrarScrollAcordeon('accordionFicha');
+  registrarScrollAcordeon('accordionSppat');
 
   // EVENTOS SUELTOS DE INPUTS DEPENDIENTES
   const sec5 = document.getElementById('sec5');
@@ -1627,6 +1632,7 @@ export function seleccionarIndicacionAltaSppat(texto) {
 export function alternarEpicrisisSppat(activo, manual = false) {
   const chk = document.getElementById('sppat_incluir_epicrisis');
   const bloque = document.getElementById('bloqueCamposEpicrisisSppat');
+  const avisoOff = document.getElementById('avisoEpicrisisOffSppat');
   const badge = document.getElementById('badgeSppatTipo');
   const lbl = document.getElementById('lblSwitchEpicrisisSppat');
   const on = Boolean(activo);
@@ -1636,11 +1642,20 @@ export function alternarEpicrisisSppat(activo, manual = false) {
     if (manual) chk.dataset.editadoManual = '1';
   }
   if (bloque) bloque.style.display = on ? 'block' : 'none';
+  if (avisoOff) avisoOff.style.display = on ? 'none' : 'block';
   if (lbl) lbl.textContent = on ? 'Incluir Epicrisis (Sí)' : 'Incluir Epicrisis (No)';
   if (badge) {
     badge.textContent = on
       ? 'Expediente SPPAT + Epicrisis (006)'
       : 'Expediente SPPAT (Emergencia)';
+  }
+  if (manual && typeof bootstrap !== 'undefined' && bootstrap.Collapse) {
+    const colEl = document.getElementById('collapseSppatEpicrisis');
+    if (colEl) {
+      const inst = bootstrap.Collapse.getOrCreateInstance(colEl, { toggle: false });
+      if (on) inst.show();
+      else inst.hide();
+    }
   }
 }
 

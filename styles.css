@@ -1624,14 +1624,82 @@ body[data-modo="epi"] .app-container {
 }
 
 /* ========================================================
-   SPPAT ACORDEÓN POR FORMULARIOS, TABLA 008-N Y CHIPS RX
+   SPPAT ACORDEÓN POR FORMULARIOS, PALETA ROJO/NARANJA Y ESPACIADO
    ======================================================== */
+body[data-modo="sppat"] .text-primary {
+  color: #ff453a !important;
+}
+
+body[data-modo="sppat"] .bg-primary,
+body[data-modo="sppat"] .badge.bg-primary {
+  background-color: #ff453a !important;
+}
+
+body[data-modo="sppat"] .btn-primary {
+  background-color: #ff453a !important;
+  border-color: #ff453a !important;
+}
+
+body[data-modo="sppat"] .btn-outline-primary {
+  color: #ff453a !important;
+  border-color: #ff453a !important;
+}
+
+body[data-modo="sppat"] .btn-outline-primary:hover {
+  background-color: #ff453a !important;
+  color: #ffffff !important;
+}
+
+body[data-modo="sppat"] .btn-apple:not(.btn-apple-danger):not(.btn-apple-excel) {
+  background: linear-gradient(135deg, #ff453a, #ff7a00) !important;
+  border-color: #ff453a !important;
+  box-shadow: 0 6px 18px rgba(255, 69, 58, 0.28) !important;
+}
+
+body[data-modo="sppat"] .form-control:focus,
+body[data-modo="sppat"] .form-select:focus {
+  border-color: #ff453a !important;
+  box-shadow: 0 0 0 4px rgba(255, 69, 58, 0.18) !important;
+}
+
+body[data-modo="sppat"] .form-check-input:checked {
+  background-color: #ff453a !important;
+}
+
+body[data-modo="sppat"] .sppat-subcard .btn-check:checked + label.btn {
+  background: linear-gradient(135deg, #ff453a, #ff7a00) !important;
+  box-shadow: 0 2px 8px rgba(255, 69, 58, 0.35) !important;
+}
+
+body[data-modo="sppat"] .btn-chip-rx.active {
+  background: #ff453a !important;
+  border-color: #ff453a !important;
+  box-shadow: 0 2px 8px rgba(255, 69, 58, 0.35) !important;
+}
+
+body[data-modo="sppat"] .btn-chip-rx:hover {
+  border-color: #ff9500 !important;
+  color: #ff9500 !important;
+  background: rgba(255, 149, 0, 0.12) !important;
+}
+
+body[data-modo="sppat"] .medico-chip-sugerido {
+  background: rgba(255, 149, 0, 0.14) !important;
+  color: #ff9500 !important;
+  border-color: rgba(255, 149, 0, 0.35) !important;
+}
+
+body[data-modo="sppat"] .medico-chip-sugerido:hover {
+  background: #ff9500 !important;
+  color: #ffffff !important;
+}
+
 #accordionSppat .accordion-item {
   border: 1px solid var(--apple-border) !important;
-  border-radius: 16px !important;
+  border-radius: 18px !important;
   background-color: var(--apple-card) !important;
-  margin-bottom: 14px;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.03);
+  margin-bottom: 18px;
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.03);
   overflow: visible !important;
 }
 
@@ -1641,33 +1709,73 @@ body[data-modo="epi"] .app-container {
   overflow: visible !important;
 }
 
+#accordionSppat .accordion-button {
+  padding: 18px 22px;
+  font-size: 1.02rem;
+}
+
 #accordionSppat .accordion-button.collapsed {
-  border-radius: 16px !important;
+  border-radius: 18px !important;
   background: transparent !important;
   color: var(--apple-text) !important;
   font-weight: 600;
-  gap: 10px;
+  gap: 12px;
 }
 
 #accordionSppat .accordion-button:not(.collapsed) {
-  border-radius: 16px 16px 0 0 !important;
+  border-radius: 18px 18px 0 0 !important;
+  background: rgba(255, 69, 58, 0.1) !important;
+  color: #ff453a !important;
   font-weight: 600;
-  gap: 10px;
+  gap: 12px;
 }
 
 #accordionSppat .accordion-button:focus {
   box-shadow: none;
 }
 
-.sppat-form-pill {
-  font-size: 0.71rem;
-  font-weight: 700;
-  padding: 3px 9px;
+#accordionSppat .accordion-body {
+  padding: 22px 24px 26px !important;
+}
+
+.sppat-epi-header-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  flex-wrap: wrap;
+}
+
+.sppat-epi-header-wrap .accordion-button {
+  flex: 1 1 auto;
+  width: auto !important;
+}
+
+.sppat-epi-ext-switch {
+  padding: 6px 14px;
+  margin-right: 12px;
   border-radius: 999px;
-  background: var(--apple-blue-tint, rgba(0, 113, 227, 0.12));
-  color: var(--apple-blue, #0071e3);
+  background: var(--apple-subcard-bg);
+  border: 1px solid var(--apple-border);
+  flex-shrink: 0;
+}
+
+.sppat-form-pill {
+  font-size: 0.74rem;
+  font-weight: 700;
+  padding: 4px 11px;
+  border-radius: 999px;
+  background: rgba(255, 69, 58, 0.14);
+  color: #ff453a;
+  border: 1px solid rgba(255, 69, 58, 0.28);
   letter-spacing: 0.02em;
   flex-shrink: 0;
+}
+
+#contenedorSppat label {
+  font-size: 0.84rem !important;
+  margin-bottom: 6px;
 }
 
 .sppat-tt-row {
