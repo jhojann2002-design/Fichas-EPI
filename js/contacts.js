@@ -280,7 +280,9 @@ export function sincronizarContactoRepresentante({ activo, nombre, relacion, par
   const selLugar = repRow.querySelector('.c-lugar');
   if (selLugar) selLugar.value = 'CASA';
 
-  if (repRow.dataset.repRelSource !== relKey) {
+  const pacienteSexo = document.getElementById('sexo')?.value || '';
+  const expectedRelSource = relKey === 'ESPOSO/A' ? `${relKey}_${pacienteSexo}` : relKey;
+  if (repRow.dataset.repRelSource !== expectedRelSource) {
     const selSexo = repRow.querySelector('.c-sexo');
     if (selSexo) {
       selSexo.value = sexo;
@@ -288,7 +290,7 @@ export function sincronizarContactoRepresentante({ activo, nombre, relacion, par
     }
     const selRel = repRow.querySelector('.c-relacion');
     if (selRel) selRel.value = relOpt;
-    repRow.dataset.repRelSource = relKey;
+    repRow.dataset.repRelSource = expectedRelSource;
   }
 
   if (inpNom) updSummary(inpNom);

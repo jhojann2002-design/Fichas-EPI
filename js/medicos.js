@@ -91,6 +91,15 @@ export function limpiarPrefijoMedico(nombre = '') {
     .trim();
 }
 
+function escapeHtmlMed(str = '') {
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 export function normalizarEstablecimientoSlug(establecimiento = '') {
   const norm = normalizarTextoSinTildes(establecimiento);
   if (!norm) return '';
@@ -472,9 +481,6 @@ export function registrarOActualizarMedico(medico, opciones = {}) {
     index = lista.findIndex(m =>
       m.cedula === cedula && (!estabSlug || normalizarEstablecimientoSlug(m.establecimiento) === estabSlug)
     );
-    if (index < 0) {
-      index = lista.findIndex(m => m.cedula === cedula);
-    }
   }
   if (index < 0 && nomKeyBuscado) {
     index = lista.findIndex(m =>
@@ -487,10 +493,11 @@ export function registrarOActualizarMedico(medico, opciones = {}) {
   const cedFinal = cedula || (esEdicionManual ? '' : (previo.cedula || ''));
   const regFinal = String(medico.registroMsp || cedFinal || previo.registroMsp || '').trim();
   const espProvided = String(medico.especialidad || medico.cargo || '').trim().toUpperCase();
+  const scopedCedId = cedFinal ? (estabSlug ? `${estabSlug}__${cedFinal}` : cedFinal) : '';
 
   const candidato = normalizarRegistroMedico({
     ...previo,
-    id: cedFinal || previo.id || `med_${estabSlug || 'GEN'}_${nomKeyBuscado.replace(/[^A-Z0-9]+/g, '_') || Date.now()}`,
+    id: previo.id || scopedCedId || `med_${estabSlug || 'GEN'}_${nomKeyBuscado.replace(/[^A-Z0-9]+/g, '_') || Date.now()}`,
     nombreCompleto: nombreRaw || previo.nombreCompleto,
     primerNombre: pNomInput || (esEdicionManual ? '' : previo.primerNombre),
     segundoNombre: sNomInput || (esEdicionManual ? '' : previo.segundoNombre),
@@ -570,7 +577,16 @@ export function registrarMedicoAlExportar(medico, opts = {}) {
 export function eliminarMedico(idOCedula, opciones = {}) {
   if (!idOCedula) return false;
   const lista = readAllMedicosRaw();
-  const idx = lista.findIndex(m => m.id === idOCedula || (m.cedula && m.cedula === idOCedula));
+  const estabSlug = normalizarEstablecimientoSlug(opciones.establecimiento || obtenerEstablecimientoActivo() || '');
+  let idx = lista.findIndex(m => m.id === idOCedula);
+  if (idx < 0) {
+    idx = lista.findIndex(m =>
+      m.cedula && m.cedula === idOCedula && (!estabSlug || normalizarEstablecimientoSlug(m.establecimiento) === estabSlug)
+    );
+  }
+  if (idx < 0) {
+    idx = lista.findIndex(m => m.cedula && m.cedula === idOCedula);
+  }
   if (idx < 0) return false;
 
   const target = lista[idx];
@@ -752,8 +768,11 @@ export function actualizarDatalistMedicos(establecimiento = null) {
   const estab = establecimiento !== null ? establecimiento : (obtenerEstablecimientoActivo() || null);
   const medicos = obtenerMedicos(estab);
   datalist.innerHTML = medicos.map(m => {
-    const label = `${m.nombreCompleto} - C.I: ${m.cedula || 'S/N'} (${m.especialidad || 'MÉDICO'})`;
-    return `<option value="${m.nombreCompleto}" data-cedula="${m.cedula}" data-esp="${m.especialidad}">${label}</option>`;
+    const safeNombre = escapeHtmlMed(m.nombreCompleto || '');
+    const safeCed = escapeHtmlMed(m.cedula || '');
+    const safeEsp = escapeHtmlMed(m.especialidad || 'MÉDICO');
+    const label = `${safeNombre} - C.I: ${safeCed || 'S/N'} (${safeEsp})`;
+    return `<option value="${safeNombre}" data-cedula="${safeCed}" data-esp="${safeEsp}">${label}</option>`;
   }).join('');
 }
 

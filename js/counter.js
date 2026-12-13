@@ -2,6 +2,27 @@
 import { API_URL } from './constants.js';
 
 const STORAGE_KEY_STATS = 'fichas_contador_stats';
+let _syncEnCurso = false;
+
+function escapeHtml(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function normalizarInstitucion(raw) {
+  const val = String(raw || '').trim().toUpperCase();
+  if (!val) return 'IESS';
+  if (val.includes('IESS')) return 'IESS';
+  if (val.includes('MSP') || val.includes('MINISTERIO')) return 'MSP';
+  if (val.includes('ISSFA')) return 'ISSFA';
+  if (val.includes('ISSPOL')) return 'ISSPOL';
+  if (val.includes('PRIV') || val.includes('OTR')) return 'PRIVADO / OTROS';
+  return val;
+}
 
 function getFechaHoyISO() {
   const d = new Date();
@@ -38,8 +59,11 @@ export function obtenerEstadisticasLocales() {
       total: 0,
       hoy: { fecha: hoyISO, cantidad: 0 },
       porModo: { epi: 0, sppat: 0, epicrisis: 0 },
+      porSubtipo: { epi: 0, tb: 0 },
       porFormato: { pdf: 0, excel: 0 },
+      porInstitucion: {},
       porEstablecimiento: {},
+      porEstablecimientoDetalle: {},
       historial: [],
       pendientesSync: []
     };
@@ -57,12 +81,22 @@ export function obtenerEstadisticasLocales() {
   stats.porModo.sppat = stats.porModo.sppat || 0;
   stats.porModo.epicrisis = stats.porModo.epicrisis || 0;
 
+  if (!stats.porSubtipo || typeof stats.porSubtipo !== 'object') stats.porSubtipo = { epi: stats.porModo.epi, tb: 0 };
+  stats.porSubtipo.epi = stats.porSubtipo.epi || 0;
+  stats.porSubtipo.tb = stats.porSubtipo.tb || 0;
+
   if (!stats.porFormato || typeof stats.porFormato !== 'object') stats.porFormato = { pdf: 0, excel: 0 };
   stats.porFormato.pdf = stats.porFormato.pdf || 0;
   stats.porFormato.excel = stats.porFormato.excel || 0;
 
+  if (!stats.porInstitucion || typeof stats.porInstitucion !== 'object') {
+    stats.porInstitucion = {};
+  }
   if (!stats.porEstablecimiento || typeof stats.porEstablecimiento !== 'object') {
     stats.porEstablecimiento = {};
+  }
+  if (!stats.porEstablecimientoDetalle || typeof stats.porEstablecimientoDetalle !== 'object') {
+    stats.porEstablecimientoDetalle = {};
   }
   if (!Array.isArray(stats.historial)) stats.historial = [];
   if (!Array.isArray(stats.pendientesSync)) stats.pendientesSync = [];
@@ -83,22 +117,30 @@ export function guardarEstadisticasLocales(stats) {
 export function registrarFichaGenerada(datos = {}) {
   const stats = obtenerEstadisticasLocales();
   const modo = (datos.modo || 'epi').toLowerCase();
+  const subtipoRaw = (datos.subtipo || '').toLowerCase();
+  const esTb = modo === 'tb' || (modo === 'epi' && subtipoRaw === 'tb');
   const formato = (datos.formato || 'pdf').toLowerCase();
   const est = (datos.establecimiento || 'HOSPITAL GENERAL PORTOVIEJO').trim().toUpperCase();
   const paciente = (datos.paciente || 'PACIENTE').trim().toUpperCase();
   const cedula = (datos.cedula || '').trim();
   const diagnostico = (datos.diagnostico || '').trim();
-  const institucion = (datos.institucion || 'IESS').trim();
+  const institucion = normalizarInstitucion(datos.institucion || 'IESS');
   const medico = (datos.medico || '').trim();
 
   // 1. Incrementar conteo total y del día
   stats.total = (stats.total || 0) + 1;
   stats.hoy.cantidad = (stats.hoy.cantidad || 0) + 1;
 
-  // 2. Desglose por modo
-  if (modo === 'sppat') stats.porModo.sppat = (stats.porModo.sppat || 0) + 1;
-  else if (modo === 'epicrisis') stats.porModo.epicrisis = (stats.porModo.epicrisis || 0) + 1;
-  else stats.porModo.epi = (stats.porModo.epi || 0) + 1;
+  // 2. Desglose por modo y subtipo (EPI vs TB)
+  if (modo === 'sppat') {
+    stats.porModo.sppat = (stats.porModo.sppat || 0) + 1;
+  } else if (modo === 'epicrisis') {
+    stats.porModo.epicrisis = (stats.porModo.epicrisis || 0) + 1;
+  } else {
+    stats.porModo.epi = (stats.porModo.epi || 0) + 1;
+    if (esTb) stats.porSubtipo.tb = (stats.porSubtipo.tb || 0) + 1;
+    else stats.porSubtipo.epi = (stats.porSubtipo.epi || 0) + 1;
+  }
 
   // 3. Desglose por formato
   if (formato === 'excel' || formato === 'xlsx') {
@@ -107,15 +149,27 @@ export function registrarFichaGenerada(datos = {}) {
     stats.porFormato.pdf = (stats.porFormato.pdf || 0) + 1;
   }
 
-  // 4. Desglose por establecimiento
+  // 4. Desglose por institución y establecimiento (con detalle por tipo de ficha)
+  stats.porInstitucion[institucion] = (stats.porInstitucion[institucion] || 0) + 1;
   stats.porEstablecimiento[est] = (stats.porEstablecimiento[est] || 0) + 1;
+
+  const det = stats.porEstablecimientoDetalle[est] || { total: 0, epi: 0, tb: 0, sppat: 0, epicrisis: 0, institucion };
+  det.total = (det.total || 0) + 1;
+  if (!det.institucion) det.institucion = institucion;
+  if (modo === 'sppat') det.sppat = (det.sppat || 0) + 1;
+  else if (modo === 'epicrisis') det.epicrisis = (det.epicrisis || 0) + 1;
+  else if (esTb) det.tb = (det.tb || 0) + 1;
+  else det.epi = (det.epi || 0) + 1;
+  stats.porEstablecimientoDetalle[est] = det;
 
   // 5. Historial reciente (máximo 50 entradas)
   const entry = {
     id: Date.now() + '_' + Math.random().toString(36).substring(2, 6),
     timestamp: new Date().toISOString(),
     fechaStr: getFechaHoraFormateada(),
-    modo,
+    modo: esTb ? 'tb' : modo,
+    subtipo: esTb ? 'tb' : modo,
+    institucion,
     formato: (formato === 'excel' || formato === 'xlsx') ? 'Excel' : 'PDF',
     paciente: paciente || 'PACIENTE',
     cedula: cedula || 'S/N',
@@ -150,7 +204,8 @@ export function registrarFichaGenerada(datos = {}) {
     establecimiento: est,
     institucion: institucion,
     medico_tratante: medico,
-    tipoDocumento: modo,
+    tipoDocumento: esTb ? 'tb' : modo,
+    subtipo: esTb ? 'tb' : modo,
     formato: formato,
     soloRegistroEstadistico: true
   };
@@ -195,30 +250,42 @@ function encolarPendiente(payload, statsRef) {
 }
 
 export async function sincronizarFichasPendientes() {
+  if (_syncEnCurso) return;
   if (typeof navigator !== 'undefined' && !navigator.onLine) return;
   if (!API_URL || API_URL.includes('PEGA_AQUI')) return;
 
   const stats = obtenerEstadisticasLocales();
   if (!stats.pendientesSync || stats.pendientesSync.length === 0) return;
 
+  _syncEnCurso = true;
   const pendientes = [...stats.pendientesSync];
   stats.pendientesSync = [];
   guardarEstadisticasLocales(stats);
 
-  for (let i = 0; i < pendientes.length; i++) {
-    try {
-      await fetch(API_URL, {
-        method: 'POST',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify(pendientes[i])
-      });
-    } catch (e) {
-      // Re-encolar los restantes si falla la conexión
-      const restantes = pendientes.slice(i);
-      stats.pendientesSync.push(...restantes);
-      guardarEstadisticasLocales(stats);
-      break;
+  try {
+    for (let i = 0; i < pendientes.length; i++) {
+      try {
+        const res = await fetch(API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify(pendientes[i])
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      } catch (e) {
+        // Re-leer estadísticas frescas para no perder registros generados durante la sincronización
+        const restantes = pendientes.slice(i);
+        const freshStats = obtenerEstadisticasLocales();
+        if (!Array.isArray(freshStats.pendientesSync)) freshStats.pendientesSync = [];
+        freshStats.pendientesSync.push(...restantes);
+        if (freshStats.pendientesSync.length > 100) {
+          freshStats.pendientesSync = freshStats.pendientesSync.slice(-100);
+        }
+        guardarEstadisticasLocales(freshStats);
+        break;
+      }
     }
+  } finally {
+    _syncEnCurso = false;
   }
 }
 
@@ -249,40 +316,102 @@ export function actualizarBadgesContador() {
   }
 }
 
+function renderizarListaEstablecimientos(porEstDetalle, porEstConteo) {
+  const mapa = {};
+  if (porEstConteo && typeof porEstConteo === 'object') {
+    Object.entries(porEstConteo).forEach(([k, v]) => {
+      const key = String(k || '').trim().toUpperCase() || 'NO ESPECIFICADO';
+      mapa[key] = { total: Number(v) || 0, epi: 0, tb: 0, sppat: 0, epicrisis: 0, institucion: '' };
+    });
+  }
+  if (porEstDetalle && typeof porEstDetalle === 'object') {
+    Object.entries(porEstDetalle).forEach(([k, det]) => {
+      const key = String(k || '').trim().toUpperCase() || 'NO ESPECIFICADO';
+      if (!det || typeof det !== 'object') return;
+      mapa[key] = {
+        total: Number(det.total) || ((mapa[key] && mapa[key].total) || 0),
+        epi: Number(det.epi) || 0,
+        tb: Number(det.tb) || 0,
+        sppat: Number(det.sppat) || 0,
+        epicrisis: Number(det.epicrisis) || 0,
+        institucion: det.institucion ? normalizarInstitucion(det.institucion) : ((mapa[key] && mapa[key].institucion) || '')
+      };
+    });
+  }
+  const entries = Object.entries(mapa).sort((a, b) => (b[1].total || 0) - (a[1].total || 0));
+  if (entries.length === 0) {
+    return `<div style="text-align: center; color: var(--apple-text-muted); padding: 12px; font-size: 0.82rem;">Aún no hay registros detallados por establecimiento.</div>`;
+  }
+  return entries.map(([nombre, info]) => {
+    const safeNombre = escapeHtml(nombre);
+    const chips = [];
+    if (info.institucion) chips.push(`<span style="background: rgba(175, 82, 222, 0.14); color: #af52de; padding: 1px 6px; border-radius: 999px; font-size: 0.68rem; font-weight: 700;">${escapeHtml(info.institucion)}</span>`);
+    if (info.epi > 0) chips.push(`<span style="font-size: 0.7rem; color: var(--apple-blue); font-weight: 600;">EPI: ${info.epi}</span>`);
+    if (info.tb > 0) chips.push(`<span style="font-size: 0.7rem; color: #0ea5e9; font-weight: 600;">TB: ${info.tb}</span>`);
+    if (info.sppat > 0) chips.push(`<span style="font-size: 0.7rem; color: #ff3b30; font-weight: 600;">SPPAT: ${info.sppat}</span>`);
+    if (info.epicrisis > 0) chips.push(`<span style="font-size: 0.7rem; color: #34c759; font-weight: 600;">006: ${info.epicrisis}</span>`);
+    const subHtml = chips.length > 0 ? `<div style="display: flex; flex-wrap: wrap; gap: 6px; margin-top: 3px;">${chips.join('')}</div>` : '';
+    return `
+      <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; padding: 7px 10px; border-bottom: 1px solid var(--apple-border); font-size: 0.82rem;">
+        <div style="min-width: 0; flex: 1;">
+          <div style="color: var(--apple-text); text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" title="${safeNombre}">🏥 ${safeNombre}</div>
+          ${subHtml}
+        </div>
+        <span style="font-weight: 700; color: var(--apple-blue); white-space: nowrap;">${Number(info.total || 0).toLocaleString()}</span>
+      </div>
+    `;
+  }).join('');
+}
+
+function renderizarListaInstituciones(porInstitucion) {
+  const entries = Object.entries(porInstitucion || {}).sort((a, b) => Number(b[1]) - Number(a[1]));
+  if (entries.length === 0) {
+    return `<div style="font-size: 0.78rem; color: var(--apple-text-muted);">Sin registros por institución aún.</div>`;
+  }
+  return entries.map(([inst, cant]) => `
+    <div style="display: flex; justify-content: space-between; font-size: 0.8rem; margin-bottom: 3px;">
+      <span style="color: var(--apple-text);">${escapeHtml(inst)}</span>
+      <b style="color: var(--apple-text);">${Number(cant || 0).toLocaleString()}</b>
+    </div>
+  `).join('');
+}
+
 export function mostrarModalEstadisticas() {
   const stats = obtenerEstadisticasLocales();
   const estaOnline = typeof navigator !== 'undefined' ? navigator.onLine : false;
 
-  // Renderizar filas de establecimientos
-  const estabEntries = Object.entries(stats.porEstablecimiento || {}).sort((a, b) => b[1] - a[1]);
-  let estabHtml = '';
-  if (estabEntries.length > 0) {
-    estabHtml = estabEntries.map(([nombre, cant]) => `
-      <div style="display: flex; justify-content: space-between; align-items: center; padding: 6px 10px; border-bottom: 1px solid var(--apple-border); font-size: 0.84rem;">
-        <span style="color: var(--apple-text); text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 280px;" title="${nombre}">🏥 ${nombre}</span>
-        <span style="font-weight: 700; color: var(--apple-blue); white-space: nowrap;">${cant}</span>
-      </div>
-    `).join('');
-  } else {
-    estabHtml = `<div style="text-align: center; color: var(--apple-text-muted); padding: 12px; font-size: 0.82rem;">Aún no hay registros detallados por establecimiento.</div>`;
-  }
+  const estabHtml = renderizarListaEstablecimientos(stats.porEstablecimientoDetalle, stats.porEstablecimiento);
+  const instHtml = renderizarListaInstituciones(stats.porInstitucion);
+  const epiIndCount = (stats.porSubtipo && (stats.porSubtipo.epi || stats.porSubtipo.tb))
+    ? (stats.porSubtipo.epi || 0)
+    : (stats.porModo.epi || 0);
+  const tbCount = stats.porSubtipo ? (stats.porSubtipo.tb || 0) : 0;
 
   // Renderizar historial reciente
   let historialHtml = '';
   if (stats.historial && stats.historial.length > 0) {
     historialHtml = stats.historial.slice(0, 10).map(h => {
-      const badgeClass = h.modo === 'epicrisis' ? 'bg-success' : (h.modo === 'sppat' ? 'bg-danger' : 'bg-primary');
-      const badgeModo = h.modo === 'epicrisis' ? 'EPICRISIS' : (h.modo === 'sppat' ? 'SPPAT' : 'EPI');
+      const modoLower = (h.modo || 'epi').toLowerCase();
+      const badgeClass = modoLower === 'epicrisis'
+        ? 'bg-success'
+        : (modoLower === 'sppat' ? 'bg-danger' : (modoLower === 'tb' ? 'bg-info' : 'bg-primary'));
+      const badgeModo = modoLower === 'epicrisis'
+        ? 'EPICRISIS'
+        : (modoLower === 'sppat' ? 'SPPAT' : (modoLower === 'tb' ? 'TB' : 'EPI'));
+      const safePac = escapeHtml(h.paciente || 'PACIENTE');
+      const safeCed = escapeHtml(h.cedula || 'S/N');
+      const safeFecha = escapeHtml(h.fechaStr || '');
+      const safeFmt = escapeHtml(h.formato || 'PDF');
       return `
         <tr style="border-bottom: 1px solid var(--apple-border); font-size: 0.8rem;">
-          <td style="padding: 6px 8px; white-space: nowrap; color: var(--apple-text-muted);">${h.fechaStr}</td>
+          <td style="padding: 6px 8px; white-space: nowrap; color: var(--apple-text-muted);">${safeFecha}</td>
           <td style="padding: 6px 8px; text-align: center;">
             <span class="badge ${badgeClass} text-white" style="font-size: 0.68rem; padding: 3px 6px;">${badgeModo}</span>
-            <span class="badge bg-secondary text-white ms-1" style="font-size: 0.65rem; padding: 3px 5px;">${h.formato}</span>
+            <span class="badge bg-secondary text-white ms-1" style="font-size: 0.65rem; padding: 3px 5px;">${safeFmt}</span>
           </td>
-          <td style="padding: 6px 8px; text-align: left; font-weight: 600; color: var(--apple-text); max-width: 170px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" title="${h.paciente}">
-            ${h.paciente}
-            <div style="font-weight: normal; font-size: 0.72rem; color: var(--apple-text-muted);">C.I. ${h.cedula}</div>
+          <td style="padding: 6px 8px; text-align: left; font-weight: 600; color: var(--apple-text); max-width: 170px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" title="${safePac}">
+            ${safePac}
+            <div style="font-weight: normal; font-size: 0.72rem; color: var(--apple-text-muted);">C.I. ${safeCed}</div>
           </td>
         </tr>
       `;
@@ -304,11 +433,19 @@ export function mostrarModalEstadisticas() {
     : '';
 
   const modalHtml = `
+    <style>
+      .stats-summary-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 14px; }
+      .stats-two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+      @media (max-width: 520px) {
+        .stats-summary-grid { grid-template-columns: 1fr; }
+        .stats-two-col { grid-template-columns: 1fr; }
+      }
+    </style>
     <div style="text-align: left; color: var(--apple-text); font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;">
       ${bannerPendientes}
 
       <!-- TARJETAS PRINCIPALES DE RESUMEN -->
-      <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 16px;">
+      <div class="stats-summary-grid">
         <div style="background: var(--apple-subcard-bg); border: 1px solid var(--apple-border); border-radius: 12px; padding: 12px 10px; text-align: center;">
           <div style="font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.5px; color: var(--apple-text-muted); font-weight: 700;">Total Local</div>
           <div style="font-size: 1.6rem; font-weight: 800; color: var(--apple-blue); line-height: 1.1; margin-top: 4px;">${stats.total.toLocaleString()}</div>
@@ -330,15 +467,19 @@ export function mostrarModalEstadisticas() {
         </div>
       </div>
 
-      <!-- DESGLOSE POR MODOS Y FORMATOS -->
-      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 16px;">
+      <!-- DESGLOSE LOCAL POR MODOS, INSTITUCIONES Y FORMATOS -->
+      <div class="stats-two-col">
         <div style="background: var(--apple-subcard-bg); border: 1px solid var(--apple-border); border-radius: 10px; padding: 10px 12px;">
-          <div style="font-size: 0.75rem; font-weight: 700; color: var(--apple-text-muted); text-transform: uppercase; margin-bottom: 6px;">Por Formulario</div>
-          <div style="display: flex; justify-content: space-between; font-size: 0.82rem; margin-bottom: 4px;">
-            <span>🩺 Fichas EPI / TB:</span>
-            <b style="color: var(--apple-blue);">${stats.porModo.epi}</b>
+          <div style="font-size: 0.75rem; font-weight: 700; color: var(--apple-text-muted); text-transform: uppercase; margin-bottom: 6px;">Por Formulario (Local)</div>
+          <div style="display: flex; justify-content: space-between; font-size: 0.82rem; margin-bottom: 3px;">
+            <span>🩺 Fichas EPI Individual:</span>
+            <b style="color: var(--apple-blue);">${epiIndCount}</b>
           </div>
-          <div style="display: flex; justify-content: space-between; font-size: 0.82rem; margin-bottom: 4px;">
+          <div style="display: flex; justify-content: space-between; font-size: 0.82rem; margin-bottom: 3px;">
+            <span>🫁 Tuberculosis (TB):</span>
+            <b style="color: #0ea5e9;">${tbCount}</b>
+          </div>
+          <div style="display: flex; justify-content: space-between; font-size: 0.82rem; margin-bottom: 3px;">
             <span>🚗 Expediente SPPAT:</span>
             <b style="color: #ff3b30;">${stats.porModo.sppat}</b>
           </div>
@@ -349,22 +490,29 @@ export function mostrarModalEstadisticas() {
         </div>
 
         <div style="background: var(--apple-subcard-bg); border: 1px solid var(--apple-border); border-radius: 10px; padding: 10px 12px;">
-          <div style="font-size: 0.75rem; font-weight: 700; color: var(--apple-text-muted); text-transform: uppercase; margin-bottom: 6px;">Por Formato</div>
-          <div style="display: flex; justify-content: space-between; font-size: 0.82rem; margin-bottom: 4px;">
-            <span>📄 Documentos PDF:</span>
-            <b style="color: var(--apple-text);">${stats.porFormato.pdf}</b>
-          </div>
-          <div style="display: flex; justify-content: space-between; font-size: 0.82rem;">
-            <span>📊 Hojas Excel:</span>
-            <b style="color: var(--apple-text);">${stats.porFormato.excel}</b>
+          <div style="font-size: 0.75rem; font-weight: 700; color: var(--apple-text-muted); text-transform: uppercase; margin-bottom: 6px;">Por Institución y Formato</div>
+          ${instHtml}
+          <div style="border-top: 1px dashed var(--apple-border); margin-top: 6px; padding-top: 5px; display: flex; justify-content: space-between; font-size: 0.78rem; color: var(--apple-text-muted);">
+            <span>📄 PDF: <b style="color: var(--apple-text);">${stats.porFormato.pdf}</b></span>
+            <span>📊 Excel: <b style="color: var(--apple-text);">${stats.porFormato.excel}</b></span>
           </div>
         </div>
       </div>
 
-      <!-- DESGLOSE POR ESTABLECIMIENTO -->
+      <!-- DESGLOSE GLOBAL DE LA NUBE (TODAS LAS UNIDADES) -->
       <div style="margin-bottom: 14px;">
-        <div style="font-size: 0.78rem; font-weight: 700; color: var(--apple-text-muted); text-transform: uppercase; margin-bottom: 6px; letter-spacing: 0.5px;">Establecimientos de Salud</div>
-        <div style="max-height: 130px; overflow-y: auto; background: var(--apple-subcard-bg); border-radius: 10px; border: 1px solid var(--apple-border);">
+        <div style="font-size: 0.78rem; font-weight: 700; color: #af52de; text-transform: uppercase; margin-bottom: 6px; letter-spacing: 0.5px;">🌐 Desglose Global (Hospitales e Instituciones)</div>
+        <div id="statsGlobalPanel" style="max-height: 170px; overflow-y: auto; background: var(--apple-subcard-bg); border-radius: 10px; border: 1px solid var(--apple-border); padding: 8px 10px;">
+          <div style="font-size: 0.8rem; color: var(--apple-text-muted); text-align: center; padding: 6px;">
+            ${estaOnline ? 'Consultando datos globales de Google Sheets...' : 'Conéctate a internet para ver el desglose global de todas las unidades.'}
+          </div>
+        </div>
+      </div>
+
+      <!-- DESGLOSE LOCAL POR ESTABLECIMIENTO -->
+      <div style="margin-bottom: 14px;">
+        <div style="font-size: 0.78rem; font-weight: 700; color: var(--apple-text-muted); text-transform: uppercase; margin-bottom: 6px; letter-spacing: 0.5px;">Establecimientos en este Equipo</div>
+        <div style="max-height: 140px; overflow-y: auto; background: var(--apple-subcard-bg); border-radius: 10px; border: 1px solid var(--apple-border);">
           ${estabHtml}
         </div>
       </div>
@@ -375,7 +523,7 @@ export function mostrarModalEstadisticas() {
           <span style="font-size: 0.78rem; font-weight: 700; color: var(--apple-text-muted); text-transform: uppercase; letter-spacing: 0.5px;">Últimas Fichas Generadas</span>
           ${statusConexion}
         </div>
-        <div style="max-height: 180px; overflow-y: auto; background: var(--apple-subcard-bg); border-radius: 10px; border: 1px solid var(--apple-border);">
+        <div style="max-height: 170px; overflow-y: auto; background: var(--apple-subcard-bg); border-radius: 10px; border: 1px solid var(--apple-border);">
           <table style="width: 100%; border-collapse: collapse;">
             <tbody>
               ${historialHtml}
@@ -390,7 +538,7 @@ export function mostrarModalEstadisticas() {
     Swal.fire({
       title: '📊 Estadísticas de Fichas',
       html: modalHtml,
-      width: '620px',
+      width: '660px',
       showCloseButton: true,
       confirmButtonText: 'Entendido',
       confirmButtonColor: 'var(--apple-blue)',
@@ -403,12 +551,45 @@ export function mostrarModalEstadisticas() {
               const el = document.getElementById('lblStatsGlobalNube');
               if (el) {
                 const totalG = data.totalGlobal !== undefined ? data.totalGlobal : stats.total;
-                el.textContent = totalG.toLocaleString();
+                el.textContent = Number(totalG || 0).toLocaleString();
+              }
+              const panel = document.getElementById('statsGlobalPanel');
+              if (panel && data && typeof data === 'object') {
+                const bloques = [];
+                if (data.porModo && typeof data.porModo === 'object') {
+                  const m = data.porModo;
+                  bloques.push(`
+                    <div style="display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; padding-bottom: 6px; border-bottom: 1px solid var(--apple-border); font-size: 0.78rem;">
+                      <span><b>EPI:</b> ${Number(m.epi || 0).toLocaleString()}</span>
+                      <span><b>TB:</b> ${Number(m.tb || 0).toLocaleString()}</span>
+                      <span><b>SPPAT:</b> ${Number(m.sppat || 0).toLocaleString()}</span>
+                      <span><b>Epicrisis:</b> ${Number(m.epicrisis || 0).toLocaleString()}</span>
+                    </div>
+                  `);
+                }
+                if (data.porInstitucion && typeof data.porInstitucion === 'object' && Object.keys(data.porInstitucion).length > 0) {
+                  const instBadges = Object.entries(data.porInstitucion)
+                    .sort((a, b) => Number(b[1]) - Number(a[1]))
+                    .map(([inst, cant]) => `<span style="background: rgba(175, 82, 222, 0.14); color: #af52de; padding: 2px 8px; border-radius: 999px; font-size: 0.74rem; font-weight: 700;">${escapeHtml(inst)}: ${Number(cant || 0).toLocaleString()}</span>`)
+                    .join('');
+                  bloques.push(`<div style="display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px;">${instBadges}</div>`);
+                }
+                if ((data.porEstablecimientoDetalle && Object.keys(data.porEstablecimientoDetalle).length > 0) ||
+                    (data.porEstablecimiento && Object.keys(data.porEstablecimiento).length > 0)) {
+                  bloques.push(renderizarListaEstablecimientos(data.porEstablecimientoDetalle, data.porEstablecimiento));
+                }
+                if (bloques.length > 0) {
+                  panel.innerHTML = bloques.join('');
+                } else {
+                  panel.innerHTML = `<div style="font-size: 0.78rem; color: var(--apple-text-muted); text-align: center;">Sin desglose global disponible en Google Sheets aún.</div>`;
+                }
               }
             })
             .catch(() => {
               const el = document.getElementById('lblStatsGlobalNube');
               if (el) el.textContent = 'Local';
+              const panel = document.getElementById('statsGlobalPanel');
+              if (panel) panel.innerHTML = `<div style="font-size: 0.78rem; color: var(--apple-text-muted); text-align: center;">No se pudo conectar con Google Sheets en este momento.</div>`;
             });
         }
       }

@@ -1,6 +1,15 @@
 // js/epiUtils.js
 // Utilidades compartidas y caché en memoria de plantillas para exportación EPI (PDF y Excel)
 
+export function obtenerFechaLocalISO(d = new Date()) {
+  const fecha = d instanceof Date ? d : new Date(d);
+  if (isNaN(fecha.getTime())) return '';
+  const y = fecha.getFullYear();
+  const m = String(fecha.getMonth() + 1).padStart(2, '0');
+  const day = String(fecha.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
 export function calcularSemanaEpidemiologica(fechaStr) {
   if (!fechaStr) return '';
   const partes = String(fechaStr).split('-');
@@ -45,6 +54,40 @@ export function splitDireccion(dir, maxChars = 45) {
   return { l1, l2 };
 }
 
+export function sanitizePdfText(val) {
+  return String(val ?? '')
+    .replace(/[\r\n\t]+/g, ' ')
+    .replace(/[\u2013\u2014]/g, '-')
+    .replace(/[\u2018\u2019]/g, "'")
+    .replace(/[\u201C\u201D]/g, '"')
+    .replace(/[^\x20-\x7E\xA0-\xFF]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+export function calcularEdadExacta(fechaNacStr, fechaRefStr) {
+  if (!fechaNacStr) return { anos: '', meses: '', dias: '' };
+  const nac = new Date(String(fechaNacStr).trim() + 'T12:00:00');
+  const refStr = String(fechaRefStr || '').trim() || obtenerFechaLocalISO();
+  const ref = new Date(refStr + 'T12:00:00');
+  if (isNaN(nac.getTime()) || isNaN(ref.getTime()) || ref < nac) {
+    return { anos: '', meses: '', dias: '' };
+  }
+  let a = ref.getFullYear() - nac.getFullYear();
+  let m = ref.getMonth() - nac.getMonth();
+  let d = ref.getDate() - nac.getDate();
+  if (d < 0) {
+    m--;
+    d += new Date(ref.getFullYear(), ref.getMonth(), 0).getDate();
+  }
+  if (m < 0) { a--; m += 12; }
+  return {
+    anos: String(Math.max(0, a)),
+    meses: String(Math.max(0, m)),
+    dias: String(Math.max(0, d))
+  };
+}
+
 export function dividirTextoPorPalabras(texto, numLineas, maxCharsPorLinea) {
   const limpio = String(texto || '').trim().toUpperCase().replace(/\s+/g, ' ');
   if (!limpio) return [];
@@ -56,17 +99,14 @@ export function dividirTextoPorPalabras(texto, numLineas, maxCharsPorLinea) {
     const pal = palabras[i];
     const candidato = actual ? `${actual} ${pal}` : pal;
     if (candidato.length <= maxCharsPorLinea || !actual) {
-      actual = candidato;
+      actual = candidato.slice(0, maxCharsPorLinea);
     } else {
-      if (lineas.length < numLineas - 1) {
-        lineas.push(actual);
-        actual = pal;
-      } else {
-        actual = candidato;
-      }
+      lineas.push(actual);
+      if (lineas.length >= numLineas) return lineas.slice(0, numLineas);
+      actual = pal.slice(0, maxCharsPorLinea);
     }
   }
-  if (actual) lineas.push(actual);
+  if (actual && lineas.length < numLineas) lineas.push(actual);
   return lineas.slice(0, numLineas);
 }
 
@@ -267,24 +307,7 @@ export function prepararContextoEpiGeneral(datosObj) {
     };
   };
 
-  let edadAnos = '', edadMeses = '', edadDias = '';
-  if (datosObj.fecha_nacimiento) {
-    const nac = new Date(datosObj.fecha_nacimiento + 'T12:00:00');
-    const ref = datosObj.fecha_atencion ? new Date(datosObj.fecha_atencion + 'T12:00:00') : new Date();
-    if (!isNaN(nac.getTime()) && !isNaN(ref.getTime()) && ref >= nac) {
-      let a = ref.getFullYear() - nac.getFullYear();
-      let m = ref.getMonth() - nac.getMonth();
-      let d = ref.getDate() - nac.getDate();
-      if (d < 0) {
-        m--;
-        d += new Date(ref.getFullYear(), ref.getMonth(), 0).getDate();
-      }
-      if (m < 0) { a--; m += 12; }
-      edadAnos = String(Math.max(0, a));
-      edadMeses = String(Math.max(0, m));
-      edadDias = String(Math.max(0, d));
-    }
-  }
+  const { anos: edadAnos, meses: edadMeses, dias: edadDias } = calcularEdadExacta(datosObj.fecha_nacimiento, datosObj.fecha_atencion);
 
   const instUp = up(datosObj.institucion);
   const estabUp = up(datosObj.establecimiento);

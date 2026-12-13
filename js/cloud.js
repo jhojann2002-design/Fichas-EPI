@@ -236,8 +236,9 @@ export async function guardarFichaNube() {
     datosObj._modoFormulario = modo;
     datosObj.fecha_sincronizacion = new Date().toISOString(); 
     
-    // Almacenar SOLO datos en Firestore
-    const docRef = doc(db, `usuarios/${currentUser.uid}/fichas/${cedula}`);
+    // Almacenar con clave compuesta por modo (${modo}_${cedula}) para no sobrescribir entre EPI, SPPAT y Epicrisis
+    const docId = `${modo}_${cedula}`;
+    const docRef = doc(db, `usuarios/${currentUser.uid}/fichas/${docId}`);
     await setDoc(docRef, datosObj);
 
     ocultarLoader();
@@ -275,8 +276,14 @@ export async function sincronizarBorradoresNube() {
     try {
       const ced = (b.cedula || b.data?.cedula || '').trim();
       if (!ced || ced === 'Sin-CI') continue;
-      const docRef = doc(db, `usuarios/${currentUser.uid}/fichas/${ced}`);
-      const datosObj = { ...(b.data || {}), fecha_sincronizacion: new Date().toISOString() };
+      const modoBorrador = b.modo || b.data?._modoFormulario || 'epi';
+      const docId = `${modoBorrador}_${ced}`;
+      const docRef = doc(db, `usuarios/${currentUser.uid}/fichas/${docId}`);
+      const datosObj = {
+        ...(b.data || {}),
+        _modoFormulario: modoBorrador,
+        fecha_sincronizacion: new Date().toISOString()
+      };
       await setDoc(docRef, datosObj);
       sincronizados++;
     } catch(err) {
@@ -329,15 +336,22 @@ export async function cargarFichaNube() {
     `;
 
     fichasArray.forEach((data) => {
+      const cedVisible = String(data.cedula || data.id || '').replace(/^(epi|sppat|epicrisis)_/, '') || data.id;
+      const modoDoc = (data._modoFormulario || (/^(epi|sppat|epicrisis)_/.exec(data.id)?.[1]) || 'epi').toLowerCase();
+      const modoLabel = modoDoc === 'sppat' ? 'SPPAT' : (modoDoc === 'epicrisis' ? 'EPICRISIS' : 'EPI');
+      const badgeBg = modoDoc === 'sppat' ? '#ff453a' : (modoDoc === 'epicrisis' ? '#28a745' : 'var(--apple-blue)');
       const nombre = `${data.primer_apellido || ''} ${data.primer_nombre || ''}`.trim() || 'Sin Nombre';
       const fecha = data.fecha_sincronizacion ? new Date(data.fecha_sincronizacion).toLocaleDateString() + ' ' + new Date(data.fecha_sincronizacion).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
-      const busqueda = `${data.id} ${nombre}`.toLowerCase();
+      const busqueda = `${data.id} ${cedVisible} ${modoLabel} ${nombre}`.toLowerCase();
       
       htmlContent += `
         <div class="list-group-item item-ficha-nube flex-column align-items-start mb-2 p-3" data-busqueda="${busqueda}" style="border-radius: 8px; border: 1px solid var(--apple-border); background: var(--apple-subcard-bg);">
           <div class="d-flex justify-content-between align-items-center w-100 mb-2">
             <div style="line-height: 1.3;">
-              <strong style="color: var(--apple-blue); font-size: 1.05rem;">C.I: ${data.id}</strong><br>
+              <div class="d-flex align-items-center gap-2">
+                <strong style="color: var(--apple-blue); font-size: 1.05rem;">C.I: ${cedVisible}</strong>
+                <span class="badge text-white" style="background:${badgeBg}; font-size:0.66rem;">${modoLabel}</span>
+              </div>
               <span style="color: var(--apple-text); font-size: 0.95rem;">${nombre}</span>
               ${fecha ? `<br><small style="color: var(--apple-text-muted); font-size: 0.8rem;">Guardada: ${fecha}</small>` : ''}
             </div>
@@ -390,31 +404,36 @@ export async function cargarFichaNube() {
 }
 
 // NUEVA FUNCIÓN: Carga los datos y genera el PDF automáticamente
-export async function cargarYDescargarPDF(cedula) {
+export async function cargarYDescargarPDF(docId) {
   Swal.close();
-  mostrarLoader("Generando PDF desde datos...");
+  mostrarLoader("Cargando datos para PDF...");
   try {
-    const docElegido = await getDoc(doc(db, `usuarios/${currentUser.uid}/fichas/${cedula}`));
-    if (docElegido.exists()) {
-      const data = docElegido.data();
-      const modoDestino = data._modoFormulario || 'epi';
-      localStorage.setItem(obtenerClaveStorage(modoDestino), JSON.stringify(data));
-      if (typeof window.cambiarModoApp === 'function' && window.modoAppActual !== modoDestino) {
-        window.cambiarModoApp(modoDestino);
-      } else {
-        loadFormData(modoDestino);
-      }
-      
-      // Retardo breve para asegurar que el DOM aplicó los datos antes de generar el PDF
-      setTimeout(async () => {
-         if (modoDestino === 'sppat' && typeof window.descargarExpedienteSppat === 'function') {
-           await window.descargarExpedienteSppat();
-         } else if (modoDestino === 'epicrisis' && typeof window.descargarEpicrisisSegura === 'function') {
-           await window.descargarEpicrisisSegura('pdf');
-         } else {
-           await descargarFichaSegura('pdf', false);
-         }
-      }, 500);
+    const docElegido = await getDoc(doc(db, `usuarios/${currentUser.uid}/fichas/${docId}`));
+    if (!docElegido.exists()) {
+      ocultarLoader();
+      Swal.fire('No encontrada', 'La ficha ya no existe en la nube.', 'warning');
+      return;
+    }
+
+    const data = docElegido.data();
+    const modoDestino = data._modoFormulario || (/^(epi|sppat|epicrisis)_/.exec(docId)?.[1]) || 'epi';
+    localStorage.setItem(obtenerClaveStorage(modoDestino), JSON.stringify(data));
+    if (typeof window.cambiarModoApp === 'function' && window.modoAppActual !== modoDestino) {
+      window.cambiarModoApp(modoDestino);
+    } else {
+      loadFormData(modoDestino);
+    }
+
+    // Ocultar el spinner antes de ejecutar la validación/descarga para no bloquear posibles alertas Swal
+    await new Promise(resolve => setTimeout(resolve, 400));
+    ocultarLoader();
+
+    if (modoDestino === 'sppat' && typeof window.descargarExpedienteSppat === 'function') {
+      await window.descargarExpedienteSppat();
+    } else if (modoDestino === 'epicrisis' && typeof window.descargarEpicrisisSegura === 'function') {
+      await window.descargarEpicrisisSegura('pdf');
+    } else {
+      await descargarFichaSegura('pdf', false);
     }
   } catch (error) {
     ocultarLoader();
@@ -422,33 +441,38 @@ export async function cargarYDescargarPDF(cedula) {
   }
 }
 
-export async function cargarFichaEspecifica(cedula) {
+export async function cargarFichaEspecifica(docId) {
   Swal.close();
   mostrarLoader("Descargando formulario...");
   try {
-    const docElegido = await getDoc(doc(db, `usuarios/${currentUser.uid}/fichas/${cedula}`));
-    if (docElegido.exists()) {
-      const data = docElegido.data();
-      const modoDestino = data._modoFormulario || 'epi';
-      localStorage.setItem(obtenerClaveStorage(modoDestino), JSON.stringify(data));
-      if (typeof window.cambiarModoApp === 'function' && window.modoAppActual !== modoDestino) {
-        window.cambiarModoApp(modoDestino);
-      } else {
-        loadFormData(modoDestino);
-      }
+    const docElegido = await getDoc(doc(db, `usuarios/${currentUser.uid}/fichas/${docId}`));
+    if (!docElegido.exists()) {
       ocultarLoader();
-      Swal.fire('¡Cargado!', `Ficha web de ${cedula} restaurada correctamente.`, 'success');
+      Swal.fire('No encontrada', 'La ficha ya no existe en la nube.', 'warning');
+      return;
     }
+    const data = docElegido.data();
+    const modoDestino = data._modoFormulario || (/^(epi|sppat|epicrisis)_/.exec(docId)?.[1]) || 'epi';
+    const cedVisible = String(data.cedula || docId).replace(/^(epi|sppat|epicrisis)_/, '');
+    localStorage.setItem(obtenerClaveStorage(modoDestino), JSON.stringify(data));
+    if (typeof window.cambiarModoApp === 'function' && window.modoAppActual !== modoDestino) {
+      window.cambiarModoApp(modoDestino);
+    } else {
+      loadFormData(modoDestino);
+    }
+    ocultarLoader();
+    Swal.fire('¡Cargado!', `Ficha web de ${cedVisible} restaurada correctamente.`, 'success');
   } catch (error) {
     ocultarLoader();
     Swal.fire('Error', 'No se pudo descargar la ficha: ' + error.message, 'error');
   }
 }
 
-export async function eliminarFichaNube(cedula) {
+export async function eliminarFichaNube(docId) {
+  const cedVisible = String(docId).replace(/^(epi|sppat|epicrisis)_/, '');
   const { isConfirmed } = await Swal.fire({
     title: '¿Estás seguro?',
-    text: `Se borrarán los datos de la ficha de ${cedula} permanentemente.`,
+    text: `Se borrarán los datos de la ficha de ${cedVisible} permanentemente.`,
     icon: 'warning',
     showCancelButton: true,
     confirmButtonColor: 'var(--apple-red)',
@@ -460,8 +484,7 @@ export async function eliminarFichaNube(cedula) {
   if (isConfirmed) {
     mostrarLoader("Borrando registro...");
     try {
-      // Solo borramos el documento de datos
-      await deleteDoc(doc(db, `usuarios/${currentUser.uid}/fichas/${cedula}`));
+      await deleteDoc(doc(db, `usuarios/${currentUser.uid}/fichas/${docId}`));
 
       ocultarLoader();
       Swal.fire({ icon: 'success', title: 'Borrada', text: 'La ficha ha sido eliminada.', timer: 1500, showConfirmButton: false });

@@ -2,15 +2,16 @@
 // Generación local de Fichas EPI (Formato Nuevo 3 páginas) y Solicitud de Tuberculosis en PDF
 
 import { getVal, getChk } from './formLogic.js';
-import {
-  PDFDocument, StandardFonts, TextAlignment,
-  PDFName, PDFRef, PDFDict,
-  pushGraphicsState, popGraphicsState, translate, drawObject
-} from 'https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/+esm';
-import { calcularSemanaEpidemiologica, splitDireccion, obtenerBytesPlantilla, esFormatoRodriguezZambrano } from './epiUtils.js';
+import { asegurarPdfLib } from './epicrisis.js';
+import { calcularSemanaEpidemiologica, splitDireccion, obtenerBytesPlantilla, esFormatoRodriguezZambrano, sanitizePdfText, calcularEdadExacta } from './epiUtils.js';
 import { procesarFichaEpiGeneralPdf } from './epiPdfGeneral.js';
 
-export function aplanarFormularioSeguro(pdfDoc) {
+export function aplanarFormularioSeguro(pdfDoc, pdfLibFns = null) {
+  const {
+    PDFName, PDFRef, PDFDict,
+    pushGraphicsState, popGraphicsState, translate, drawObject
+  } = pdfLibFns || (typeof window !== 'undefined' && window.PDFLib) || {};
+  if (!PDFName || !PDFRef || !PDFDict) return;
   try {
     const form = pdfDoc.getForm();
     const fields = form.getFields();
@@ -145,6 +146,7 @@ export async function procesarFichaEpiLocalmente(datosObj) {
   if (!esFormatoRodriguezZambrano(datosObj?.establecimiento)) {
     return await procesarFichaEpiGeneralPdf(datosObj);
   }
+  const { PDFDocument, StandardFonts, TextAlignment, PDFName, PDFRef, PDFDict, pushGraphicsState, popGraphicsState, translate, drawObject } = await asegurarPdfLib();
   const epiPdfBytes = await obtenerBytesPlantilla("./formato_epi.pdf", "epi_pdf");
   const pdfDoc = await PDFDocument.load(epiPdfBytes, { ignoreEncryption: true });
   const pages = pdfDoc.getPages();
@@ -210,7 +212,7 @@ export async function procesarFichaEpiLocalmente(datosObj) {
     }
   }
 
-  const up = (v) => String(v === undefined || v === null ? "" : v).trim().toUpperCase();
+  const up = (v) => sanitizePdfText(String(v === undefined || v === null ? "" : v).trim().toUpperCase());
 
   // 3. Helper con TIPOGRAFÍA UNIFORME EN NEGRITA (6.5pt), CENTRADO Y SIN DESBORDAMIENTO
   const aplicarTextoACampo = (campo, strVal, opciones = { centrado: true, negrita: true }) => {
@@ -330,15 +332,12 @@ export async function procesarFichaEpiLocalmente(datosObj) {
       if (helveticaBold.widthOfTextAtSize(candidato, fontSize) <= anchoMaxPt || !actual) {
         actual = candidato;
       } else {
-        if (lineas.length < numLineas - 1) {
-          lineas.push(actual);
-          actual = pal;
-        } else {
-          actual = candidato;
-        }
+        lineas.push(actual);
+        if (lineas.length >= numLineas) return lineas.slice(0, numLineas);
+        actual = pal;
       }
     }
-    if (actual) lineas.push(actual);
+    if (actual && lineas.length < numLineas) lineas.push(actual);
     return lineas.slice(0, numLineas);
   };
 
@@ -374,27 +373,7 @@ export async function procesarFichaEpiLocalmente(datosObj) {
   const fm = desglosarFecha(datosObj.fecha_muestra);
 
   // Cálculo de edad exacta (Años, Meses, Días)
-  let edadAnos = "", edadMeses = "", edadDias = "";
-  if (datosObj.fecha_nacimiento) {
-    const nac = new Date(datosObj.fecha_nacimiento + "T12:00:00");
-    const ref = datosObj.fecha_atencion ? new Date(datosObj.fecha_atencion + "T12:00:00") : new Date();
-    if (!isNaN(nac.getTime()) && !isNaN(ref.getTime()) && ref >= nac) {
-      let anos = ref.getFullYear() - nac.getFullYear();
-      let meses = ref.getMonth() - nac.getMonth();
-      let dias = ref.getDate() - nac.getDate();
-      if (dias < 0) {
-        meses--;
-        dias += new Date(ref.getFullYear(), ref.getMonth(), 0).getDate();
-      }
-      if (meses < 0) {
-        anos--;
-        meses += 12;
-      }
-      edadAnos = String(Math.max(0, anos));
-      edadMeses = String(Math.max(0, meses));
-      edadDias = String(Math.max(0, dias));
-    }
-  }
+  const { anos: edadAnos, meses: edadMeses, dias: edadDias } = calcularEdadExacta(datosObj.fecha_nacimiento, datosObj.fecha_atencion);
 
   const instUp = up(datosObj.institucion);
   const estabUp = up(datosObj.establecimiento);
@@ -883,11 +862,11 @@ export async function procesarFichaEpiLocalmente(datosObj) {
     setCheck("muestra adecuada_no_1", up(datosObj.muestra_adecuada) === "NO");
   }
 
-  setCheck("resultado_positivo", resUp === "POSITIVO");
-  setCheck("resultado_negativo", resUp === "NEGATIVO");
-  setCheck("resultado_dudoso", resUp === "DUDOSO");
-  setCampo("resultado_agente_1", datosObj.agente, { centrado: true, negrita: true });
-  setCampo("resultado_agente_2", datosObj.tecnica, { centrado: true, negrita: true });
+  setCheck("resultado_positivo", muestraSi && resUp === "POSITIVO");
+  setCheck("resultado_negativo", muestraSi && resUp === "NEGATIVO");
+  setCheck("resultado_dudoso", muestraSi && resUp === "DUDOSO");
+  setCampo("resultado_agente_1", muestraSi ? datosObj.agente : "", { centrado: true, negrita: true });
+  setCampo("resultado_agente_2", muestraSi ? datosObj.tecnica : "", { centrado: true, negrita: true });
 
   // 25. Observaciones (estampado directo en Página 3; secciones 26 y 27 quedan en blanco para Epidemiología)
   if (up(datosObj.obs_epidemiologicas)) {
@@ -928,12 +907,13 @@ export async function procesarFichaEpiLocalmente(datosObj) {
   // NOTA: "diagnostico final" (34), "35. Fecha cierre caso" y "36. Nombre responsable epid." quedan vacíos para Epidemiología
 
   // === APLANAMIENTO FINAL SEGURO (Bake Appearance Streams) ===
-  aplanarFormularioSeguro(pdfDoc);
+  aplanarFormularioSeguro(pdfDoc, { PDFName, PDFRef, PDFDict, pushGraphicsState, popGraphicsState, translate, drawObject });
 
   return pdfDoc;
 }
 
 export async function generarPdfFichaEpi(datosObj, esTuberculosis = false) {
+  const { PDFDocument, StandardFonts, TextAlignment, PDFName, PDFRef, PDFDict, pushGraphicsState, popGraphicsState, translate, drawObject } = await asegurarPdfLib();
   const mainPdfDoc = await procesarFichaEpiLocalmente(datosObj);
 
   if (esTuberculosis) {
@@ -941,12 +921,20 @@ export async function generarPdfFichaEpi(datosObj, esTuberculosis = false) {
     const tbDoc = await PDFDocument.load(tbPdfBytes, { ignoreEncryption: true });
     const form = tbDoc.getForm();
     const tbHelveticaBold = await tbDoc.embedFont(StandardFonts.HelveticaBold);
-    
-    const setCampo = (idPDF, valorHTML, opciones = { centrado: true, negrita: true }) => { 
-      try { 
-        if(valorHTML !== undefined && valorHTML !== null && valorHTML !== '') {
+    const valOf = (key, domId = key) => {
+      if (datosObj && datosObj[key] !== undefined && datosObj[key] !== null && String(datosObj[key]).trim() !== '') {
+        return String(datosObj[key]);
+      }
+      return getVal(domId);
+    };
+    const chkOf = (key, domId = key) => (datosObj && typeof datosObj[key] === 'boolean') ? datosObj[key] : getChk(domId);
+
+    const setCampo = (idPDF, valorHTML, opciones = { centrado: true, negrita: true }) => {
+      try {
+        if (valorHTML !== undefined && valorHTML !== null && valorHTML !== '') {
           const campo = form.getTextField(idPDF);
-          const strVal = String(valorHTML).toUpperCase();
+          const strVal = sanitizePdfText(String(valorHTML).toUpperCase());
+          if (!strVal) return;
           campo.setText(strVal);
           
           if (opciones.fontSize) {
@@ -989,7 +977,7 @@ export async function generarPdfFichaEpi(datosObj, esTuberculosis = false) {
       } catch(e) {} 
     };
 
-    let instTb = (getVal('institucion') || '').toUpperCase().trim();
+    let instTb = (valOf('institucion') || '').toUpperCase().trim();
     if (instTb.includes('SEGURIDAD SOCIAL') || instTb === 'IESS') {
       instTb = 'IESS';
     } else if (instTb.includes('SALUD PÚBLICA') || instTb.includes('SALUD PUBLICA') || instTb === 'MSP') {
@@ -1009,34 +997,34 @@ export async function generarPdfFichaEpi(datosObj, esTuberculosis = false) {
     
     const campoTbEst = form.getTextField('establecimiento');
     try { campoTbEst.disableMultiline(); } catch (e) {}
-    const estTb = (getVal('establecimiento') || '').trim();
+    const estTb = (valOf('establecimiento') || '').trim();
     let fontSizeEst = 5.2;
     if (estTb.length > 40) fontSizeEst = 3.6;
     else if (estTb.length > 30) fontSizeEst = 4.0;
     else if (estTb.length > 20) fontSizeEst = 4.6;
     setCampo('establecimiento', estTb, { centrado: false, negrita: true, fontSize: fontSizeEst });
-    setCampo('provincia', getVal('prov_residencia'));
-    setCampo('canton', getVal('canton_residencia'));
-    setCampo('parroquia', getVal('parroquia_residencia'));
-    const nombreCompleto = `${getVal('primer_apellido')} ${getVal('segundo_apellido')} ${getVal('primer_nombre')} ${getVal('segundo_nombre')}`.trim();
+    setCampo('provincia', valOf('prov_residencia'));
+    setCampo('canton', valOf('canton_residencia'));
+    setCampo('parroquia', valOf('parroquia_residencia'));
+    const nombreCompleto = `${valOf('primer_apellido')} ${valOf('segundo_apellido')} ${valOf('primer_nombre')} ${valOf('segundo_nombre')}`.trim();
     setCampo('nombres', nombreCompleto);
-    setCampo('cedula', getVal('cedula'));
-    setCampo('nacionalidad', getVal('nacionalidad'));
-    setCampo('sexo', getVal('sexo'));
+    setCampo('cedula', valOf('cedula'));
+    setCampo('nacionalidad', valOf('nacionalidad'));
+    setCampo('sexo', valOf('sexo'));
 
-    const dirTbTexto = `${getVal('direccion')} - Telf: ${getVal('telefono')}`.trim();
+    const dirTbTexto = `${valOf('direccion')} - Telf: ${valOf('telefono')}`.trim();
     let tbDirFontSize = 7.0;
     if (dirTbTexto.length > 95) tbDirFontSize = 4.5;
     else if (dirTbTexto.length > 70) tbDirFontSize = 5.2;
     else if (dirTbTexto.length > 45) tbDirFontSize = 6.0;
     setCampo('direccion', dirTbTexto, { centrado: false, negrita: true, fontSize: tbDirFontSize });
-    setCampo('etnia', getVal('etnia'));
+    setCampo('etnia', valOf('etnia'));
     
-    const fNac = getVal('fecha_nacimiento');
-    if (fNac) {
-        const birthDate = new Date(fNac);
-        const ageDate = new Date(new Date() - birthDate.getTime()); 
-        setCampo('edad', String(Math.abs(ageDate.getUTCFullYear() - 1970)));
+    const fNac = valOf('fecha_nacimiento');
+    const fAte = valOf('fecha_atencion');
+    const edadTb = calcularEdadExacta(fNac, fAte);
+    if (edadTb.anos !== '') {
+      setCampo('edad', edadTb.anos);
     }
 
     setCampo('zona', getVal('tb_zona'));
@@ -1155,9 +1143,10 @@ export async function generarPdfFichaEpi(datosObj, esTuberculosis = false) {
     setCampo('OPCIONAL', getVal('tb_opcional'), { centrado: false, negrita: true });
 
     // Aplanar formulario de Tuberculosis conservando apariencia e impidiendo distorsiones
-    aplanarFormularioSeguro(tbDoc);
+    aplanarFormularioSeguro(tbDoc, { PDFName, PDFRef, PDFDict, pushGraphicsState, popGraphicsState, translate, drawObject });
     
-    const numCopiasTb = (getVal('tb_copias') === '2' || getVal('tb_copias_sec') === '2' || datosObj.tb_copias === '2') ? 2 : 1;
+    const copiasVal = (datosObj && datosObj.tb_copias) || getVal('tb_copias') || getVal('tb_copias_sec') || '1';
+    const numCopiasTb = String(copiasVal) === '2' ? 2 : 1;
     for (let copiaIdx = 0; copiaIdx < numCopiasTb; copiaIdx++) {
       const copiedPages = await mainPdfDoc.copyPages(tbDoc, tbDoc.getPageIndices());
       copiedPages.forEach((page) => mainPdfDoc.addPage(page));

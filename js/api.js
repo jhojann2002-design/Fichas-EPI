@@ -150,14 +150,7 @@ export async function obtenerBlobDocumento(formato) {
     const aNom = (datosObj.primer_nombre || '').trim().toUpperCase();
     const fileNameLocal = `FichasEPI_${aCed}_${aApe}_${aNom}.xlsx`;
 
-    // Registro estadístico asíncrono en segundo plano (sin bloquear ni generar cuello de botella)
-    if (navigator.onLine) {
-      fetch(API_URL, {
-        method: 'POST',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({ ...datosObj, soloRegistroEstadistico: true })
-      }).catch(() => {});
-    }
+    // El registro estadístico se envía una sola vez vía registrarFichaGenerada al completar la descarga
 
     try {
       const blobLocal = await procesarFichaEpiExcelLocalmente(datosObj);
@@ -247,13 +240,19 @@ export async function descargarFichaSegura(formato = 'pdf', retornarBlob = false
     const a = document.createElement('a');
     a.href = url;
     a.download = nFinal;
-    document.body.appendChild(a); a.click(); document.body.removeChild(a);
-    URL.revokeObjectURL(url);
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => {
+      try { document.body.removeChild(a); } catch (_) {}
+      URL.revokeObjectURL(url);
+    }, 2500);
 
     // Registro seguro en contador local y telemetría
     try {
+      const requiereTb = getVal('tb_requiere_ficha') === 'SI';
       registrarFichaGenerada({
         modo: 'epi',
+        subtipo: requiereTb ? 'tb' : 'epi',
         formato: formato,
         paciente: `${aApe} ${aNom}`.trim(),
         primer_apellido: aApe,

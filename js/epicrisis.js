@@ -1,19 +1,47 @@
 // js/epicrisis.js - Lógica, Generación de Excel y PDF Oficial para Formulario 006 (Epicrisis MSP)
-let PDFDocument, StandardFonts, rgb, TextAlignment, PDFName, PDFNumber, PDFString;
+let PDFDocument, StandardFonts, rgb, TextAlignment, PDFName, PDFNumber, PDFString, degrees, PageSizes;
+let PDFRef, PDFDict, pushGraphicsState, popGraphicsState, translate, drawObject;
+let _pdfLibPromise = null;
 
 export async function asegurarPdfLib() {
-  if (PDFDocument) return { PDFDocument, StandardFonts, rgb, TextAlignment, PDFName, PDFNumber, PDFString };
-  if (typeof window !== 'undefined') {
-    const mod = await import('https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/+esm');
-    PDFDocument = mod.PDFDocument;
-    StandardFonts = mod.StandardFonts;
-    rgb = mod.rgb;
-    TextAlignment = mod.TextAlignment;
-    PDFName = mod.PDFName;
-    PDFNumber = mod.PDFNumber;
-    PDFString = mod.PDFString;
+  if (PDFDocument) {
+    return {
+      PDFDocument, StandardFonts, rgb, TextAlignment, PDFName, PDFNumber, PDFString,
+      degrees, PageSizes, PDFRef, PDFDict, pushGraphicsState, popGraphicsState, translate, drawObject
+    };
   }
-  return { PDFDocument, StandardFonts, rgb, TextAlignment, PDFName, PDFNumber, PDFString };
+  if (!_pdfLibPromise) {
+    _pdfLibPromise = (async () => {
+      let mod = null;
+      if (typeof window !== 'undefined' && window.PDFLib && window.PDFLib.PDFDocument) {
+        mod = window.PDFLib;
+      } else if (typeof window !== 'undefined') {
+        mod = await import('https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/+esm');
+      }
+      if (mod) {
+        PDFDocument = mod.PDFDocument;
+        StandardFonts = mod.StandardFonts;
+        rgb = mod.rgb;
+        TextAlignment = mod.TextAlignment;
+        PDFName = mod.PDFName;
+        PDFNumber = mod.PDFNumber;
+        PDFString = mod.PDFString;
+        degrees = mod.degrees;
+        PageSizes = mod.PageSizes;
+        PDFRef = mod.PDFRef;
+        PDFDict = mod.PDFDict;
+        pushGraphicsState = mod.pushGraphicsState;
+        popGraphicsState = mod.popGraphicsState;
+        translate = mod.translate;
+        drawObject = mod.drawObject;
+      }
+      return {
+        PDFDocument, StandardFonts, rgb, TextAlignment, PDFName, PDFNumber, PDFString,
+        degrees, PageSizes, PDFRef, PDFDict, pushGraphicsState, popGraphicsState, translate, drawObject
+      };
+    })();
+  }
+  return _pdfLibPromise;
 }
 
 import { mostrarLoader, ocultarLoader, enfocarElementoSeguro } from './ui.js';
@@ -1605,6 +1633,21 @@ export async function generarEpicrisisPdfDoc(d) {
     };
     drawHCenter(d.dias_estada, 541.0, 308.4, 32.5, 8.8);
     drawHCenter(d.dias_reposo, 541.0, 299.3, 32.5, 8.8);
+
+    // Estampar casillas de Tipo de Alta en Sección H (la plantilla PDF oficial no tiene AcroForm para ellas)
+    const tipoAltaBoxes = {
+      ALTA_MEDICA: [95.6, 308.4, 16.5, 8.8],
+      ASINTOMATICO: [186.4, 308.4, 16.6, 8.8],
+      DISCAPACIDAD: [277.3, 308.4, 16.5, 8.8],
+      RETIRO_NO_AUTORIZADO: [359.9, 308.4, 16.5, 8.8],
+      DEFUNCION_MENOS_48: [442.5, 308.4, 24.8, 8.8],
+      ALTA_VOLUNTARIA: [95.6, 299.3, 16.5, 8.8],
+      DEFUNCION_MAS_48: [442.5, 299.3, 24.8, 8.8]
+    };
+    const boxAlta = tipoAltaBoxes[String(d.tipo_alta || '').toUpperCase()];
+    if (boxAlta) {
+      drawHCenter('X', boxAlta[0], boxAlta[1], boxAlta[2], boxAlta[3]);
+    }
   }
 
   return pdfDoc;
@@ -1667,11 +1710,11 @@ export async function descargarEpicrisisSegura(formato = 'excel') {
         paciente: `${d.primer_apellido || ''} ${d.primer_nombre || ''}`.trim(),
         primer_apellido: d.primer_apellido || '',
         primer_nombre: d.primer_nombre || '',
-        cedula: d.archivo || d.hcu || '',
+        cedula: getVal('cedula') || d.archivo || d.hcu || '',
         establecimiento: d.establecimiento || 'HOSPITAL GENERAL PORTOVIEJO',
-        institucion: 'IESS',
-        medico: d.medico_primer_apellido ? `${d.medico_primer_apellido} ${d.medico_primer_nombre || ''}`.trim() : '',
-        diagnostico: d.diag_alta_prin_desc || d.diag_ing_prin_desc || 'EPICRISIS'
+        institucion: d.institucion || getVal('institucion') || 'IESS',
+        medico: d.medico_1_nombre || [d.resp_primer_ape, d.resp_primer_nombre].filter(Boolean).join(' ') || '',
+        diagnostico: [d.cie_principal, d.diag_principal].filter(Boolean).join(' ') || 'EPICRISIS'
       });
 
       const instEpiAct = getVal('institucion') || 'INSTITUTO ECUATORIANO DE SEGURIDAD SOCIAL';

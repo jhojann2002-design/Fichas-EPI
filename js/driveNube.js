@@ -98,6 +98,17 @@ export async function subirArchivoADriveNube(file, cedula) {
 }
 
 const _blobCache = new Map();
+const MAX_BLOB_CACHE_ENTRIES = 5;
+
+function guardarBlobEnCache(fileId, blob) {
+  if (_blobCache.has(fileId)) _blobCache.delete(fileId);
+  while (_blobCache.size >= MAX_BLOB_CACHE_ENTRIES) {
+    const oldestKey = _blobCache.keys().next().value;
+    if (oldestKey === undefined) break;
+    _blobCache.delete(oldestKey);
+  }
+  _blobCache.set(fileId, blob);
+}
 
 function base64ToBlob(base64, mimeType) {
   const bin = atob(base64);
@@ -136,9 +147,12 @@ async function imprimirArchivoNube(fileId, fileName, mimeType, viewUrl) {
     if (!blob) {
       const data = await llamarDriveApi({ action: 'get', cedula, fileId });
       blob = base64ToBlob(data.base64, data.mimeType || mimeType || 'application/pdf');
-      _blobCache.set(fileId, blob);
     }
+    guardarBlobEnCache(fileId, blob);
     const blobUrl = URL.createObjectURL(blob);
+    setTimeout(() => {
+      try { URL.revokeObjectURL(blobUrl); } catch (_) {}
+    }, 60000);
     if (printWin) {
       printWin.location.href = blobUrl;
       setTimeout(() => {
@@ -187,7 +201,7 @@ function guardarCacheNube(cedula, files) {
   } catch (_) {}
 }
 
-export async function abrirMiNubeDrive(archivoCompartido = null) {
+export async function abrirMiNubeDrive(archivoCompartido = null, onSharedUploaded = null) {
   if (typeof Swal === 'undefined') return;
 
   const menuEl = document.getElementById('menuOpciones');
@@ -233,6 +247,9 @@ export async function abrirMiNubeDrive(archivoCompartido = null) {
         archivos = [upRes.file, ...archivos.filter(x => x.id !== upRes.file.id)];
         guardarCacheNube(cedula, archivos);
       }
+      if (typeof onSharedUploaded === 'function') {
+        try { await onSharedUploaded(); } catch (_) {}
+      }
       ocultarLoader();
       Swal.fire({ icon: 'success', title: '¡Subido a tu Nube!', text: archivoCompartido.name, timer: 1400, showConfirmButton: false });
     } catch (err) {
@@ -243,6 +260,7 @@ export async function abrirMiNubeDrive(archivoCompartido = null) {
 
   let filtro = '';
   let pollTimer = null;
+  let listRequestSeq = 0;
   let ultimaFirma = JSON.stringify(archivos.map(a => `${a.id}:${a.updatedAt}`));
 
   const html = `
@@ -341,6 +359,7 @@ export async function abrirMiNubeDrive(archivoCompartido = null) {
           b.addEventListener('click', async () => {
             if (!confirm(`¿Eliminar "${b.dataset.name}" de tu nube?`)) return;
             const idDel = b.dataset.id;
+            listRequestSeq++;
             archivos = archivos.filter(x => x.id !== idDel);
             guardarCacheNube(cedula, archivos);
             renderLista();
@@ -356,11 +375,13 @@ export async function abrirMiNubeDrive(archivoCompartido = null) {
 
       const cargarLista = async (silencioso = false) => {
         if (!document.getElementById('miNubeWrap')) return;
+        const reqSeq = ++listRequestSeq;
         if (!silencioso && archivos.length === 0 && listaEl) {
           listaEl.innerHTML = '<div class="text-center text-muted py-4 small">Cargando archivos...</div>';
         }
         try {
           const res = await llamarDriveApi({ action: 'list', cedula });
+          if (reqSeq !== listRequestSeq || !document.getElementById('miNubeWrap')) return;
           const nuevos = Array.isArray(res.files) ? res.files : [];
           const nuevaFirma = JSON.stringify(nuevos.map(a => `${a.id}:${a.updatedAt}`));
           archivos = nuevos;
@@ -370,6 +391,7 @@ export async function abrirMiNubeDrive(archivoCompartido = null) {
             renderLista();
           }
         } catch (err) {
+          if (reqSeq !== listRequestSeq) return;
           if (!silencioso && archivos.length === 0 && listaEl) {
             listaEl.innerHTML = `<div class="text-center text-danger py-3 small">Error: ${escapeHtml(err.message)}</div>`;
           }
@@ -379,6 +401,7 @@ export async function abrirMiNubeDrive(archivoCompartido = null) {
       const manejarSubida = async (fileList) => {
         const filesArr = Array.from(fileList || []);
         if (filesArr.length === 0) return;
+        listRequestSeq++;
         if (listaEl && archivos.length === 0) {
           listaEl.innerHTML = `<div class="text-center text-primary py-4 small fw-semibold">Subiendo ${filesArr.length} archivo(s)...</div>`;
         }
@@ -386,6 +409,8 @@ export async function abrirMiNubeDrive(archivoCompartido = null) {
         const resultados = await Promise.allSettled(
           filesArr.map(f => subirArchivoADriveNube(f, cedula))
         );
+
+        listRequestSeq++;
 
         let errores = [];
         resultados.forEach((r, idx) => {
@@ -451,11 +476,16 @@ export async function verificarArchivoCompartidoPWA() {
     const fileName = decodeURIComponent(rawName);
     const file = new File([blob], fileName, { type: blob.type || 'application/octet-stream' });
 
-    await cache.delete(firstReq);
     const cleanUrl = window.location.pathname + window.location.hash;
     window.history.replaceState({}, document.title, cleanUrl);
 
-    setTimeout(() => abrirMiNubeDrive(file), 350);
+    // Esperar brevemente a que Firebase Auth restaure la sesión tras el redireccionamiento PWA
+    for (let i = 0; i < 10 && !obtenerCedulaSesionActual(); i++) {
+      await new Promise(r => setTimeout(r, 150));
+    }
+
+    const eliminarDelInbox = () => cache.delete(firstReq);
+    setTimeout(() => abrirMiNubeDrive(file, eliminarDelInbox), 150);
   } catch (err) {
     console.warn('Error leyendo archivo compartido PWA:', err);
   }

@@ -52,9 +52,7 @@ footer {
 
 /* 2. Guirnalda fina de foquitos LED titilando suavemente debajo del navbar */
 .navidad-led-strip {
-  position: sticky;
-  top: 62px;
-  left: 0;
+  position: relative;
   width: 100%;
   height: 16px;
   display: flex;
@@ -63,16 +61,15 @@ footer {
   pointer-events: none;
   z-index: 995;
   overflow: hidden;
-  margin-top: -12px;
+  margin-top: 0;
   margin-bottom: 4px;
   border-top: 1.5px solid rgba(46, 125, 50, 0.45);
 }
 
 @media (max-width: 767px) {
   .navidad-led-strip {
-    top: 54px;
     height: 14px;
-    margin-top: -10px;
+    margin-top: 0;
   }
 }
 
@@ -223,7 +220,8 @@ body:not(.modo-grinch) .action-buttons-container .action-btn::after {
 body.modo-grinch #navidad-snow-layer,
 body.modo-grinch .navidad-led-strip,
 body.modo-grinch .navidad-gorrito-header,
-body.modo-grinch .navidad-detalle-esquina {
+body.modo-grinch .navidad-detalle-esquina,
+body.modo-grinch #navidad-bottom-banner {
   display: none !important;
 }
 

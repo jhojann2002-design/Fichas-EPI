@@ -111,16 +111,31 @@ function reemplazarIconosGuardadoNavidad(root = document.body) {
   }
 }
 
+let _obsNavidad = null;
+
 function observarIconosGuardado() {
+  if (document.body.classList.contains('modo-grinch')) return;
   reemplazarIconosGuardadoNavidad(document.body);
-  const obs = new MutationObserver((mutations) => {
+  if (_obsNavidad) return;
+  _obsNavidad = new MutationObserver((mutations) => {
+    if (document.body.classList.contains('modo-grinch')) return;
     for (const m of mutations) {
       m.addedNodes.forEach((n) => {
         if (n.nodeType === 1) reemplazarIconosGuardadoNavidad(n);
       });
     }
   });
-  obs.observe(document.body, { childList: true, subtree: true });
+  _obsNavidad.observe(document.body, { childList: true, subtree: true });
+}
+
+function activarDecoracionNavidad() {
+  if (document.body.classList.contains('modo-grinch')) return;
+  crearGuirnaldaLedFina();
+  crearGorritoHeader();
+  crearPequenosDetalles();
+  crearNieve();
+  observarIconosGuardado();
+  crearFotoFinalNavidad();
 }
 
 function crearBotonModoGrinch() {
@@ -146,6 +161,9 @@ function crearBotonModoGrinch() {
     try {
       localStorage.setItem('modoGrinch', grinchActivo ? '1' : '0');
     } catch (_) {}
+    if (!grinchActivo) {
+      activarDecoracionNavidad();
+    }
   };
 
   let inicial = false;
@@ -173,13 +191,8 @@ function crearFotoFinalNavidad() {
 }
 
 function iniciarNavidad() {
-  crearGuirnaldaLedFina();
-  crearGorritoHeader();
-  crearPequenosDetalles();
-  crearNieve();
-  observarIconosGuardado();
   crearBotonModoGrinch();
-  crearFotoFinalNavidad();
+  activarDecoracionNavidad();
 }
 
 if (document.readyState === 'loading') {

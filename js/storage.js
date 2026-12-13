@@ -9,10 +9,14 @@ import {
   sincronizarCopiasTB, actualizarFormatoSegunEstablecimiento, toggleModuloEsavi, toggleModuloHepatitis,
   sincronizarNombreMadreYContacto, toggleLugarProbable
 } from './formLogic.js';
-import { dividirNombreEnCuatro } from './epiUtils.js';
+import { dividirNombreEnCuatro, obtenerFechaLocalISO } from './epiUtils.js';
 
 let saveTimeout;
 let isInitializing = true; // Bandera para evitar autoguardados durante la carga inicial o cambio de formulario
+
+export function desbloquearInicializacion() {
+  isInitializing = false;
+}
 
 export function obtenerClaveStorage(modoExplicito) {
   const modo = modoExplicito || window.modoAppActual || localStorage.getItem('modoAppActual') || 'epi';
@@ -29,7 +33,7 @@ export function saveFormData(modoExplicito) {
   const data = {};
   document.querySelectorAll('.save-state').forEach(el => {
     const esCampoSppat = el.id?.startsWith('sppat_') || el.name?.startsWith('sppat_') || Boolean(el.closest('#contenedorSppat'));
-    const esCampoEpicrisis = el.id?.startsWith('epicrisis_') || el.name?.startsWith('epicrisis_') || Boolean(el.closest('#contenedorEpicrisis'));
+    const esCampoEpicrisis = el.id?.startsWith('epicrisis_') || el.id?.endsWith('_epicrisis') || el.name?.startsWith('epicrisis_') || Boolean(el.closest('#contenedorEpicrisis'));
     const esCampoExclusivoEpi = el.classList.contains('ocultar-en-sppat') || Boolean(el.closest('.ocultar-en-sppat')) || Boolean(el.closest('#contenedorEpiTb'));
 
     // Evitar mezclar campos entre formularios
@@ -150,7 +154,7 @@ function resetearCamposBaseEnDOM(modo) {
 
   const fAte = document.getElementById('fecha_atencion');
   if (fAte && !fAte.value) {
-    fAte.value = new Date().toISOString().slice(0, 10);
+    fAte.value = obtenerFechaLocalISO();
   }
 
   if (modo === 'sppat') {
@@ -283,16 +287,17 @@ function resetearCamposBaseEnDOM(modo) {
     const btnDiagSec = document.getElementById('btnAgregarDiagSec');
     if (btnDiagSec) btnDiagSec.style.display = '';
 
+    const hoyLocal = obtenerFechaLocalISO();
     const fAteEl = document.getElementById('fecha_atencion');
-    if (fAteEl && !fAteEl.value) fAteEl.value = new Date().toISOString().slice(0, 10);
+    if (fAteEl && !fAteEl.value) fAteEl.value = hoyLocal;
     const respFecha = document.getElementById('epicrisis_resp_fecha');
-    if (respFecha) respFecha.value = fAteEl ? fAteEl.value : new Date().toISOString().slice(0, 10);
+    if (respFecha) respFecha.value = fAteEl ? fAteEl.value : hoyLocal;
     const respHora = document.getElementById('epicrisis_resp_hora');
     if (respHora) respHora.value = new Date().toTimeString().slice(0, 5);
     const med1PeriodoEl = document.getElementById('epicrisis_med1_periodo');
-    if (med1PeriodoEl) med1PeriodoEl.value = fAteEl ? fAteEl.value : new Date().toISOString().slice(0, 10);
+    if (med1PeriodoEl) med1PeriodoEl.value = fAteEl ? fAteEl.value : hoyLocal;
     const med1DesdeEl = document.getElementById('epicrisis_med1_periodo_desde');
-    if (med1DesdeEl) med1DesdeEl.value = fAteEl ? fAteEl.value : new Date().toISOString().slice(0, 10);
+    if (med1DesdeEl) med1DesdeEl.value = fAteEl ? fAteEl.value : hoyLocal;
     const med1HastaEl = document.getElementById('epicrisis_med1_periodo_hasta');
     if (med1HastaEl) med1HastaEl.value = '';
   } else {
@@ -331,7 +336,7 @@ export function loadFormData(modoExplicito = null, desdeCambioModo = false) {
     if (modo === 'epicrisis') {
       establecerPredeterminadosHospitalEpicrisis();
       const fAte = document.getElementById('fecha_atencion');
-      if (fAte && !fAte.value) fAte.value = new Date().toISOString().slice(0, 10);
+      if (fAte && !fAte.value) fAte.value = obtenerFechaLocalISO();
       const rHora = document.getElementById('epicrisis_resp_hora');
       if (rHora && !rHora.value) rHora.value = new Date().toTimeString().slice(0, 5);
     }
@@ -346,7 +351,7 @@ export function loadFormData(modoExplicito = null, desdeCambioModo = false) {
     const data = JSON.parse(savedData);
     document.querySelectorAll('.save-state').forEach(el => {
       const esCampoSppat = el.id?.startsWith('sppat_') || el.name?.startsWith('sppat_') || Boolean(el.closest('#contenedorSppat'));
-      const esCampoEpicrisis = el.id?.startsWith('epicrisis_') || el.name?.startsWith('epicrisis_') || Boolean(el.closest('#contenedorEpicrisis'));
+      const esCampoEpicrisis = el.id?.startsWith('epicrisis_') || el.id?.endsWith('_epicrisis') || el.name?.startsWith('epicrisis_') || Boolean(el.closest('#contenedorEpicrisis'));
       const esCampoExclusivoEpi = el.classList.contains('ocultar-en-sppat') || Boolean(el.closest('.ocultar-en-sppat')) || Boolean(el.closest('#contenedorEpiTb'));
 
       if (modo === 'sppat' && (esCampoExclusivoEpi || esCampoEpicrisis)) return;
@@ -789,7 +794,7 @@ export function exportarRespaldoJSON() {
   data._modoFormulario = modo;
   const ced = data.cedula || 'SIN_CEDULA';
   const nombre = `${data.primer_apellido || ''}_${data.primer_nombre || ''}`.trim() || 'PACIENTE';
-  const fecha = new Date().toISOString().slice(0, 10);
+  const fecha = obtenerFechaLocalISO();
   const prefijo = modo === 'sppat' ? 'FichaSPPAT' : (modo === 'epicrisis' ? 'Epicrisis006' : 'FichaEPI');
   const fileName = `${prefijo}_${ced}_${nombre}_${fecha}.json`;
 
@@ -800,8 +805,10 @@ export function exportarRespaldoJSON() {
   a.download = fileName;
   document.body.appendChild(a);
   a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(url);
+  setTimeout(() => {
+    try { document.body.removeChild(a); } catch (_) {}
+    URL.revokeObjectURL(url);
+  }, 2500);
 
   Swal.fire({
     icon: 'success',

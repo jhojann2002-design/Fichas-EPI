@@ -1368,8 +1368,8 @@ function estamparReclamacion(page, d, fontBold) {
     const dEg = d.diagnosticoSecundario || d.diagnosticoPrincipal;
     const diag008EgStr = dEg ? `${cEg ? cEg + ' - ' : ''}${dEg}` : '';
 
-    const diagIngStr = d.reclDiagIngreso !== undefined ? d.reclDiagIngreso : diag008IngStr;
-    const diagEgStr = d.reclDiagEgreso !== undefined ? d.reclDiagEgreso : diag008EgStr;
+    const diagIngStr = d.reclDiagIngreso || diag008IngStr;
+    const diagEgStr = d.reclDiagEgreso || diag008EgStr;
 
     drawSegmentedParagraph(page, fontBold, diagIngStr, B.diagIngresoL1, B.diagIngresoL2);
     drawSegmentedParagraph(page, fontBold, diagEgStr, B.diagEgresoL1, B.diagEgresoL2);
@@ -1835,6 +1835,7 @@ export function construirDatosEpicrisisDesdeSppat(d) {
     cond_vital: condVitalEpi,
     cond_vivo: condVitalEpi !== 'FALLECIDO',
     cond_fallecido: condVitalEpi === 'FALLECIDO',
+    tipo_alta: up(d.epiTipoAlta || ''),
     dias_estada: up(d.epiDiasEstada || ''),
     dias_reposo: up(d.epiDiasReposo || ''),
 

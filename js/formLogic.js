@@ -198,7 +198,12 @@ export function actualizarFormatoSegunEstablecimiento() {
     if (tbody) {
       while (tbody.children.length > 12) {
         const lastRow = tbody.lastElementChild;
-        const hasData = lastRow && Array.from(lastRow.querySelectorAll('input')).some(i => i.value.trim() !== '');
+        if (!lastRow) break;
+        const nom = lastRow.querySelector('.c-nombre')?.value?.trim() || '';
+        const edad = lastRow.querySelector('.c-edad')?.value?.trim() || '';
+        const obs = lastRow.querySelector('.c-obs')?.value?.trim() || '';
+        const fecha = lastRow.querySelector('.c-fecha')?.value?.trim() || '';
+        const hasData = Boolean(nom || edad || obs || fecha || lastRow.dataset.esRepresentante === 'true');
         if (!hasData) tbody.removeChild(lastRow);
         else break;
       }
@@ -577,12 +582,10 @@ export function calcularZonaDistrito(provincia, canton) {
   if(!tbZona || !tbDistrito) return;
 
   const { zona, distrito } = obtenerZonaDistritoPorUbicacion(provincia, canton);
-  if (zona || distrito) {
-    tbZona.value = zona;
-    tbDistrito.value = distrito;
-    tbZona.dispatchEvent(new Event('change', { bubbles: true }));
-    tbDistrito.dispatchEvent(new Event('change', { bubbles: true }));
-  }
+  tbZona.value = zona || '';
+  tbDistrito.value = distrito || '';
+  tbZona.dispatchEvent(new Event('change', { bubbles: true }));
+  tbDistrito.dispatchEvent(new Event('change', { bubbles: true }));
 }
 
 // Exponer las nuevas funciones a Window para el HTML
@@ -733,7 +736,8 @@ export function recopilarDatos() {
         enfermo: tr.querySelector('.c-enfermo')?.value || 'NO',
         fecha: tr.querySelector('.c-fecha')?.value || '', 
         obs: tr.querySelector('.c-obs')?.value || '',
-        es_representante: tr.dataset.esRepresentante === 'true'
+        es_representante: tr.dataset.esRepresentante === 'true',
+        rep_rel_source: tr.dataset.repRelSource || ''
       };
 
       if (validContactCount < 11) {

@@ -8,7 +8,8 @@ import {
   obtenerBytesPlantilla,
   esFormatoRodriguezZambrano,
   prepararContextoEpiGeneral,
-  envolverLineasEstricto
+  envolverLineasEstricto,
+  calcularEdadExacta
 } from './epiUtils.js';
 
 // ============================================================================
@@ -98,12 +99,10 @@ async function leerEntriesZip(arrayBuffer) {
 
 async function construirZipDesdeEntries(entries) {
   const encoder = new TextEncoder();
-  const localParts = [];
-  const cdParts = [];
-  let offset = 0;
+  const fileEntries = entries.filter(entry => !entry.name.endsWith('/'));
 
-  for (const entry of entries) {
-    if (entry.name.endsWith('/')) continue;
+  // Comprimir en paralelo todas las hojas/archivos modificados
+  const prepared = await Promise.all(fileEntries.map(async (entry) => {
     const nameBytes = encoder.encode(entry.name);
     let method = entry.method;
     let compData = entry.compData;
@@ -123,6 +122,15 @@ async function construirZipDesdeEntries(entries) {
       }
     }
 
+    return { nameBytes, method, compData, uncompSize, crc };
+  }));
+
+  const localParts = [];
+  const cdParts = [];
+  let offset = 0;
+
+  for (const item of prepared) {
+    const { nameBytes, method, compData, uncompSize, crc } = item;
     const compSize = compData.length;
     const localHeader = new Uint8Array(30 + nameBytes.length);
     const ldv = new DataView(localHeader.buffer);
@@ -199,44 +207,83 @@ function crearContextoXmlExcel() {
     return m ? [m[1], parseInt(m[2], 10)] : ['', 0];
   };
 
-  const getOrCreateCell = (doc, ref) => {
-    const [colStr, rnum] = splitRef(ref);
-    const cnum = colToNum(colStr);
+  const docIndexCache = new WeakMap();
+
+  const getDocIndex = (doc) => {
+    let idx = docIndexCache.get(doc);
+    if (idx) return idx;
     const sheetData = doc.getElementsByTagNameNS(NS, 'sheetData')[0];
-    const rows = sheetData.getElementsByTagNameNS(NS, 'row');
-    let targetRow = null;
-    for (let i = 0; i < rows.length; i++) {
-      const rn = parseInt(rows[i].getAttribute('r'), 10);
-      if (rn === rnum) { targetRow = rows[i]; break; }
-      if (rn > rnum) {
-        targetRow = doc.createElementNS(NS, 'row');
-        targetRow.setAttribute('r', String(rnum));
-        sheetData.insertBefore(targetRow, rows[i]);
-        break;
+    const rowMap = new Map();
+    const cellMap = new Map();
+    if (sheetData) {
+      const rows = sheetData.getElementsByTagNameNS(NS, 'row');
+      for (let i = 0; i < rows.length; i++) {
+        const row = rows[i];
+        const rn = parseInt(row.getAttribute('r'), 10);
+        if (!isNaN(rn)) rowMap.set(rn, row);
+        const cells = row.getElementsByTagNameNS(NS, 'c');
+        for (let j = 0; j < cells.length; j++) {
+          const rAttr = cells[j].getAttribute('r');
+          if (rAttr) cellMap.set(rAttr, cells[j]);
+        }
       }
     }
+    idx = { sheetData, rowMap, cellMap };
+    docIndexCache.set(doc, idx);
+    return idx;
+  };
+
+  const getOrCreateCell = (doc, ref) => {
+    const idx = getDocIndex(doc);
+    const cachedCell = idx.cellMap.get(ref);
+    if (cachedCell) return cachedCell;
+
+    const [colStr, rnum] = splitRef(ref);
+    const cnum = colToNum(colStr);
+    const sheetData = idx.sheetData;
+
+    let targetRow = idx.rowMap.get(rnum) || null;
     if (!targetRow) {
-      targetRow = doc.createElementNS(NS, 'row');
-      targetRow.setAttribute('r', String(rnum));
-      sheetData.appendChild(targetRow);
+      const rows = sheetData.getElementsByTagNameNS(NS, 'row');
+      for (let i = 0; i < rows.length; i++) {
+        const rn = parseInt(rows[i].getAttribute('r'), 10);
+        if (rn > rnum) {
+          targetRow = doc.createElementNS(NS, 'row');
+          targetRow.setAttribute('r', String(rnum));
+          sheetData.insertBefore(targetRow, rows[i]);
+          break;
+        }
+      }
+      if (!targetRow) {
+        targetRow = doc.createElementNS(NS, 'row');
+        targetRow.setAttribute('r', String(rnum));
+        sheetData.appendChild(targetRow);
+      }
+      idx.rowMap.set(rnum, targetRow);
     }
+
     const cells = targetRow.getElementsByTagNameNS(NS, 'c');
     for (let i = 0; i < cells.length; i++) {
       const rAttr = cells[i].getAttribute('r');
       if (!rAttr) continue;
       const [cCol] = splitRef(rAttr);
       const ccnum = colToNum(cCol);
-      if (ccnum === cnum) return cells[i];
+      if (ccnum === cnum) {
+        idx.cellMap.set(ref, cells[i]);
+        return cells[i];
+      }
       if (ccnum > cnum) {
         const nc = doc.createElementNS(NS, 'c');
         nc.setAttribute('r', ref);
         targetRow.insertBefore(nc, cells[i]);
+        idx.cellMap.set(ref, nc);
         return nc;
       }
     }
     const nc = doc.createElementNS(NS, 'c');
     nc.setAttribute('r', ref);
     targetRow.appendChild(nc);
+    idx.cellMap.set(ref, nc);
     return nc;
   };
 
@@ -331,7 +378,9 @@ async function procesarFichaEpiExcelZambrano(datosObj) {
     if (!dStr) return ['', '', ''];
     const p = String(dStr).trim().split('-');
     if (p.length !== 3) return ['', '', ''];
-    return [String(parseInt(p[2], 10)), String(parseInt(p[1], 10)), String(parseInt(p[0], 10))];
+    const dNum = parseInt(p[2], 10), mNum = parseInt(p[1], 10), aNum = parseInt(p[0], 10);
+    if (isNaN(dNum) || isNaN(mNum) || isNaN(aNum)) return ['', '', ''];
+    return [String(dNum), String(mNum), String(aNum)];
   };
 
   const splitDateDigits = (dStr) => {
@@ -382,24 +431,7 @@ async function procesarFichaEpiExcelZambrano(datosObj) {
   const fvhDig = splitDateDigits(datosObj.fecha_hasta);
   const fcDig = splitDateDigits(datosObj.fecha_contacto);
 
-  let edadAnos = '', edadMeses = '', edadDias = '';
-  if (datosObj.fecha_nacimiento) {
-    const nac = new Date(datosObj.fecha_nacimiento + 'T12:00:00');
-    const ref = datosObj.fecha_atencion ? new Date(datosObj.fecha_atencion + 'T12:00:00') : new Date();
-    if (!isNaN(nac.getTime()) && !isNaN(ref.getTime()) && ref >= nac) {
-      let a = ref.getFullYear() - nac.getFullYear();
-      let m = ref.getMonth() - nac.getMonth();
-      let d = ref.getDate() - nac.getDate();
-      if (d < 0) {
-        m--;
-        d += new Date(ref.getFullYear(), ref.getMonth(), 0).getDate();
-      }
-      if (m < 0) { a--; m += 12; }
-      edadAnos = String(Math.max(0, a));
-      edadMeses = String(Math.max(0, m));
-      edadDias = String(Math.max(0, d));
-    }
-  }
+  const { anos: edadAnos, meses: edadMeses, dias: edadDias } = calcularEdadExacta(datosObj.fecha_nacimiento, datosObj.fecha_atencion);
 
   const semanaEpi = calcularSemanaEpidemiologica(datosObj.fecha_inicio_sintomas || datosObj.fecha_atencion);
   const instUp = up(datosObj.institucion);
@@ -506,9 +538,9 @@ async function procesarFichaEpiExcelZambrano(datosObj) {
     setCellValue(d1, 'N52', (muestraSi && up(datosObj.muestra_adecuada) === 'NO') ? 'X' : '');
 
     const resUp = up(datosObj.resultado);
-    setCellValue(d1, 'F56', resUp === 'POSITIVO' ? 'X' : '');
-    setCellValue(d1, 'J56', resUp === 'NEGATIVO' ? 'X' : '');
-    setCellValue(d1, 'N56', resUp === 'DUDOSO' ? 'X' : '');
+    setCellValue(d1, 'F56', (muestraSi && resUp === 'POSITIVO') ? 'X' : '');
+    setCellValue(d1, 'J56', (muestraSi && resUp === 'NEGATIVO') ? 'X' : '');
+    setCellValue(d1, 'N56', (muestraSi && resUp === 'DUDOSO') ? 'X' : '');
     setCellValue(d1, 'T56', muestraSi ? up(datosObj.agente) : '');
     setCellValue(d1, 'T57', muestraSi ? up(datosObj.tecnica) : '');
     setCellValue(d1, 'D58', up(datosObj.obs_epidemiologicas));
@@ -534,9 +566,10 @@ async function procesarFichaEpiExcelZambrano(datosObj) {
     setCellValue(d1, 'W69', esFallecido ? ffAno : '');
 
     const confUp = up(datosObj.confirmado_por);
-    setCellValue(d1, 'J78', (resUp === 'POSITIVO' || confUp !== '') ? 'X' : '');
-    setCellValue(d1, 'O78', resUp === 'NEGATIVO' ? 'X' : '');
-    setCellValue(d1, 'U78', (resUp === 'DUDOSO' || resUp === 'NO CONCLUYENTE') ? 'X' : '');
+    const esConfZ = resUp === 'POSITIVO' || confUp !== '';
+    setCellValue(d1, 'J78', esConfZ ? 'X' : '');
+    setCellValue(d1, 'O78', (!esConfZ && resUp === 'NEGATIVO') ? 'X' : '');
+    setCellValue(d1, 'U78', (!esConfZ && (resUp === 'DUDOSO' || resUp === 'NO CONCLUYENTE')) ? 'X' : '');
     setCellValue(d1, 'H80', confUp.includes('LAB') ? 'X' : '');
     setCellValue(d1, 'H82', confUp.includes('CL') ? 'X' : '');
     setCellValue(d1, 'H84', confUp.includes('NEXO') ? 'X' : '');
@@ -672,7 +705,7 @@ async function procesarFichaEpiExcelZambrano(datosObj) {
     Object.entries(mapVacS2).forEach(([cRef, k]) => {
       setCellValue(d2, cRef, (vacUp === 'SI' && datosObj[k]) ? 'X' : '');
     });
-    setCellValue(d2, 'AC68', (vacUp === 'SI' && datosObj.otras_vacunas) ? `OTRAS: ${up(datosObj.otras_vacunas)}` : 'otras____');
+    setCellValue(d2, 'AC68', (vacUp === 'SI' && datosObj.otras_vacunas) ? `OTRAS: ${up(datosObj.otras_vacunas)}` : '');
     setCellValue(d2, 'E70', (vacUp === 'SI' && fvDig.dia) ? fvDig.dia.padStart(2, '0') : '');
     setCellValue(d2, 'G70', (vacUp === 'SI' && fvDig.mes) ? fvDig.mes.padStart(2, '0') : '');
     setCellValue(d2, 'I70', vacUp === 'SI' ? fvDig.ano : '');
@@ -950,7 +983,7 @@ async function procesarFichaEpiExcelGeneral(datosObj) {
     const tipoMuestraUp = ctx.muestraSi ? up(datosObj.tipo_muestra) : '';
     setCellValue(d1, 'F48', ctx.muestraSi ? 'X' : '');
     setCellValue(d1, 'H48', up(datosObj.muestra) === 'NO' ? 'X' : '');
-    setCellValue(d1, 'J49', tipoMuestraUp ? `1.- ${tipoMuestraUp}` : '1.-');
+    setCellValue(d1, 'J49', tipoMuestraUp ? `1.- ${tipoMuestraUp}` : '');
     setCellValue(d1, 'Q49', ctx.muestraSi ? ctx.fm.diaPad : '');
     setCellValue(d1, 'S49', ctx.muestraSi ? ctx.fm.mesPad : '');
     setCellValue(d1, 'U49', ctx.muestraSi ? ctx.fm.ano : '');
@@ -962,7 +995,7 @@ async function procesarFichaEpiExcelGeneral(datosObj) {
     setCellValue(d1, 'T53', '');
 
     // 39-42. Recepción y Resultado laboratorio (preservar prefijo "1.")
-    setCellValue(d1, 'C57', tipoMuestraUp ? `1. ${tipoMuestraUp}` : '1.');
+    setCellValue(d1, 'C57', tipoMuestraUp ? `1. ${tipoMuestraUp}` : '');
     setCellValue(d1, 'H57', ctx.muestraSi ? ctx.fm.diaPad : '');
     setCellValue(d1, 'J57', ctx.muestraSi ? ctx.fm.mesPad : '');
     setCellValue(d1, 'L57', ctx.muestraSi ? ctx.fm.ano : '');
@@ -993,15 +1026,16 @@ async function procesarFichaEpiExcelGeneral(datosObj) {
     setCellValue(d1, 'P72', ctx.esFallecido ? ctx.ff.ano : '');
 
     // 49-55. Cierre del caso (50 y cierre final vacíos para Epidemiología)
-    setCellValue(d1, 'I74', (ctx.resUp === 'POSITIVO' || ctx.confUp !== '') ? 'X' : '');
-    setCellValue(d1, 'L74', ctx.resUp === 'NEGATIVO' ? 'X' : '');
-    setCellValue(d1, 'P74', (ctx.resUp === 'DUDOSO' || ctx.resUp === 'NO CONCLUYENTE') ? 'X' : '');
+    const esConfG1 = ctx.resUp === 'POSITIVO' || ctx.confUp !== '';
+    setCellValue(d1, 'I74', esConfG1 ? 'X' : '');
+    setCellValue(d1, 'L74', (!esConfG1 && ctx.resUp === 'NEGATIVO') ? 'X' : '');
+    setCellValue(d1, 'P74', (!esConfG1 && (ctx.resUp === 'DUDOSO' || ctx.resUp === 'NO CONCLUYENTE')) ? 'X' : '');
     setCellValue(d1, 'T74', '');
 
     setCellValue(d1, 'F76', (ctx.hepAplica && ctx.hepExpoUp.includes('CON RIESGO')) ? 'X' : '');
     setCellValue(d1, 'I76', (ctx.hepAplica && ctx.hepExpoUp.includes('SIN RIESGO')) ? 'X' : '');
     setCellValue(d1, 'S76', '');
-    setCellValue(d1, 'N77', ctx.hepAplica ? envolverLineasEstricto(ctx.hepFactoresResumen, 1, 75)[0] || '' : '');
+    setCellValue(d1, 'N77', ctx.hepAplica ? envolverLineasEstricto(ctx.hepFactoresResumen, 2, 75).join(' ') : '');
 
     setCellValue(d1, 'H78', ctx.confUp.includes('LAB') ? 'X' : '');
     setCellValue(d1, 'H79', ctx.confUp.includes('CL') ? 'X' : '');
@@ -1243,7 +1277,7 @@ async function procesarFichaEpiExcelGeneral(datosObj) {
     setCellValue(d2, 'AI100', (otrosEnfSi && dondeUp === 'DESCONOCIDO') ? 'X' : '');
     setCellValue(d2, 'AL100', (otrosEnfSi && dondeUp === 'OTRO') ? 'X' : '');
     const otroDondeTxt = (otrosEnfSi && dondeUp === 'OTRO' && datosObj.donde_enfermos_otro) ? up(datosObj.donde_enfermos_otro) : '';
-    setCellValue(d2, 'AA101', otroDondeTxt ? `** ${otroDondeTxt}` : '**');
+    setCellValue(d2, 'AA101', otroDondeTxt ? `** ${otroDondeTxt}` : '');
 
     // 35. Tipo de caso
     setCellValue(d2, 'K103', ctx.tipoCasoUp === 'AUTOCTONO' ? 'X' : '');
@@ -1330,9 +1364,10 @@ async function procesarFichaEpiExcelGeneral(datosObj) {
     setCellValue(d2, 'W145', ctx.condEgUp === 'CON DISCAPACIDAD' ? 'X' : '');
     setCellValue(d2, 'Z145', ctx.esFallecido ? 'X' : '');
 
-    setCellValue(d2, 'AJ145', ctx.resUp === 'NEGATIVO' ? 'X' : '');
-    setCellValue(d2, 'E147', (ctx.resUp === 'DUDOSO' || ctx.resUp === 'NO CONCLUYENTE') ? 'X' : '');
-    setCellValue(d2, 'I147', (ctx.resUp === 'POSITIVO' || ctx.confUp !== '') ? 'X' : '');
+    const esConfG2 = ctx.resUp === 'POSITIVO' || ctx.confUp !== '';
+    setCellValue(d2, 'AJ145', (!esConfG2 && ctx.resUp === 'NEGATIVO') ? 'X' : '');
+    setCellValue(d2, 'E147', (!esConfG2 && (ctx.resUp === 'DUDOSO' || ctx.resUp === 'NO CONCLUYENTE')) ? 'X' : '');
+    setCellValue(d2, 'I147', esConfG2 ? 'X' : '');
 
     setCellValue(d2, 'L147', (ctx.hepAplica && ctx.hepExpoUp.includes('CON RIESGO')) ? 'X' : '');
     setCellValue(d2, 'O147', (ctx.hepAplica && ctx.hepExpoUp.includes('SIN RIESGO')) ? 'X' : '');

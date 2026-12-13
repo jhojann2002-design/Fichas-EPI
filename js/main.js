@@ -1,7 +1,8 @@
 // js/main.js
 import { dbSintomas, dbVacunas } from './constants.js';
 import { initTheme, enfocarElementoSeguro, mostrarLoader, ocultarLoader } from './ui.js';
-import { setupAutoSave, saveFormData, loadFormData } from './storage.js';
+import { setupAutoSave, saveFormData, loadFormData, desbloquearInicializacion } from './storage.js';
+import { obtenerFechaLocalISO } from './epiUtils.js';
 import { initData, initApiListeners } from './api.js';
 import { 
   toggleElementos, toggleExposicion, validarProcedenciaAgua, 
@@ -24,7 +25,8 @@ import {
   refrescarUiMedicosActivos,
   desglosarNombreMedicoCompleto,
   obtenerEstablecimientoActivo,
-  obtenerInstitucionActiva
+  obtenerInstitucionActiva,
+  validarCedulaEcuatoriana
 } from './medicos.js';
 import {
   obtenerCatalogoRxCompleto,
@@ -151,30 +153,25 @@ function setupValidacionCedula() {
   if (!cedulaInput || !nacionalidadInput) return;
   const labelCedula = cedulaInput.previousElementSibling;
   
-  let typingTimer;                
+  let typingTimer;
   const doneTypingInterval = 800; // 800ms de inactividad para validar
 
-  function validarCedulaEcuatoriana(cedula) {
-    if (cedula.length !== 10) return false;
-    const digitoRegion = parseInt(cedula.substring(0, 2), 10);
-    if (digitoRegion < 1 || digitoRegion > 24) return false;
-    const ultimoDigito = parseInt(cedula.substring(9, 10), 10);
-    let suma = 0;
-    for (let i = 0; i < 9; i++) {
-      let digito = parseInt(cedula.charAt(i), 10);
-      if (i % 2 === 0) {
-        digito *= 2;
-        if (digito > 9) digito -= 9;
-      }
-      suma += digito;
+  function sincronizarModoInputCedula() {
+    const nac = nacionalidadInput.value.trim().toUpperCase();
+    if (nac === 'ECUATORIANA' || nac === '') {
+      // Se permite más de 10 dígitos momentáneamente para que pueda ver el error si se pasa
+      cedulaInput.setAttribute('maxlength', '15');
+      cedulaInput.setAttribute('type', 'tel');
+      if (!cedulaInput.classList.contains('numeric-input')) cedulaInput.classList.add('numeric-input');
+    } else {
+      cedulaInput.setAttribute('maxlength', '20');
+      cedulaInput.setAttribute('type', 'text');
+      cedulaInput.classList.remove('numeric-input');
     }
-    const decenaSuperior = Math.ceil(suma / 10) * 10;
-    let digitoVerificador = decenaSuperior - suma;
-    if (digitoVerificador === 10) digitoVerificador = 0;
-    return digitoVerificador === ultimoDigito;
   }
 
   function ejecutarValidacion() {
+    sincronizarModoInputCedula();
     const nac = nacionalidadInput.value.trim().toUpperCase();
     const val = cedulaInput.value.trim();
 
@@ -216,18 +213,8 @@ function setupValidacionCedula() {
   }
 
   function onInputHandler() {
+    sincronizarModoInputCedula();
     const nac = nacionalidadInput.value.trim().toUpperCase();
-    
-    if (nac === 'ECUATORIANA' || nac === '') {
-      // Se permite más de 10 dígitos momentáneamente para que pueda ver el error si se pasa
-      cedulaInput.setAttribute('maxlength', '15'); 
-      cedulaInput.setAttribute('type', 'tel');
-      if (!cedulaInput.classList.contains('numeric-input')) cedulaInput.classList.add('numeric-input');
-    } else {
-      cedulaInput.setAttribute('maxlength', '20');
-      cedulaInput.setAttribute('type', 'text');
-      cedulaInput.classList.remove('numeric-input');
-    }
 
     // Estado Neutral mientras escribe
     cedulaInput.classList.remove('input-error');
@@ -240,6 +227,8 @@ function setupValidacionCedula() {
     clearTimeout(typingTimer);
     typingTimer = setTimeout(ejecutarValidacion, doneTypingInterval);
   }
+
+  sincronizarModoInputCedula();
 
   // Eventos
   cedulaInput.addEventListener('input', onInputHandler);
@@ -285,11 +274,13 @@ document.addEventListener('DOMContentLoaded', () => {
     .then(response => response.text())
     .then(dataStr => {
       try { initData(dataStr); } catch (err) {
+        desbloquearInicializacion();
         ocultarLoader();
         document.body.innerHTML = `<div class="container mt-5 text-center"><h3 class="text-danger">⚠️ Error de formato</h3><textarea class="form-control" style="height: 300px; font-size: 12px;">${err.toString()}</textarea></div>`;
       }
     })
     .catch(err => {
+      desbloquearInicializacion();
       ocultarLoader(); Swal.fire('Error', 'No se pudo cargar el archivo de catálogos local.', 'error');
     });
 
@@ -383,7 +374,15 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   const selectSexo = document.getElementById('sexo');
-  if(selectSexo) selectSexo.addEventListener('change', () => { actualizarGeneroDropdowns(); actualizarEstadoEmbarazo(); });
+  if(selectSexo) {
+    selectSexo.addEventListener('change', () => {
+      actualizarGeneroDropdowns();
+      actualizarEstadoEmbarazo();
+      if (document.getElementById('rep_relacion')?.value === 'ESPOSO/A' && document.getElementById('rep_en_contactos')?.checked) {
+        sincronizarNombreMadreYContacto();
+      }
+    });
+  }
   
   const selectEmb = document.getElementById('embarazada');
   if(selectEmb) selectEmb.addEventListener('change', () => actualizarEstadoEmbarazo());
@@ -399,6 +398,8 @@ document.addEventListener('DOMContentLoaded', () => {
         document.getElementById('nombre_hospital').value = '';
         document.getElementById('servicio_hosp').value = '';
         if (elRedPriv) elRedPriv.value = '';
+        const elUci = document.getElementById('ingreso_uci');
+        if (elUci) elUci.value = '';
       } else if (elRedPriv && !elRedPriv.value) {
         const instUp = (document.getElementById('institucion')?.value || '').toUpperCase();
         elRedPriv.value = instUp.includes('PRIV') ? 'SI' : 'NO';
@@ -546,7 +547,7 @@ window.actualizarBadgeEdad = actualizarBadgeEdad;
 export function establecerFechaHoy(inputId) {
   const el = document.getElementById(inputId);
   if (el) {
-    const hoy = new Date().toISOString().slice(0, 10);
+    const hoy = obtenerFechaLocalISO();
     el.value = hoy;
     el.dispatchEvent(new Event('input', { bubbles: true }));
     el.dispatchEvent(new Event('change', { bubbles: true }));
@@ -568,6 +569,7 @@ if ('serviceWorker' in navigator) {
   navigator.serviceWorker.addEventListener('controllerchange', () => {
     if (!hadController || recargandoPorSw) return;
     recargandoPorSw = true;
+    try { saveFormData(modoAppActual); } catch (_) {}
     window.location.reload();
   });
 
@@ -1033,7 +1035,7 @@ export function alternarEstudioRx(chipBtn, estudio) {
   const targetDesc = target.replace(/^\d{4,6}\s*[-–—]\s*/, '').trim().toUpperCase();
 
   let items = inputRx.value
-    .split(/[\/,;\n]+/)
+    .split(/[,;\n]+/)
     .map(s => s.trim().toUpperCase())
     .filter(s => s.length > 0);
 
@@ -1411,15 +1413,16 @@ export function inicializarSyncCuadroEvolucionSppat() {
   if (!txtCuadro || !txtEvolucion || txtCuadro.dataset.syncInit === '1') return;
   txtCuadro.dataset.syncInit = '1';
 
-  let editadoManualmente = Boolean(txtEvolucion.value && txtEvolucion.value !== txtCuadro.value);
-
   txtEvolucion.addEventListener('input', () => {
     const valEvo = txtEvolucion.value;
-    editadoManualmente = Boolean(valEvo) && (valEvo !== txtCuadro.value);
+    txtEvolucion.dataset.editadoManual = (Boolean(valEvo) && (valEvo !== txtCuadro.value)) ? '1' : '';
   });
 
   txtCuadro.addEventListener('input', () => {
-    if (!editadoManualmente) {
+    const valEvo = txtEvolucion.value;
+    const manual = txtEvolucion.dataset.editadoManual === '1' && Boolean(valEvo) && (valEvo !== txtCuadro.value);
+    if (!manual) {
+      txtEvolucion.dataset.editadoManual = '';
       txtEvolucion.value = txtCuadro.value;
       txtEvolucion.dispatchEvent(new Event('change', { bubbles: true }));
     }

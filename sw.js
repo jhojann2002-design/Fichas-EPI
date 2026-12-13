@@ -1,5 +1,5 @@
 // Service Worker para Fichas EPI - Capacidad Offline y PWA
-const CACHE_NAME = 'fichas-epi-cache-v81';
+const CACHE_NAME = 'fichas-epi-cache-v82';
 
 const STATIC_ASSETS = [
   './',
@@ -40,6 +40,7 @@ const STATIC_ASSETS = [
   './js/sppat.js',
   './js/epicrisis.js',
   './js/counter.js',
+  './vendor/pdf-lib.min.js',
   './navidad/navidad.css',
   './navidad/navidad.js',
   './navidad/elfos_navidad.png'
@@ -114,25 +115,32 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Archivos locales de la app: Network-First con respaldo offline en caché
+  // Archivos locales de la app: Network-First con respaldo offline en caché (ignorando ?v=...)
   if (url.origin === self.location.origin) {
     event.respondWith(
       fetch(event.request, { cache: 'no-cache' })
-        .then((networkResponse) => {
+        .then(async (networkResponse) => {
           if (networkResponse && networkResponse.status === 200) {
             const responseToCache = networkResponse.clone();
             caches.open(CACHE_NAME).then((cache) => {
               cache.put(event.request, responseToCache);
             });
+            return networkResponse;
+          }
+          if (networkResponse && networkResponse.status >= 500) {
+            const fallback = await caches.match(event.request, { ignoreSearch: true });
+            if (fallback) return fallback;
           }
           return networkResponse;
         })
         .catch(async () => {
-          const cached = await caches.match(event.request);
+          const cached = await caches.match(event.request, { ignoreSearch: true });
           if (cached) return cached;
           if (event.request.mode === 'navigate') {
-            return caches.match('./index.html');
+            const idx = await caches.match('./index.html', { ignoreSearch: true });
+            if (idx) return idx;
           }
+          return new Response('', { status: 504, statusText: 'Offline' });
         })
     );
     return;

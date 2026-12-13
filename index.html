@@ -105,7 +105,7 @@
   </div>
 
   <!-- DERECHA: Acciones Rápidas (Tema, Limpiar, Exportar) -->
-  <div class="d-flex align-items-center gap-2">
+  <div class="d-flex align-items-center gap-2 header-actions">
     <!-- Tema Oscuro -->
     <button class="theme-toggle flex-shrink-0" id="themeToggle" title="Alternar Modo Oscuro" type="button" aria-label="Alternar Modo Oscuro">
       <svg id="moonIcon" xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
@@ -505,7 +505,7 @@
                   <label class="mb-0" for="medico_tratante">Médico Tratante:</label>
                   <button type="button" class="btn btn-link p-0 text-decoration-none d-inline-flex align-items-center gap-1" style="font-size: 0.74rem;" onclick="window.abrirGestionMedicos()"><svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M22 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>Gestionar</button>
                 </div>
-                <input type="text" id="medico_tratante" class="form-control save-state" autocomplete="off" oninput="const resp = document.getElementById('tb_responsable'); if(resp) { resp.value = this.value; resp.dispatchEvent(new Event('input', {bubbles:true})); }">
+                <input type="text" id="medico_tratante" class="form-control save-state" autocomplete="off">
                 <div id="epi_medicos_sugeridos" class="medicos-sugeridos-bar mt-1"></div>
               </div>
               <div class="col-6 col-md-2 ocultar-en-sppat" id="col_medico_cargo">
@@ -1660,11 +1660,11 @@
             <span class="fw-bold text-primary" style="font-size: 0.9rem;">¿Quién firma Autorización / Acta?</span>
             <div class="d-inline-flex p-1 sppat-subcard rounded-pill">
               <div class="form-check form-check-inline m-0 me-1">
-                <input class="btn-check" type="radio" name="sppat_quien_firma" id="sppat_firma_px" value="PACIENTE" checked onchange="window.alternarQuienFirmaSppat('PACIENTE')">
+                <input class="btn-check save-state" type="radio" name="sppat_quien_firma" id="sppat_firma_px" value="PACIENTE" checked onchange="window.alternarQuienFirmaSppat('PACIENTE')">
                 <label class="btn btn-sm rounded-pill px-3 py-2" for="sppat_firma_px" style="font-size: 0.84rem; font-weight: 600;">👤 Paciente Firma</label>
               </div>
               <div class="form-check form-check-inline m-0">
-                <input class="btn-check" type="radio" name="sppat_quien_firma" id="sppat_firma_rep" value="REPRESENTANTE" onchange="window.alternarQuienFirmaSppat('REPRESENTANTE')">
+                <input class="btn-check save-state" type="radio" name="sppat_quien_firma" id="sppat_firma_rep" value="REPRESENTANTE" onchange="window.alternarQuienFirmaSppat('REPRESENTANTE')">
                 <label class="btn btn-sm rounded-pill px-3 py-2" for="sppat_firma_rep" style="font-size: 0.84rem; font-weight: 600;">👥 Familiar / Representante</label>
               </div>
             </div>
@@ -2902,6 +2902,8 @@
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 <!-- Tom Select JS -->
 <script src="https://cdn.jsdelivr.net/npm/tom-select@2.2.2/dist/js/tom-select.complete.min.js"></script>
+<!-- pdf-lib local para 100% offline -->
+<script src="./vendor/pdf-lib.min.js"></script>
 <!-- Tu lógica separada -->
 <script type="module" src="./js/main.js?v=6.4"></script>
 <!-- NAVIDAD DICIEMBRE: QUITAR ESTA LÍNEA EN ENERO -->

@@ -252,21 +252,3 @@ export function eliminarEstudioRxPersonalizado(id, opciones = {}) {
   }
   return true;
 }
-
-export function toggleEstudioRxEnTexto(textoActual = '', estudioFormateado = '') {
-  const item = String(estudioFormateado || '').trim().toUpperCase();
-  if (!item) return String(textoActual || '').trim().toUpperCase();
-
-  const actuales = String(textoActual || '')
-    .split(/[\n,;]+/)
-    .map(s => s.trim().toUpperCase())
-    .filter(Boolean);
-
-  const idx = actuales.indexOf(item);
-  if (idx >= 0) {
-    actuales.splice(idx, 1);
-  } else {
-    actuales.push(item);
-  }
-  return actuales.join(', ');
-}

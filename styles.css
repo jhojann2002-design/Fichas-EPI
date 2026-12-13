@@ -18,6 +18,7 @@
   --apple-switch-bg: #e9e9ea;
   --apple-switch-checked: #34c759;
   --apple-subcard-bg: #fbfbfd;
+  --select-arrow-filter: none;
 }
 
 [data-theme="dark"] {
@@ -36,6 +37,7 @@
   --apple-switch-bg: #39393d;
   --apple-switch-checked: #30d158;
   --apple-subcard-bg: #2c2c2e;
+  --select-arrow-filter: invert(1);
 }
 
 body {
@@ -353,11 +355,15 @@ input[readonly], select[disabled], input[disabled] {
     top: 32px; 
   }
   
-  [data-theme="dark"] #tablaContactos td:nth-child(7),
-  [data-theme="dark"] #tablaContactos td:nth-child(8),
-  [data-theme="dark"] #tablaContactos td:nth-child(9) { 
-    background: rgba(255,255,255,0.04); 
+  [data-theme="dark"] #tablaContactos tbody tr.expanded td:nth-child(7),
+  [data-theme="dark"] #tablaContactos tbody tr.expanded td:nth-child(8),
+  [data-theme="dark"] #tablaContactos tbody tr.expanded td:nth-child(9) { 
+    background: rgba(255,255,255,0.06); 
   }
+}
+
+#cardEstablecimiento {
+  overflow: visible !important;
 }
 
 .card, .accordion-item {
@@ -399,7 +405,7 @@ input[readonly], select[disabled], input[disabled] {
   color: var(--apple-text) !important;
 }
 
-.accordion-button::after { filter: opacity(0.5) var(--select-arrow-filter); }
+.accordion-button::after { filter: opacity(0.6) var(--select-arrow-filter, none); }
 .accordion-body {
   padding: 0 24px 24px;
   border-top: 1px solid var(--apple-border);
@@ -742,7 +748,7 @@ select option {
   #tablaContactos td:last-child {
     text-align: center;
   }
-  #tablaContactos .btn-del-contact {
+  #tablaContactos .btn-del-contacto {
     width: 26px !important;
     height: 26px !important;
     padding: 0 !important;
@@ -935,16 +941,24 @@ select option {
   border-radius: 999px;
   font-size: 0.78rem;
   font-weight: 600;
-  background-color: rgba(255, 159, 10, 0.15);
-  color: #ff9f0a;
-  border: 1px solid rgba(255, 159, 10, 0.3);
+  background-color: rgba(255, 159, 10, 0.16);
+  color: #b85d00;
+  border: 1px solid rgba(255, 159, 10, 0.35);
   transition: all 0.3s ease;
 }
 
 .offline-status-badge.online {
-  background-color: rgba(48, 209, 88, 0.12);
+  background-color: rgba(48, 209, 88, 0.14);
+  color: #1d7a36;
+  border-color: rgba(48, 209, 88, 0.3);
+}
+
+[data-theme="dark"] .offline-status-badge {
+  color: #ff9f0a;
+}
+
+[data-theme="dark"] .offline-status-badge.online {
   color: #30d158;
-  border-color: rgba(48, 209, 88, 0.25);
 }
 
 [data-theme="dark"] .btn-close {
@@ -956,13 +970,17 @@ select option {
    ======================================================== */
 
 .sppat-badge-alerta {
-  background: rgba(255, 159, 10, 0.15);
-  color: #ff9f0a;
-  border: 1px solid rgba(255, 159, 10, 0.3);
+  background: rgba(255, 159, 10, 0.16);
+  color: #b85d00;
+  border: 1px solid rgba(255, 159, 10, 0.35);
   padding: 4px 10px;
   border-radius: 8px;
   font-size: 0.82rem;
   font-weight: 600;
+}
+
+[data-theme="dark"] .sppat-badge-alerta {
+  color: #ff9f0a;
 }
 
 .btn-chip-rx {
@@ -1221,8 +1239,11 @@ body[data-modo="epi"] .ocultar-en-epi {
 }
 .badge-form-mode.badge-epicrisis {
   background: rgba(48, 209, 88, 0.15);
+  color: #1d7a36;
+  border: 1px solid rgba(48, 209, 88, 0.35);
+}
+[data-theme="dark"] .badge-form-mode.badge-epicrisis {
   color: #30d158;
-  border: 1px solid rgba(48, 209, 88, 0.3);
 }
 
 .dropdown-menu-apple {
@@ -1753,13 +1774,23 @@ body[data-modo="sppat"] .btn-chip-rx.active {
 }
 
 body[data-modo="sppat"] .btn-chip-rx:hover {
-  border-color: #ff9500 !important;
-  color: #ff9500 !important;
+  border-color: #c25e00 !important;
+  color: #c25e00 !important;
   background: rgba(255, 149, 0, 0.12) !important;
 }
 
 body[data-modo="sppat"] .medico-chip-sugerido {
   background: rgba(255, 149, 0, 0.14) !important;
+  color: #b85d00 !important;
+  border-color: rgba(255, 149, 0, 0.4) !important;
+}
+
+[data-theme="dark"] body[data-modo="sppat"] .btn-chip-rx:hover {
+  border-color: #ff9500 !important;
+  color: #ff9500 !important;
+}
+
+[data-theme="dark"] body[data-modo="sppat"] .medico-chip-sugerido {
   color: #ff9500 !important;
   border-color: rgba(255, 149, 0, 0.35) !important;
 }
