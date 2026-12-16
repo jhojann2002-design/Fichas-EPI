@@ -51,6 +51,7 @@ function normalizarModoScript(tipoDoc, subtipo) {
   const td = String(tipoDoc || '').trim().toLowerCase();
   if (st === 'tb' || td === 'tb') return 'tb';
   if (td === 'sppat' || td.indexOf('sppat') !== -1) return 'sppat';
+  if (td === 'f008' || td.indexOf('008') !== -1) return 'f008';
   if (td === 'epicrisis' || td.indexOf('epicrisis') !== -1) return 'epicrisis';
   return 'epi';
 }
@@ -107,7 +108,7 @@ function doGet(e) {
   if (!values || values.length <= 1) {
     return ContentService.createTextOutput(JSON.stringify({
       totalGlobal: 0,
-      porModo: { epi: 0, tb: 0, sppat: 0, epicrisis: 0 },
+      porModo: { epi: 0, tb: 0, sppat: 0, f008: 0, epicrisis: 0 },
       porInstitucion: {},
       porEstablecimiento: {},
       porEstablecimientoDetalle: {}
@@ -129,7 +130,7 @@ function doGet(e) {
   var idxEst = findCol(['establecimiento', 'hospital', 'unidad'], 5);
 
   var totalGlobal = 0;
-  var porModo = { epi: 0, tb: 0, sppat: 0, epicrisis: 0 };
+  var porModo = { epi: 0, tb: 0, sppat: 0, f008: 0, epicrisis: 0 };
   var porInstitucion = {};
   var porEstablecimiento = {};
   var porEstablecimientoDetalle = {};
@@ -148,7 +149,7 @@ function doGet(e) {
     porEstablecimiento[est] = (porEstablecimiento[est] || 0) + 1;
 
     if (!porEstablecimientoDetalle[est]) {
-      porEstablecimientoDetalle[est] = { total: 0, epi: 0, tb: 0, sppat: 0, epicrisis: 0, institucion: inst };
+      porEstablecimientoDetalle[est] = { total: 0, epi: 0, tb: 0, sppat: 0, f008: 0, epicrisis: 0, institucion: inst };
     }
     porEstablecimientoDetalle[est].total++;
     porEstablecimientoDetalle[est][modo] = (porEstablecimientoDetalle[est][modo] || 0) + 1;

@@ -58,7 +58,7 @@ export function obtenerEstadisticasLocales() {
     stats = {
       total: 0,
       hoy: { fecha: hoyISO, cantidad: 0 },
-      porModo: { epi: 0, sppat: 0, epicrisis: 0 },
+      porModo: { epi: 0, sppat: 0, f008: 0, epicrisis: 0 },
       porSubtipo: { epi: 0, tb: 0 },
       porFormato: { pdf: 0, excel: 0 },
       porInstitucion: {},
@@ -76,9 +76,10 @@ export function obtenerEstadisticasLocales() {
     stats.hoy.fecha = hoyISO;
     stats.hoy.cantidad = 0;
   }
-  if (!stats.porModo || typeof stats.porModo !== 'object') stats.porModo = { epi: 0, sppat: 0, epicrisis: 0 };
+  if (!stats.porModo || typeof stats.porModo !== 'object') stats.porModo = { epi: 0, sppat: 0, f008: 0, epicrisis: 0 };
   stats.porModo.epi = stats.porModo.epi || 0;
   stats.porModo.sppat = stats.porModo.sppat || 0;
+  stats.porModo.f008 = stats.porModo.f008 || 0;
   stats.porModo.epicrisis = stats.porModo.epicrisis || 0;
 
   if (!stats.porSubtipo || typeof stats.porSubtipo !== 'object') stats.porSubtipo = { epi: stats.porModo.epi, tb: 0 };
@@ -131,9 +132,11 @@ export function registrarFichaGenerada(datos = {}) {
   stats.total = (stats.total || 0) + 1;
   stats.hoy.cantidad = (stats.hoy.cantidad || 0) + 1;
 
-  // 2. Desglose por modo y subtipo (EPI vs TB)
+  // 2. Desglose por modo y subtipo (EPI vs TB vs SPPAT vs Form. 008 vs Epicrisis)
   if (modo === 'sppat') {
     stats.porModo.sppat = (stats.porModo.sppat || 0) + 1;
+  } else if (modo === 'f008') {
+    stats.porModo.f008 = (stats.porModo.f008 || 0) + 1;
   } else if (modo === 'epicrisis') {
     stats.porModo.epicrisis = (stats.porModo.epicrisis || 0) + 1;
   } else {
@@ -153,10 +156,11 @@ export function registrarFichaGenerada(datos = {}) {
   stats.porInstitucion[institucion] = (stats.porInstitucion[institucion] || 0) + 1;
   stats.porEstablecimiento[est] = (stats.porEstablecimiento[est] || 0) + 1;
 
-  const det = stats.porEstablecimientoDetalle[est] || { total: 0, epi: 0, tb: 0, sppat: 0, epicrisis: 0, institucion };
+  const det = stats.porEstablecimientoDetalle[est] || { total: 0, epi: 0, tb: 0, sppat: 0, f008: 0, epicrisis: 0, institucion };
   det.total = (det.total || 0) + 1;
   if (!det.institucion) det.institucion = institucion;
   if (modo === 'sppat') det.sppat = (det.sppat || 0) + 1;
+  else if (modo === 'f008') det.f008 = (det.f008 || 0) + 1;
   else if (modo === 'epicrisis') det.epicrisis = (det.epicrisis || 0) + 1;
   else if (esTb) det.tb = (det.tb || 0) + 1;
   else det.epi = (det.epi || 0) + 1;
@@ -321,7 +325,7 @@ function renderizarListaEstablecimientos(porEstDetalle, porEstConteo) {
   if (porEstConteo && typeof porEstConteo === 'object') {
     Object.entries(porEstConteo).forEach(([k, v]) => {
       const key = String(k || '').trim().toUpperCase() || 'NO ESPECIFICADO';
-      mapa[key] = { total: Number(v) || 0, epi: 0, tb: 0, sppat: 0, epicrisis: 0, institucion: '' };
+      mapa[key] = { total: Number(v) || 0, epi: 0, tb: 0, sppat: 0, f008: 0, epicrisis: 0, institucion: '' };
     });
   }
   if (porEstDetalle && typeof porEstDetalle === 'object') {
@@ -333,6 +337,7 @@ function renderizarListaEstablecimientos(porEstDetalle, porEstConteo) {
         epi: Number(det.epi) || 0,
         tb: Number(det.tb) || 0,
         sppat: Number(det.sppat) || 0,
+        f008: Number(det.f008) || 0,
         epicrisis: Number(det.epicrisis) || 0,
         institucion: det.institucion ? normalizarInstitucion(det.institucion) : ((mapa[key] && mapa[key].institucion) || '')
       };
@@ -349,6 +354,7 @@ function renderizarListaEstablecimientos(porEstDetalle, porEstConteo) {
     if (info.epi > 0) chips.push(`<span style="font-size: 0.7rem; color: var(--apple-blue); font-weight: 600;">EPI: ${info.epi}</span>`);
     if (info.tb > 0) chips.push(`<span style="font-size: 0.7rem; color: #0ea5e9; font-weight: 600;">TB: ${info.tb}</span>`);
     if (info.sppat > 0) chips.push(`<span style="font-size: 0.7rem; color: #ff3b30; font-weight: 600;">SPPAT: ${info.sppat}</span>`);
+    if (info.f008 > 0) chips.push(`<span style="font-size: 0.7rem; color: #6f42c1; font-weight: 600;">008: ${info.f008}</span>`);
     if (info.epicrisis > 0) chips.push(`<span style="font-size: 0.7rem; color: #34c759; font-weight: 600;">006: ${info.epicrisis}</span>`);
     const subHtml = chips.length > 0 ? `<div style="display: flex; flex-wrap: wrap; gap: 6px; margin-top: 3px;">${chips.join('')}</div>` : '';
     return `
@@ -394,10 +400,11 @@ export function mostrarModalEstadisticas() {
       const modoLower = (h.modo || 'epi').toLowerCase();
       const badgeClass = modoLower === 'epicrisis'
         ? 'bg-success'
-        : (modoLower === 'sppat' ? 'bg-danger' : (modoLower === 'tb' ? 'bg-info' : 'bg-primary'));
+        : (modoLower === 'sppat' ? 'bg-danger' : (modoLower === 'f008' ? '' : (modoLower === 'tb' ? 'bg-info' : 'bg-primary')));
+      const badgeStyleExtra = modoLower === 'f008' ? 'background-color:#6f42c1;' : '';
       const badgeModo = modoLower === 'epicrisis'
         ? 'EPICRISIS'
-        : (modoLower === 'sppat' ? 'SPPAT' : (modoLower === 'tb' ? 'TB' : 'EPI'));
+        : (modoLower === 'sppat' ? 'SPPAT' : (modoLower === 'f008' ? '008' : (modoLower === 'tb' ? 'TB' : 'EPI')));
       const safePac = escapeHtml(h.paciente || 'PACIENTE');
       const safeCed = escapeHtml(h.cedula || 'S/N');
       const safeFecha = escapeHtml(h.fechaStr || '');
@@ -406,7 +413,7 @@ export function mostrarModalEstadisticas() {
         <tr style="border-bottom: 1px solid var(--apple-border); font-size: 0.8rem;">
           <td style="padding: 6px 8px; white-space: nowrap; color: var(--apple-text-muted);">${safeFecha}</td>
           <td style="padding: 6px 8px; text-align: center;">
-            <span class="badge ${badgeClass} text-white" style="font-size: 0.68rem; padding: 3px 6px;">${badgeModo}</span>
+            <span class="badge ${badgeClass} text-white" style="font-size: 0.68rem; padding: 3px 6px; ${badgeStyleExtra}">${badgeModo}</span>
             <span class="badge bg-secondary text-white ms-1" style="font-size: 0.65rem; padding: 3px 5px;">${safeFmt}</span>
           </td>
           <td style="padding: 6px 8px; text-align: left; font-weight: 600; color: var(--apple-text); max-width: 170px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" title="${safePac}">
@@ -482,6 +489,10 @@ export function mostrarModalEstadisticas() {
           <div style="display: flex; justify-content: space-between; font-size: 0.82rem; margin-bottom: 3px;">
             <span>🚗 Expediente SPPAT:</span>
             <b style="color: #ff3b30;">${stats.porModo.sppat}</b>
+          </div>
+          <div style="display: flex; justify-content: space-between; font-size: 0.82rem; margin-bottom: 3px;">
+            <span>🚑 Formulario 008:</span>
+            <b style="color: #6f42c1;">${stats.porModo.f008 || 0}</b>
           </div>
           <div style="display: flex; justify-content: space-between; font-size: 0.82rem;">
             <span>📋 Epicrisis (006):</span>
@@ -563,6 +574,7 @@ export function mostrarModalEstadisticas() {
                       <span><b>EPI:</b> ${Number(m.epi || 0).toLocaleString()}</span>
                       <span><b>TB:</b> ${Number(m.tb || 0).toLocaleString()}</span>
                       <span><b>SPPAT:</b> ${Number(m.sppat || 0).toLocaleString()}</span>
+                      <span><b>008:</b> ${Number(m.f008 || 0).toLocaleString()}</span>
                       <span><b>Epicrisis:</b> ${Number(m.epicrisis || 0).toLocaleString()}</span>
                     </div>
                   `);

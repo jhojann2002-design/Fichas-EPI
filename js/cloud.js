@@ -336,10 +336,10 @@ export async function cargarFichaNube() {
     `;
 
     fichasArray.forEach((data) => {
-      const cedVisible = String(data.cedula || data.id || '').replace(/^(epi|sppat|epicrisis)_/, '') || data.id;
-      const modoDoc = (data._modoFormulario || (/^(epi|sppat|epicrisis)_/.exec(data.id)?.[1]) || 'epi').toLowerCase();
-      const modoLabel = modoDoc === 'sppat' ? 'SPPAT' : (modoDoc === 'epicrisis' ? 'EPICRISIS' : 'EPI');
-      const badgeBg = modoDoc === 'sppat' ? '#ff453a' : (modoDoc === 'epicrisis' ? '#28a745' : 'var(--apple-blue)');
+      const cedVisible = String(data.cedula || data.id || '').replace(/^(epi|sppat|f008|epicrisis)_/, '') || data.id;
+      const modoDoc = (data._modoFormulario || (/^(epi|sppat|f008|epicrisis)_/.exec(data.id)?.[1]) || 'epi').toLowerCase();
+      const modoLabel = modoDoc === 'sppat' ? 'SPPAT' : (modoDoc === 'f008' ? 'FORM. 008' : (modoDoc === 'epicrisis' ? 'EPICRISIS' : 'EPI'));
+      const badgeBg = modoDoc === 'sppat' ? '#ff453a' : (modoDoc === 'f008' ? '#6f42c1' : (modoDoc === 'epicrisis' ? '#28a745' : 'var(--apple-blue)'));
       const nombre = `${data.primer_apellido || ''} ${data.primer_nombre || ''}`.trim() || 'Sin Nombre';
       const fecha = data.fecha_sincronizacion ? new Date(data.fecha_sincronizacion).toLocaleDateString() + ' ' + new Date(data.fecha_sincronizacion).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
       const busqueda = `${data.id} ${cedVisible} ${modoLabel} ${nombre}`.toLowerCase();
@@ -416,7 +416,7 @@ export async function cargarYDescargarPDF(docId) {
     }
 
     const data = docElegido.data();
-    const modoDestino = data._modoFormulario || (/^(epi|sppat|epicrisis)_/.exec(docId)?.[1]) || 'epi';
+    const modoDestino = data._modoFormulario || (/^(epi|sppat|f008|epicrisis)_/.exec(docId)?.[1]) || 'epi';
     localStorage.setItem(obtenerClaveStorage(modoDestino), JSON.stringify(data));
     if (typeof window.cambiarModoApp === 'function' && window.modoAppActual !== modoDestino) {
       window.cambiarModoApp(modoDestino);
@@ -430,6 +430,8 @@ export async function cargarYDescargarPDF(docId) {
 
     if (modoDestino === 'sppat' && typeof window.descargarExpedienteSppat === 'function') {
       await window.descargarExpedienteSppat();
+    } else if (modoDestino === 'f008' && typeof window.descargarSolo008 === 'function') {
+      await window.descargarSolo008();
     } else if (modoDestino === 'epicrisis' && typeof window.descargarEpicrisisSegura === 'function') {
       await window.descargarEpicrisisSegura('pdf');
     } else {
@@ -452,8 +454,8 @@ export async function cargarFichaEspecifica(docId) {
       return;
     }
     const data = docElegido.data();
-    const modoDestino = data._modoFormulario || (/^(epi|sppat|epicrisis)_/.exec(docId)?.[1]) || 'epi';
-    const cedVisible = String(data.cedula || docId).replace(/^(epi|sppat|epicrisis)_/, '');
+    const modoDestino = data._modoFormulario || (/^(epi|sppat|f008|epicrisis)_/.exec(docId)?.[1]) || 'epi';
+    const cedVisible = String(data.cedula || docId).replace(/^(epi|sppat|f008|epicrisis)_/, '');
     localStorage.setItem(obtenerClaveStorage(modoDestino), JSON.stringify(data));
     if (typeof window.cambiarModoApp === 'function' && window.modoAppActual !== modoDestino) {
       window.cambiarModoApp(modoDestino);
@@ -469,7 +471,7 @@ export async function cargarFichaEspecifica(docId) {
 }
 
 export async function eliminarFichaNube(docId) {
-  const cedVisible = String(docId).replace(/^(epi|sppat|epicrisis)_/, '');
+  const cedVisible = String(docId).replace(/^(epi|sppat|f008|epicrisis)_/, '');
   const { isConfirmed } = await Swal.fire({
     title: '¿Estás seguro?',
     text: `Se borrarán los datos de la ficha de ${cedVisible} permanentemente.`,

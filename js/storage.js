@@ -21,6 +21,7 @@ export function desbloquearInicializacion() {
 export function obtenerClaveStorage(modoExplicito) {
   const modo = modoExplicito || window.modoAppActual || localStorage.getItem('modoAppActual') || 'epi';
   if (modo === 'epicrisis') return 'epicrisisFormData';
+  if (modo === 'f008') return 'f008FormData';
   return modo === 'sppat' ? 'sppatFormData' : 'epiFormData';
 }
 
@@ -33,13 +34,15 @@ export function saveFormData(modoExplicito) {
   const data = {};
   document.querySelectorAll('.save-state').forEach(el => {
     const esCampoSppat = el.id?.startsWith('sppat_') || el.name?.startsWith('sppat_') || Boolean(el.closest('#contenedorSppat'));
+    const esCampoF008 = el.id?.startsWith('f008_') || el.name?.startsWith('f008_') || Boolean(el.closest('#contenedorF008'));
     const esCampoEpicrisis = el.id?.startsWith('epicrisis_') || el.id?.endsWith('_epicrisis') || el.name?.startsWith('epicrisis_') || Boolean(el.closest('#contenedorEpicrisis'));
     const esCampoExclusivoEpi = el.classList.contains('ocultar-en-sppat') || Boolean(el.closest('.ocultar-en-sppat')) || Boolean(el.closest('#contenedorEpiTb'));
 
     // Evitar mezclar campos entre formularios
-    if (modo === 'sppat' && (esCampoExclusivoEpi || esCampoEpicrisis)) return;
-    if (modo === 'epicrisis' && (esCampoExclusivoEpi || esCampoSppat)) return;
-    if (modo === 'epi' && (esCampoSppat || esCampoEpicrisis)) return;
+    if (modo === 'sppat' && (esCampoExclusivoEpi || esCampoEpicrisis || esCampoF008)) return;
+    if (modo === 'f008' && (esCampoExclusivoEpi || esCampoEpicrisis || esCampoSppat)) return;
+    if (modo === 'epicrisis' && (esCampoExclusivoEpi || esCampoSppat || esCampoF008)) return;
+    if (modo === 'epi' && (esCampoSppat || esCampoEpicrisis || esCampoF008)) return;
 
     if (el.type === 'checkbox') {
       data[el.id] = el.checked; 
@@ -68,9 +71,11 @@ export function saveFormData(modoExplicito) {
       });
     });
     data.contactos = contacts;
-  } else if (modo === 'sppat') {
+  } else if (modo === 'sppat' || modo === 'f008') {
+    const rowSel = modo === 'f008' ? '#f008_tratamiento_rows .sppat-tt-row' : '#sppat_tratamiento_rows .sppat-tt-row';
+    const keyRows = modo === 'f008' ? 'f008_tratamiento_rows' : 'sppat_tratamiento_rows';
     const ttRows = [];
-    document.querySelectorAll('#sppat_tratamiento_rows .sppat-tt-row').forEach(row => {
+    document.querySelectorAll(rowSel).forEach(row => {
       const med = (row.querySelector('.tt-med')?.value || '').trim();
       const via = (row.querySelector('.tt-via')?.value || '').trim();
       const dosis = (row.querySelector('.tt-dosis')?.value || '').trim();
@@ -80,7 +85,7 @@ export function saveFormData(modoExplicito) {
         ttRows.push({ med, via, dosis, pos, dias });
       }
     });
-    data.sppat_tratamiento_rows = ttRows;
+    data[keyRows] = ttRows;
   }
 
   localStorage.setItem(storageKey, JSON.stringify(data));
@@ -204,6 +209,35 @@ function resetearCamposBaseEnDOM(modo) {
     window.restaurarFilasTratamientoSppat?.([], '');
     window.alternarEpicrisisSppat?.(false, false);
     window.sincronizarEgresoConEpicrisisSppat?.();
+  } else if (modo === 'f008') {
+    const f008Hora = document.getElementById('f008_hora_atencion');
+    if (f008Hora && !f008Hora.value) {
+      f008Hora.value = new Date().toTimeString().slice(0, 5);
+    }
+    const defaultsF008 = {
+      f008_unicodigo: '13D01',
+      f008_condicion_llegada: 'ESTABLE',
+      f008_modo_llegada: 'AMBULATORIO',
+      f008_egreso_vital: 'VIVO',
+      f008_egreso_estado: 'ESTABLE',
+      f008_egreso_destino: 'ALTA DEFINITIVA',
+      f008_diag_tipo_1: 'PRE',
+      f008_diag_tipo_2: 'PRE',
+      f008_diag_tipo_3: 'PRE'
+    };
+    Object.entries(defaultsF008).forEach(([id, val]) => {
+      const el = document.getElementById(id);
+      if (el && !el.value) el.value = val;
+    });
+    const chkD = document.getElementById('f008_aplica_punto_d');
+    if (chkD) chkD.checked = false;
+    const chkEmb = document.getElementById('f008_aplica_embarazo');
+    if (chkEmb) chkEmb.checked = false;
+    window.alternarPuntoDF008?.(false);
+    window.alternarEmbarazoF008?.(false);
+    window.actualizarVisibilidadF008Diag3?.();
+    window.renderizarChipsRx?.();
+    window.restaurarFilasTratamientoF008?.([], '');
   } else if (modo === 'epicrisis') {
     // R3: En modo epicrisis, asegurar inicialización limpia en blanco/cero de todos los campos demográficos y propios
     const camposPaciente = [
@@ -351,12 +385,14 @@ export function loadFormData(modoExplicito = null, desdeCambioModo = false) {
     const data = JSON.parse(savedData);
     document.querySelectorAll('.save-state').forEach(el => {
       const esCampoSppat = el.id?.startsWith('sppat_') || el.name?.startsWith('sppat_') || Boolean(el.closest('#contenedorSppat'));
+      const esCampoF008 = el.id?.startsWith('f008_') || el.name?.startsWith('f008_') || Boolean(el.closest('#contenedorF008'));
       const esCampoEpicrisis = el.id?.startsWith('epicrisis_') || el.id?.endsWith('_epicrisis') || el.name?.startsWith('epicrisis_') || Boolean(el.closest('#contenedorEpicrisis'));
       const esCampoExclusivoEpi = el.classList.contains('ocultar-en-sppat') || Boolean(el.closest('.ocultar-en-sppat')) || Boolean(el.closest('#contenedorEpiTb'));
 
-      if (modo === 'sppat' && (esCampoExclusivoEpi || esCampoEpicrisis)) return;
-      if (modo === 'epicrisis' && (esCampoExclusivoEpi || esCampoSppat)) return;
-      if (modo === 'epi' && (esCampoSppat || esCampoEpicrisis)) return;
+      if (modo === 'sppat' && (esCampoExclusivoEpi || esCampoEpicrisis || esCampoF008)) return;
+      if (modo === 'f008' && (esCampoExclusivoEpi || esCampoEpicrisis || esCampoSppat)) return;
+      if (modo === 'epicrisis' && (esCampoExclusivoEpi || esCampoSppat || esCampoF008)) return;
+      if (modo === 'epi' && (esCampoSppat || esCampoEpicrisis || esCampoF008)) return;
 
       if (el.type === 'checkbox') {
         if (data[el.id] !== undefined) el.checked = data[el.id];
@@ -538,6 +574,15 @@ export function loadFormData(modoExplicito = null, desdeCambioModo = false) {
         window.sincronizarEgresoConEpicrisisSppat?.();
       }
       window.sincronizarMedicosPorEstablecimientoActual?.();
+    } else if (modo === 'f008') {
+      const f008Uni = document.getElementById('f008_unicodigo');
+      if (f008Uni && !f008Uni.value) f008Uni.value = '13D01';
+      window.alternarPuntoDF008?.(Boolean(data.f008_aplica_punto_d));
+      window.alternarEmbarazoF008?.(Boolean(data.f008_aplica_embarazo));
+      window.actualizarVisibilidadF008Diag3?.();
+      window.restaurarFilasTratamientoF008?.(data.f008_tratamiento_rows, data.f008_tratamiento);
+      window.renderizarChipsRx?.();
+      window.sincronizarMedicosPorEstablecimientoActual?.();
     } else if (modo === 'epicrisis') {
       ['bloqueMedico2', 'bloqueMedico3', 'bloqueMedico4'].forEach((bId, idx) => {
         const medNum = idx + 2;
@@ -568,19 +613,24 @@ export function loadFormData(modoExplicito = null, desdeCambioModo = false) {
 export function limpiarFormulario() {
   const modo = window.modoAppActual || 'epi';
   const esSppat = (modo === 'sppat');
+  const esF008 = (modo === 'f008');
   const esEpicrisis = (modo === 'epicrisis');
   
   let titulo = '¿Limpiar Ficha EPI?';
-  let texto = 'Se borrarán únicamente los datos de la ficha epidemiológica (el Formulario SPPAT y Epicrisis no se verán afectados).';
+  let texto = 'Se borrarán únicamente los datos de la ficha epidemiológica (los demás formularios no se verán afectados).';
   let confirmTitulo = 'Ficha EPI Limpia';
 
   if (esSppat) {
     titulo = '¿Limpiar Formulario SPPAT?';
-    texto = 'Se borrarán únicamente los datos del formulario SPPAT de accidentes de tránsito (la Ficha EPI y Epicrisis no se verán afectados).';
+    texto = 'Se borrarán únicamente los datos del formulario SPPAT de accidentes de tránsito (los demás formularios no se verán afectados).';
     confirmTitulo = 'Formulario SPPAT Limpio';
+  } else if (esF008) {
+    titulo = '¿Limpiar Formulario 008?';
+    texto = 'Se borrarán únicamente los datos del Formulario 008 de Emergencia (los demás formularios no se verán afectados).';
+    confirmTitulo = 'Formulario 008 Limpio';
   } else if (esEpicrisis) {
     titulo = '¿Limpiar Formulario Epicrisis?';
-    texto = 'Se borrarán únicamente los datos del Formulario 006 de Epicrisis (la Ficha EPI y SPPAT no se verán afectados).';
+    texto = 'Se borrarán únicamente los datos del Formulario 006 de Epicrisis (los demás formularios no se verán afectados).';
     confirmTitulo = 'Formulario Epicrisis Limpio';
   }
 
@@ -795,7 +845,7 @@ export function exportarRespaldoJSON() {
   const ced = data.cedula || 'SIN_CEDULA';
   const nombre = `${data.primer_apellido || ''}_${data.primer_nombre || ''}`.trim() || 'PACIENTE';
   const fecha = obtenerFechaLocalISO();
-  const prefijo = modo === 'sppat' ? 'FichaSPPAT' : (modo === 'epicrisis' ? 'Epicrisis006' : 'FichaEPI');
+  const prefijo = modo === 'sppat' ? 'FichaSPPAT' : (modo === 'f008' ? 'Form008' : (modo === 'epicrisis' ? 'Epicrisis006' : 'FichaEPI'));
   const fileName = `${prefijo}_${ced}_${nombre}_${fecha}.json`;
 
   const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });

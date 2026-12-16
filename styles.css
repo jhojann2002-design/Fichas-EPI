@@ -1038,6 +1038,8 @@ select option {
 }
 
 body[data-modo="sppat"] .ocultar-en-sppat,
+body[data-modo="f008"] .ocultar-en-sppat,
+body[data-modo="f008"] .ocultar-en-f008,
 body[data-modo="epicrisis"] .ocultar-en-sppat,
 body[data-modo="epicrisis"] .ocultar-en-epicrisis {
   display: none !important;
@@ -1237,6 +1239,16 @@ body[data-modo="epi"] .ocultar-en-epi {
   color: #ff453a;
   border: 1px solid rgba(255, 69, 58, 0.3);
 }
+.badge-form-mode.badge-f008 {
+  background: rgba(111, 66, 193, 0.14);
+  color: #6f42c1;
+  border: 1px solid rgba(111, 66, 193, 0.32);
+}
+[data-theme="dark"] .badge-form-mode.badge-f008 {
+  color: #bf5af2;
+  border-color: rgba(191, 90, 242, 0.38);
+}
+
 .badge-form-mode.badge-epicrisis {
   background: rgba(48, 209, 88, 0.15);
   color: #1d7a36;
@@ -1346,6 +1358,11 @@ body[data-modo="epi"] .ocultar-en-epi {
   color: #ff453a;
 }
 
+.mobile-switcher-icon-wrap.icon-f008 {
+  background: rgba(111, 66, 193, 0.14);
+  color: #6f42c1;
+}
+
 .mobile-switcher-icon-wrap.icon-epicrisis {
   background: rgba(48, 209, 88, 0.15);
   color: #30d158;
@@ -1359,6 +1376,11 @@ body[data-modo="epi"] .ocultar-en-epi {
 [data-theme="dark"] .mobile-switcher-icon-wrap.icon-sppat {
   background: rgba(255, 69, 58, 0.25);
   color: #ff453a;
+}
+
+[data-theme="dark"] .mobile-switcher-icon-wrap.icon-f008 {
+  background: rgba(191, 90, 242, 0.25);
+  color: #bf5af2;
 }
 
 [data-theme="dark"] .mobile-switcher-icon-wrap.icon-epicrisis {
@@ -1401,7 +1423,7 @@ body[data-modo="epi"] .ocultar-en-epi {
     transform: translateY(0);
   }
 }
-#contenedorSppat, #contenedorEpiTb {
+#contenedorSppat, #contenedorF008, #contenedorEpiTb {
   animation: formFadeTransition 0.28s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
@@ -1496,6 +1518,69 @@ body[data-modo="epi"] .app-container {
   color: var(--apple-text-muted, #8e8e93);
   text-align: center;
 }
+
+.rx-badge-cat {
+  font-size: 0.68rem;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 999px;
+  flex-shrink: 0;
+  letter-spacing: 0.03em;
+}
+.rx-badge-rx {
+  background: rgba(10, 132, 255, 0.14);
+  color: #0071e3;
+}
+.rx-badge-tac {
+  background: rgba(175, 82, 222, 0.14);
+  color: #8944ab;
+}
+.rx-badge-eco {
+  background: rgba(48, 209, 88, 0.15);
+  color: #1d7a36;
+}
+[data-theme="dark"] .rx-badge-rx { color: #64d2ff; }
+[data-theme="dark"] .rx-badge-tac { color: #bf5af2; }
+[data-theme="dark"] .rx-badge-eco { color: #30d158; }
+
+.rx-selected-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  background: var(--apple-blue-tint);
+  color: var(--apple-blue);
+  border: 1px solid rgba(10, 132, 255, 0.3);
+  max-width: 100%;
+}
+body[data-modo="sppat"] .rx-selected-pill {
+  background: rgba(255, 69, 58, 0.12);
+  color: #d93025;
+  border-color: rgba(255, 69, 58, 0.35);
+}
+[data-theme="dark"] body[data-modo="sppat"] .rx-selected-pill {
+  color: #ff6961;
+}
+.rx-selected-pill-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rx-selected-pill-del {
+  background: transparent;
+  border: none;
+  color: inherit;
+  font-weight: 800;
+  font-size: 0.95rem;
+  line-height: 1;
+  padding: 0 2px;
+  cursor: pointer;
+  opacity: 0.75;
+}
+.rx-selected-pill-del:hover { opacity: 1; }
 
 /* ========================================================
    MODO OSCURO: COMPATIBILIDAD CON BOOTSTRAP, LABELS Y SECCIONES
@@ -1811,6 +1896,8 @@ body[data-modo="sppat"] .medico-chip-sugerido:hover {
 
 #cardIdentificacion,
 #contenedorSppat .card,
+#contenedorF008 .card,
+#contenedorF008 .accordion-item,
 #contenedorEpicrisis .apple-card {
   overflow: visible !important;
 }
@@ -1836,12 +1923,97 @@ body[data-modo="sppat"] .medico-chip-sugerido:hover {
   z-index: 1080 !important;
 }
 
-.card:has(.medicos-autocomplete-menu.show, .cie10-autocomplete-menu.show, .ts-dropdown),
-.accordion-item:has(.medicos-autocomplete-menu.show, .cie10-autocomplete-menu.show, .ts-dropdown),
-.sppat-subcard:has(.medicos-autocomplete-menu.show, .cie10-autocomplete-menu.show),
-.apple-card:has(.medicos-autocomplete-menu.show, .cie10-autocomplete-menu.show) {
+.card:has(.medicos-autocomplete-menu.show, .cie10-autocomplete-menu.show, .rx-search-dropdown.show, .ts-dropdown),
+.accordion-item:has(.medicos-autocomplete-menu.show, .cie10-autocomplete-menu.show, .rx-search-dropdown.show, .ts-dropdown),
+.sppat-subcard:has(.medicos-autocomplete-menu.show, .cie10-autocomplete-menu.show, .rx-search-dropdown.show),
+.f008-subcard:has(.medicos-autocomplete-menu.show, .cie10-autocomplete-menu.show, .rx-search-dropdown.show),
+.apple-card:has(.medicos-autocomplete-menu.show, .cie10-autocomplete-menu.show, .rx-search-dropdown.show) {
   position: relative !important;
   z-index: 1050 !important;
+}
+
+/* ========================================================
+   FORMULARIO 008 INDEPENDIENTE: PALETA MORADO / ÍNDIGO
+   ======================================================== */
+body[data-modo="f008"] {
+  --apple-blue: #6f42c1;
+  --apple-blue-hover: #5a32a3;
+  --apple-blue-tint: rgba(111, 66, 193, 0.12);
+}
+
+[data-theme="dark"] body[data-modo="f008"] {
+  --apple-blue: #bf5af2;
+  --apple-blue-hover: #da8fff;
+  --apple-blue-tint: rgba(191, 90, 242, 0.16);
+}
+
+.f008-subcard {
+  background: var(--apple-subcard-bg) !important;
+  border: 1px solid var(--apple-border) !important;
+  border-radius: 14px;
+}
+
+.f008-form-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  background: rgba(111, 66, 193, 0.14);
+  color: #6f42c1;
+  border: 1px solid rgba(111, 66, 193, 0.3);
+  margin-right: 10px;
+}
+
+[data-theme="dark"] .f008-form-pill {
+  background: rgba(191, 90, 242, 0.18);
+  color: #da8fff;
+  border-color: rgba(191, 90, 242, 0.35);
+}
+
+body[data-modo="f008"] .app-container {
+  border-top: 2px solid rgba(111, 66, 193, 0.32);
+}
+
+body[data-modo="f008"] #cardEstablecimiento {
+  border-left: 4px solid #6f42c1 !important;
+}
+
+body[data-modo="f008"] #cardEstablecimiento .card-header-custom,
+body[data-modo="f008"] #cardEstablecimiento .card-header-custom svg,
+body[data-modo="f008"] #cardEstablecimiento .card-header-custom #txtTituloUnidadCard,
+body[data-modo="f008"] .text-primary:not(.icon-wrap-switch),
+body[data-modo="f008"] #cardIdentificacion .accordion-button:not(.collapsed),
+body[data-modo="f008"] #accordionF008 .accordion-button:not(.collapsed) {
+  color: var(--apple-blue) !important;
+}
+
+body[data-modo="f008"] #accordionF008 .accordion-button:not(.collapsed) {
+  background-color: var(--apple-blue-tint) !important;
+}
+
+body[data-modo="f008"] #btnExportarHeader,
+body[data-modo="f008"] #btnGenerarF008Bottom,
+body[data-modo="f008"] #btnSaveCloud,
+body[data-modo="f008"] #btnSaveCloudBottom {
+  background: linear-gradient(135deg, #6f42c1, #9b51e0) !important;
+  border-color: #6f42c1 !important;
+  color: #ffffff !important;
+  box-shadow: 0 6px 18px rgba(111, 66, 193, 0.28) !important;
+}
+
+body[data-modo="f008"] .form-check-input:checked {
+  background-color: var(--apple-blue) !important;
+  border-color: var(--apple-blue) !important;
+}
+
+body[data-modo="f008"] .btn-chip-rx.active {
+  background: var(--apple-blue) !important;
+  border-color: var(--apple-blue) !important;
 }
 
 /* ========================================================

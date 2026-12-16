@@ -85,6 +85,18 @@
         </li>
         <li><hr class="dropdown-divider my-1 opacity-25"></li>
         <li>
+          <a class="dropdown-item d-flex align-items-center gap-3 py-2 px-3 rounded-3" id="optSwitchF008" href="javascript:void(0)" onclick="window.cambiarFormularioDirecto('f008')">
+            <div class="icon-wrap-switch p-2 rounded-circle" style="color: #6f42c1; background: rgba(111, 66, 193, 0.14);">
+              <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"></path></svg>
+            </div>
+            <div>
+              <div class="fw-bold" style="font-size: 0.95rem;">Formulario 008</div>
+              <small class="text-muted" style="font-size: 0.78rem;">Hoja de Emergencia General (MSP/IESS)</small>
+            </div>
+          </a>
+        </li>
+        <li><hr class="dropdown-divider my-1 opacity-25"></li>
+        <li>
           <a class="dropdown-item d-flex align-items-center gap-3 py-2 px-3 rounded-3" id="optSwitchEpicrisis" href="javascript:void(0)" onclick="window.cambiarFormularioDirecto('epicrisis')">
             <div class="icon-wrap-switch text-success bg-success bg-opacity-10 p-2 rounded-circle">
               <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="12" y1="18" x2="12" y2="12"></line><line x1="9" y1="15" x2="15" y2="15"></line></svg>
@@ -248,6 +260,18 @@
           <div>
             <div class="fw-bold" style="font-size: 0.95rem;">Expediente SPPAT</div>
             <small class="text-muted" style="font-size: 0.78rem;">Accidentes de Tránsito / Emergencias</small>
+          </div>
+        </a>
+      </li>
+      <li><hr class="dropdown-divider my-1 opacity-25"></li>
+      <li>
+        <a class="dropdown-item d-flex align-items-center gap-3 py-2 px-3 rounded-3" id="optSwitchF008Mobile" href="javascript:void(0)" onclick="window.cambiarFormularioDirecto('f008')">
+          <div class="icon-wrap-switch p-2 rounded-circle" style="color: #6f42c1; background: rgba(111, 66, 193, 0.14);">
+            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"></path></svg>
+          </div>
+          <div>
+            <div class="fw-bold" style="font-size: 0.95rem;">Formulario 008</div>
+            <small class="text-muted" style="font-size: 0.78rem;">Hoja de Emergencia General (MSP/IESS)</small>
           </div>
         </a>
       </li>
@@ -2192,25 +2216,37 @@
                   </div>
                 </div>
 
-                <!-- Chips dinámicos -->
-                <div id="chipsRxContainer" class="d-flex flex-wrap gap-2 mb-4"></div>
+                <!-- Buscador Inteligente de Imagenología (Tarifario IESS + Nube) -->
+                <div class="mb-3 position-relative">
+                  <label for="sppat_rx_buscador">🔍 Buscar RX, Tomografía o Ecografía (código o nombre):</label>
+                  <input type="text" id="sppat_rx_buscador" class="form-control" placeholder="Ej: 73600, 710015, TOBILLO, TAC CRANEO, ECO ABDOMEN..." autocomplete="off">
+                  <div id="sppat_rx_buscador_menu" class="cie10-autocomplete-menu rx-search-dropdown shadow-lg"></div>
+                </div>
 
-                <!-- Alta rápida de estudio Rx -->
-                <div class="p-3 sppat-subcard mb-4">
-                  <div class="row g-3 align-items-end">
+                <!-- Estudios seleccionados -->
+                <div id="sppat_rx_seleccionados" class="d-flex flex-wrap gap-2 mb-3"></div>
+
+                <!-- Hasta 10 chips rápidos frecuentes -->
+                <div class="mb-2"><small class="text-muted">Frecuentes (toca para agregar o quitar):</small></div>
+                <div id="chipsRxContainer" class="d-flex flex-wrap gap-2 mb-3"></div>
+
+                <!-- Alta rápida manual colapsable -->
+                <details class="p-3 sppat-subcard mb-4" id="detallesNuevoRxSppat">
+                  <summary class="fw-semibold text-primary" style="font-size: 0.84rem; cursor: pointer;">➕ ¿No está en la lista? Añadir estudio manual y guardar en la nube</summary>
+                  <div class="row g-3 align-items-end mt-2">
                     <div class="col-12 col-md-6">
-                      <label for="nuevo_rx_estudio">➕ Nuevo estudio RX:</label>
+                      <label for="nuevo_rx_estudio">Nombre del estudio:</label>
                       <input type="text" id="nuevo_rx_estudio" class="form-control" placeholder="Ej: RX HOMBRO AP Y AXIAL">
                     </div>
                     <div class="col-7 col-md-3">
-                      <label for="nuevo_rx_codigo">Código:</label>
+                      <label for="nuevo_rx_codigo">Código (opcional):</label>
                       <input type="text" id="nuevo_rx_codigo" class="form-control" placeholder="Ej: 73030">
                     </div>
                     <div class="col-5 col-md-3">
-                      <button type="button" id="btnGuardarNuevoRx" class="btn btn-outline-primary w-100" onclick="window.guardarNuevoEstudioRxSppat?.()">💾 Guardar</button>
+                      <button type="button" id="btnGuardarNuevoRx" class="btn btn-outline-primary w-100" onclick="window.guardarNuevoEstudioRxSppat?.()">💾 Guardar y seleccionar</button>
                     </div>
                   </div>
-                </div>
+                </details>
 
                 <div class="row g-3 mb-3">
                   <div class="col-12 col-md-6">
@@ -2465,6 +2501,546 @@
 
         </div> <!-- FIN accordionSppat -->
       </div> <!-- FIN contenedorSppat -->
+
+      <!-- ============================================================ -->
+      <!-- CONTENEDOR 2B: MÓDULO INDEPENDIENTE FORMULARIO 008 (GENERAL) -->
+      <!-- ============================================================ -->
+      <div id="contenedorF008" style="display: none;">
+
+        <!-- Tarjeta Universal 008: Admisión, Llegada y Médico Responsable -->
+        <div class="card mb-4 f008-universal-card">
+          <div class="card-header-custom d-flex align-items-center justify-content-between flex-wrap gap-2">
+            <div class="d-flex align-items-center gap-2">
+              <span class="f008-form-pill">008</span>
+              <span>Admisión, Llegada y Profesional</span>
+            </div>
+            <span class="badge rounded-pill" style="background: rgba(111, 66, 193, 0.14); color: #6f42c1; font-size: 0.72rem; font-weight: 700;">Emergencia General (2 Págs)</span>
+          </div>
+          <div class="card-body pt-2">
+            <div class="row g-3 align-items-end mb-4">
+              <div class="col-6 col-md-2">
+                <label for="f008_unicodigo">Unicódigo:</label>
+                <input type="text" id="f008_unicodigo" class="form-control save-state" value="13D01" placeholder="13D01">
+              </div>
+              <div class="col-6 col-md-2">
+                <label for="f008_hora_atencion">Hora Atención:</label>
+                <input type="time" id="f008_hora_atencion" class="form-control save-state">
+              </div>
+              <div class="col-6 col-md-2">
+                <label for="f008_condicion_llegada">Condición Llegada:</label>
+                <select id="f008_condicion_llegada" class="form-select save-state">
+                  <option value="ESTABLE" selected>Estable</option>
+                  <option value="INESTABLE">Inestable</option>
+                  <option value="FALLECIDO">Fallecido</option>
+                </select>
+              </div>
+              <div class="col-6 col-md-3">
+                <label for="f008_modo_llegada">Forma de Llegada:</label>
+                <select id="f008_modo_llegada" class="form-select save-state">
+                  <option value="AMBULATORIO" selected>Ambulatorio</option>
+                  <option value="AMBULANCIA">Ambulancia</option>
+                  <option value="OTRO">Otro Transporte</option>
+                </select>
+              </div>
+              <div class="col-12 col-md-3">
+                <label for="f008_seguro">Seguro Principal:</label>
+                <select id="f008_seguro" class="form-select save-state">
+                  <option value="">Automático (Institución)</option>
+                  <option value="IESS-G">IESS General</option>
+                  <option value="IESS-C">IESS Campesino</option>
+                  <option value="ISSPOL">ISSPOL</option>
+                  <option value="ISSFA">ISSFA</option>
+                  <option value="PRIV">Privado / Seguro</option>
+                  <option value="NINGUNO">Ninguno (MSP)</option>
+                </select>
+              </div>
+              <div class="col-12 col-md-6">
+                <label for="f008_motivo_atencion">C. Motivo de Atención:</label>
+                <input type="text" id="f008_motivo_atencion" class="form-control save-state" placeholder="Ej: DOLOR ABDOMINAL AGUDO / FIEBRE / TRAUMA...">
+              </div>
+              <div class="col-6 col-md-3">
+                <label for="f008_barrio">Barrio / Sector:</label>
+                <input type="text" id="f008_barrio" class="form-control save-state" placeholder="Barrio o sector">
+              </div>
+              <div class="col-6 col-md-3">
+                <label for="f008_fuente_info">Fuente de Información:</label>
+                <input type="text" id="f008_fuente_info" class="form-control save-state" placeholder="Auto: Paciente / Familiar">
+              </div>
+              <div class="col-12 col-md-5">
+                <label for="f008_acom_nombre">En caso necesario llamar a (Familiar):</label>
+                <input type="text" id="f008_acom_nombre" class="form-control save-state" placeholder="Nombre del familiar o contacto">
+              </div>
+              <div class="col-6 col-md-4">
+                <label for="f008_acom_parentesco">Parentesco:</label>
+                <input type="text" id="f008_acom_parentesco" class="form-control save-state" placeholder="Ej: MADRE / ESPOSO / HIJO">
+              </div>
+              <div class="col-6 col-md-3">
+                <label for="f008_acom_telefono">Teléfono Familiar:</label>
+                <input type="tel" id="f008_acom_telefono" class="form-control save-state numeric-input" placeholder="099...">
+              </div>
+            </div>
+
+            <!-- Médico Responsable 008 -->
+            <div class="p-3 p-md-4 f008-subcard">
+              <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                <small class="fw-bold text-primary d-block" style="font-size: 0.88rem;">Médico Responsable</small>
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                  <div id="f008_medicos_sugeridos" class="medicos-sugeridos-bar"></div>
+                  <button type="button" class="btn btn-sm btn-outline-primary py-1 px-2 d-inline-flex align-items-center gap-1" style="font-size: 0.76rem; border-radius: 999px;" onclick="window.abrirGestionMedicos()"><svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M22 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>Gestionar</button>
+                </div>
+              </div>
+              <div class="row g-3 mb-3">
+                <div class="col-12 col-md-6">
+                  <label for="f008_medico_nombre">Búsqueda rápida / Nombre completo:</label>
+                  <input type="text" id="f008_medico_nombre" class="form-control save-state" autocomplete="off" placeholder="Escribe para buscar o elige un sugerido">
+                </div>
+                <div class="col-6 col-md-3">
+                  <label for="f008_medico_cedula">Cédula / Reg. MSP:</label>
+                  <input type="text" id="f008_medico_cedula" class="form-control save-state numeric-input" autocomplete="off" placeholder="Cédula">
+                </div>
+                <div class="col-6 col-md-3">
+                  <label for="f008_medico_esp">Especialidad / Cargo:</label>
+                  <input type="text" id="f008_medico_esp" class="form-control save-state" placeholder="MEDICO RESIDENTE">
+                </div>
+              </div>
+              <div class="row g-3">
+                <div class="col-6 col-md-3"><label>1er Nombre:</label><input type="text" id="f008_med_primer_nombre" class="form-control save-state" autocomplete="off"></div>
+                <div class="col-6 col-md-3"><label>2do Nombre:</label><input type="text" id="f008_med_segundo_nombre" class="form-control save-state" autocomplete="off"></div>
+                <div class="col-6 col-md-3"><label>1er Apellido:</label><input type="text" id="f008_med_primer_ape" class="form-control save-state" autocomplete="off"></div>
+                <div class="col-6 col-md-3"><label>2do Apellido:</label><input type="text" id="f008_med_segundo_ape" class="form-control save-state" autocomplete="off"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="accordion mb-4" id="accordionF008">
+
+          <!-- 1. SECCIONES E-I: CLÍNICA, ANTECEDENTES, SIGNOS Y EXAMEN FÍSICO -->
+          <div class="accordion-item">
+            <h2 class="accordion-header">
+              <button class="accordion-button" type="button" data-bs-toggle="collapse" data-bs-target="#collapseF008Clinica">
+                <span class="f008-form-pill">D–I</span>
+                <span>Clínica, Signos Vitales y Examen Físico</span>
+              </button>
+            </h2>
+            <div id="collapseF008Clinica" class="accordion-collapse collapse show" data-bs-parent="#accordionF008">
+              <div class="accordion-body">
+
+                <!-- D. Accidente, Violencia, Intoxicación (Switch opcional) -->
+                <div class="p-3 p-md-4 f008-subcard mb-4">
+                  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                    <div>
+                      <span class="fw-bold text-primary" style="font-size: 0.9rem;">D. Accidente, Violencia o Intoxicación</span>
+                      <div class="text-muted small" style="font-size: 0.76rem;">Actívalo solo si el paciente acude por trauma, violencia, intoxicación, mordedura, quemadura o anafilaxia.</div>
+                    </div>
+                    <div class="form-check form-switch m-0 d-flex align-items-center gap-2">
+                      <input class="form-check-input save-state m-0" type="checkbox" role="switch" id="f008_aplica_punto_d" onchange="window.alternarPuntoDF008?.(this.checked)">
+                      <label class="form-check-label fw-semibold small mb-0" for="f008_aplica_punto_d">Sí aplica evento</label>
+                    </div>
+                  </div>
+                  <div id="bloqueF008PuntoD" class="mt-3 pt-3 border-top" style="display: none; border-color: var(--apple-border) !important;">
+                    <div class="row g-3 align-items-end mb-3">
+                      <div class="col-6 col-md-2">
+                        <label for="f008_fecha_evento">Fecha Evento:</label>
+                        <input type="date" id="f008_fecha_evento" class="form-control save-state">
+                      </div>
+                      <div class="col-6 col-md-2">
+                        <label for="f008_hora_evento">Hora Evento:</label>
+                        <input type="time" id="f008_hora_evento" class="form-control save-state">
+                      </div>
+                      <div class="col-12 col-md-4">
+                        <label for="f008_lugar_evento">Lugar del Evento:</label>
+                        <input type="text" id="f008_lugar_evento" class="form-control save-state" placeholder="Ej: DOMICILIO / TRABAJO / VIA PUBLICA">
+                      </div>
+                      <div class="col-12 col-md-4">
+                        <label for="f008_dir_evento">Dirección del Evento:</label>
+                        <input type="text" id="f008_dir_evento" class="form-control save-state" placeholder="Cantón, calle o referencia">
+                      </div>
+                    </div>
+                    <div class="row g-2 mb-3">
+                      <div class="col-12"><small class="text-muted fw-semibold">Tipo de Evento (marca uno o más):</small></div>
+                      <div class="col-6 col-md-3"><div class="form-check"><input class="form-check-input save-state f008-d-evt" type="checkbox" id="f008_d_evt_ACCIDENTE_TRANSITO" value="ACCIDENTE_TRANSITO"><label class="form-check-label small" for="f008_d_evt_ACCIDENTE_TRANSITO">Accidente de Tránsito</label></div></div>
+                      <div class="col-6 col-md-3"><div class="form-check"><input class="form-check-input save-state f008-d-evt" type="checkbox" id="f008_d_evt_CAIDA" value="CAIDA"><label class="form-check-label small" for="f008_d_evt_CAIDA">Caída</label></div></div>
+                      <div class="col-6 col-md-3"><div class="form-check"><input class="form-check-input save-state f008-d-evt" type="checkbox" id="f008_d_evt_QUEMADURA" value="QUEMADURA"><label class="form-check-label small" for="f008_d_evt_QUEMADURA">Quemadura</label></div></div>
+                      <div class="col-6 col-md-3"><div class="form-check"><input class="form-check-input save-state f008-d-evt" type="checkbox" id="f008_d_evt_MORDEDURA" value="MORDEDURA"><label class="form-check-label small" for="f008_d_evt_MORDEDURA">Mordedura</label></div></div>
+                      <div class="col-6 col-md-3"><div class="form-check"><input class="form-check-input save-state f008-d-evt" type="checkbox" id="f008_d_evt_AHOGAMIENTO" value="AHOGAMIENTO"><label class="form-check-label small" for="f008_d_evt_AHOGAMIENTO">Ahogamiento</label></div></div>
+                      <div class="col-6 col-md-3"><div class="form-check"><input class="form-check-input save-state f008-d-evt" type="checkbox" id="f008_d_evt_CUERPO_EXTRANO" value="CUERPO_EXTRANO"><label class="form-check-label small" for="f008_d_evt_CUERPO_EXTRANO">Cuerpo Extraño</label></div></div>
+                      <div class="col-6 col-md-3"><div class="form-check"><input class="form-check-input save-state f008-d-evt" type="checkbox" id="f008_d_evt_APLASTAMIENTO" value="APLASTAMIENTO"><label class="form-check-label small" for="f008_d_evt_APLASTAMIENTO">Aplastamiento</label></div></div>
+                      <div class="col-6 col-md-3"><div class="form-check"><input class="form-check-input save-state f008-d-evt" type="checkbox" id="f008_d_evt_OTRO_ACCIDENTE" value="OTRO_ACCIDENTE"><label class="form-check-label small" for="f008_d_evt_OTRO_ACCIDENTE">Otro Accidente</label></div></div>
+                      <div class="col-6 col-md-3"><div class="form-check"><input class="form-check-input save-state f008-d-evt" type="checkbox" id="f008_d_evt_VIOLENCIA_ARMA_FUEGO" value="VIOLENCIA_ARMA_FUEGO"><label class="form-check-label small" for="f008_d_evt_VIOLENCIA_ARMA_FUEGO">Viol. Arma de Fuego</label></div></div>
+                      <div class="col-6 col-md-3"><div class="form-check"><input class="form-check-input save-state f008-d-evt" type="checkbox" id="f008_d_evt_VIOLENCIA_ARMA_PUNZANTE" value="VIOLENCIA_ARMA_PUNZANTE"><label class="form-check-label small" for="f008_d_evt_VIOLENCIA_ARMA_PUNZANTE">Viol. Arma Cortopunzante</label></div></div>
+                      <div class="col-6 col-md-3"><div class="form-check"><input class="form-check-input save-state f008-d-evt" type="checkbox" id="f008_d_evt_VIOLENCIA_RINA" value="VIOLENCIA_RINA"><label class="form-check-label small" for="f008_d_evt_VIOLENCIA_RINA">Violencia por Riña</label></div></div>
+                      <div class="col-6 col-md-3"><div class="form-check"><input class="form-check-input save-state f008-d-evt" type="checkbox" id="f008_d_evt_VIOLENCIA_FAMILIAR" value="VIOLENCIA_FAMILIAR"><label class="form-check-label small" for="f008_d_evt_VIOLENCIA_FAMILIAR">Violencia Familiar</label></div></div>
+                      <div class="col-6 col-md-3"><div class="form-check"><input class="form-check-input save-state f008-d-evt" type="checkbox" id="f008_d_evt_VIOLENCIA_FISICA" value="VIOLENCIA_FISICA"><label class="form-check-label small" for="f008_d_evt_VIOLENCIA_FISICA">Presunta Viol. Física</label></div></div>
+                      <div class="col-6 col-md-3"><div class="form-check"><input class="form-check-input save-state f008-d-evt" type="checkbox" id="f008_d_evt_VIOLENCIA_PSICOLOGICA" value="VIOLENCIA_PSICOLOGICA"><label class="form-check-label small" for="f008_d_evt_VIOLENCIA_PSICOLOGICA">Presunta Viol. Psicológica</label></div></div>
+                      <div class="col-6 col-md-3"><div class="form-check"><input class="form-check-input save-state f008-d-evt" type="checkbox" id="f008_d_evt_VIOLENCIA_SEXUAL" value="VIOLENCIA_SEXUAL"><label class="form-check-label small" for="f008_d_evt_VIOLENCIA_SEXUAL">Presunta Viol. Sexual</label></div></div>
+                      <div class="col-6 col-md-3"><div class="form-check"><input class="form-check-input save-state f008-d-evt" type="checkbox" id="f008_d_evt_INTOXICACION_ALCOHOLICA" value="INTOXICACION_ALCOHOLICA"><label class="form-check-label small" for="f008_d_evt_INTOXICACION_ALCOHOLICA">Intoxicación Alcohólica</label></div></div>
+                      <div class="col-6 col-md-3"><div class="form-check"><input class="form-check-input save-state f008-d-evt" type="checkbox" id="f008_d_evt_INTOXICACION_ALIMENTARIA" value="INTOXICACION_ALIMENTARIA"><label class="form-check-label small" for="f008_d_evt_INTOXICACION_ALIMENTARIA">Intoxicación Alimentaria</label></div></div>
+                      <div class="col-6 col-md-3"><div class="form-check"><input class="form-check-input save-state f008-d-evt" type="checkbox" id="f008_d_evt_INTOXICACION_DROGAS" value="INTOXICACION_DROGAS"><label class="form-check-label small" for="f008_d_evt_INTOXICACION_DROGAS">Intoxicación por Drogas</label></div></div>
+                      <div class="col-6 col-md-3"><div class="form-check"><input class="form-check-input save-state f008-d-evt" type="checkbox" id="f008_d_evt_INHALACION_GASES" value="INHALACION_GASES"><label class="form-check-label small" for="f008_d_evt_INHALACION_GASES">Inhalación de Gases</label></div></div>
+                      <div class="col-6 col-md-3"><div class="form-check"><input class="form-check-input save-state f008-d-evt" type="checkbox" id="f008_d_evt_OTRA_INTOXICACION" value="OTRA_INTOXICACION"><label class="form-check-label small" for="f008_d_evt_OTRA_INTOXICACION">Otra Intoxicación</label></div></div>
+                      <div class="col-6 col-md-3"><div class="form-check"><input class="form-check-input save-state f008-d-evt" type="checkbox" id="f008_d_evt_PICADURA" value="PICADURA"><label class="form-check-label small" for="f008_d_evt_PICADURA">Picadura</label></div></div>
+                      <div class="col-6 col-md-3"><div class="form-check"><input class="form-check-input save-state f008-d-evt" type="checkbox" id="f008_d_evt_ENVENENAMIENTO" value="ENVENENAMIENTO"><label class="form-check-label small" for="f008_d_evt_ENVENENAMIENTO">Envenenamiento</label></div></div>
+                      <div class="col-6 col-md-3"><div class="form-check"><input class="form-check-input save-state f008-d-evt" type="checkbox" id="f008_d_evt_ANAFILAXIA" value="ANAFILAXIA"><label class="form-check-label small" for="f008_d_evt_ANAFILAXIA">Anafilaxia</label></div></div>
+                    </div>
+                    <div class="d-flex flex-wrap gap-4 mb-3">
+                      <div class="form-check"><input class="form-check-input save-state" type="checkbox" id="f008_custodia_policial"><label class="form-check-label small" for="f008_custodia_policial">Custodia Policial</label></div>
+                      <div class="form-check"><input class="form-check-input save-state" type="checkbox" id="f008_notif_policia"><label class="form-check-label small" for="f008_notif_policia">Notificación Policial / Fiscalía</label></div>
+                      <div class="form-check"><input class="form-check-input save-state" type="checkbox" id="f008_aliento_alcohol"><label class="form-check-label small" for="f008_aliento_alcohol">Sugestivo Aliento Alcohólico</label></div>
+                    </div>
+                    <div>
+                      <label for="f008_obs_punto_d">Observaciones del Evento (Punto D):</label>
+                      <textarea id="f008_obs_punto_d" class="form-control save-state" rows="2" placeholder="Detalle breve del accidente, agresión o intoxicación..."></textarea>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- F. Enfermedad Actual -->
+                <div class="mb-4">
+                  <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
+                    <label for="f008_enf_actual" class="mb-0">F. Enfermedad o Problema Actual:</label>
+                    <button type="button" class="btn btn-sm btn-outline-secondary btn-limpiar-as400" onclick="window.limpiarTextoAS400EnTextarea('f008_enf_actual')">🧹 Limpiar AS400</button>
+                  </div>
+                  <textarea id="f008_enf_actual" class="form-control save-state" rows="3" placeholder="Cronología, localización, características, intensidad, frecuencia, factores agravantes..."></textarea>
+                </div>
+
+                <!-- G. Constantes Vitales -->
+                <div class="p-3 p-md-4 f008-subcard mb-4">
+                  <small class="fw-bold text-primary d-block mb-3" style="font-size: 0.85rem;">G. Constantes Vitales</small>
+                  <div class="row g-3 mb-3">
+                    <div class="col-6 col-md-2"><label>P. Arterial:</label><input type="text" id="f008_pa" class="form-control save-state" placeholder="120/80"></div>
+                    <div class="col-6 col-md-2"><label>Pulso:</label><input type="text" id="f008_pulso" class="form-control save-state numeric-input" placeholder="75"></div>
+                    <div class="col-6 col-md-2"><label>F. Resp:</label><input type="text" id="f008_fr" class="form-control save-state numeric-input" placeholder="18"></div>
+                    <div class="col-6 col-md-2"><label>SpO2 (%):</label><input type="text" id="f008_spo2" class="form-control save-state numeric-input" placeholder="98"></div>
+                    <div class="col-6 col-md-2"><label>Glasgow:</label><input type="text" id="f008_glasgow" class="form-control save-state numeric-input" placeholder="15"></div>
+                    <div class="col-6 col-md-2"><label>Pupilas:</label><input type="text" id="f008_pupilas" class="form-control save-state" placeholder="ISOC / REACT"></div>
+                  </div>
+                  <div class="row g-3">
+                    <div class="col-6 col-md-3"><label>Llenado Capilar:</label><input type="text" id="f008_llenado_capilar" class="form-control save-state" placeholder="Ej: 2 SEG"></div>
+                    <div class="col-6 col-md-3"><label>Peso (kg):</label><input type="text" id="f008_peso" class="form-control save-state decimal-input" placeholder="kg"></div>
+                    <div class="col-6 col-md-3"><label>Talla (cm):</label><input type="text" id="f008_talla" class="form-control save-state numeric-input" placeholder="cm"></div>
+                    <div class="col-6 col-md-3"><label>Glicemia:</label><input type="text" id="f008_glicemia" class="form-control save-state numeric-input" placeholder="mg/dL"></div>
+                  </div>
+                </div>
+
+                <!-- E, H, I Antecedentes y Examen Físico -->
+                <div class="row g-3 mb-4">
+                  <div class="col-12">
+                    <details class="f008-subcard p-3">
+                      <summary class="fw-bold text-primary" style="font-size: 0.86rem; cursor: pointer;">E. Antecedentes Patológicos Personales y Familiares</summary>
+                      <div class="mt-3">
+                        <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
+                          <label for="f008_antecedentes" class="mb-0">Categorías y descripción:</label>
+                          <button type="button" class="btn btn-sm btn-outline-secondary btn-limpiar-as400" onclick="window.limpiarTextoAS400EnTextarea('f008_antecedentes')">🧹 Limpiar AS400</button>
+                        </div>
+                        <div class="d-flex flex-wrap gap-3 mb-3 p-3 f008-subcard">
+                          <div class="form-check form-check-inline m-0"><input class="form-check-input save-state" type="checkbox" id="f008_app_1"><label class="form-check-label" for="f008_app_1">1. Alérgicos</label></div>
+                          <div class="form-check form-check-inline m-0"><input class="form-check-input save-state" type="checkbox" id="f008_app_2"><label class="form-check-label" for="f008_app_2">2. Clínicos</label></div>
+                          <div class="form-check form-check-inline m-0"><input class="form-check-input save-state" type="checkbox" id="f008_app_3"><label class="form-check-label" for="f008_app_3">3. Ginecológicos</label></div>
+                          <div class="form-check form-check-inline m-0"><input class="form-check-input save-state" type="checkbox" id="f008_app_4"><label class="form-check-label" for="f008_app_4">4. Traumatológicos</label></div>
+                          <div class="form-check form-check-inline m-0"><input class="form-check-input save-state" type="checkbox" id="f008_app_5"><label class="form-check-label" for="f008_app_5">5. Pediátricos</label></div>
+                          <div class="form-check form-check-inline m-0"><input class="form-check-input save-state" type="checkbox" id="f008_app_6"><label class="form-check-label" for="f008_app_6">6. Quirúrgicos</label></div>
+                          <div class="form-check form-check-inline m-0"><input class="form-check-input save-state" type="checkbox" id="f008_app_7"><label class="form-check-label" for="f008_app_7">7. Farmacológicos</label></div>
+                          <div class="form-check form-check-inline m-0"><input class="form-check-input save-state" type="checkbox" id="f008_app_8"><label class="form-check-label" for="f008_app_8">8. Hábitos</label></div>
+                          <div class="form-check form-check-inline m-0"><input class="form-check-input save-state" type="checkbox" id="f008_app_9"><label class="form-check-label" for="f008_app_9">9. Familiares</label></div>
+                          <div class="form-check form-check-inline m-0"><input class="form-check-input save-state" type="checkbox" id="f008_app_10"><label class="form-check-label" for="f008_app_10">10. Otros</label></div>
+                        </div>
+                        <textarea id="f008_antecedentes" class="form-control save-state" rows="2" placeholder="Ej: 1. NIEGA ALERGIAS / 2. HTA EN TRATAMIENTO..."></textarea>
+                      </div>
+                    </details>
+                  </div>
+                  <div class="col-12">
+                    <details class="f008-subcard p-3">
+                      <summary class="fw-bold text-primary" style="font-size: 0.86rem; cursor: pointer;">H. Regiones con Patología al Examen Físico</summary>
+                      <div class="d-flex flex-wrap gap-3 mt-3">
+                        <div class="form-check form-check-inline m-0"><input class="form-check-input save-state" type="checkbox" id="f008_ef_1"><label class="form-check-label" for="f008_ef_1">1. Piel-Faneras</label></div>
+                        <div class="form-check form-check-inline m-0"><input class="form-check-input save-state" type="checkbox" id="f008_ef_2"><label class="form-check-label" for="f008_ef_2">2. Cabeza</label></div>
+                        <div class="form-check form-check-inline m-0"><input class="form-check-input save-state" type="checkbox" id="f008_ef_3"><label class="form-check-label" for="f008_ef_3">3. Ojos</label></div>
+                        <div class="form-check form-check-inline m-0"><input class="form-check-input save-state" type="checkbox" id="f008_ef_4"><label class="form-check-label" for="f008_ef_4">4. Oídos</label></div>
+                        <div class="form-check form-check-inline m-0"><input class="form-check-input save-state" type="checkbox" id="f008_ef_5"><label class="form-check-label" for="f008_ef_5">5. Nariz</label></div>
+                        <div class="form-check form-check-inline m-0"><input class="form-check-input save-state" type="checkbox" id="f008_ef_6"><label class="form-check-label" for="f008_ef_6">6. Boca</label></div>
+                        <div class="form-check form-check-inline m-0"><input class="form-check-input save-state" type="checkbox" id="f008_ef_7"><label class="form-check-label" for="f008_ef_7">7. Oro Faringe</label></div>
+                        <div class="form-check form-check-inline m-0"><input class="form-check-input save-state" type="checkbox" id="f008_ef_8"><label class="form-check-label" for="f008_ef_8">8. Cuello</label></div>
+                        <div class="form-check form-check-inline m-0"><input class="form-check-input save-state" type="checkbox" id="f008_ef_9"><label class="form-check-label" for="f008_ef_9">9. Axilas-Mamas</label></div>
+                        <div class="form-check form-check-inline m-0"><input class="form-check-input save-state" type="checkbox" id="f008_ef_10"><label class="form-check-label" for="f008_ef_10">10. Tórax</label></div>
+                        <div class="form-check form-check-inline m-0"><input class="form-check-input save-state" type="checkbox" id="f008_ef_11"><label class="form-check-label" for="f008_ef_11">11. Abdomen</label></div>
+                        <div class="form-check form-check-inline m-0"><input class="form-check-input save-state" type="checkbox" id="f008_ef_12"><label class="form-check-label" for="f008_ef_12">12. Columna</label></div>
+                        <div class="form-check form-check-inline m-0"><input class="form-check-input save-state" type="checkbox" id="f008_ef_13"><label class="form-check-label" for="f008_ef_13">13. Ingle-Periné</label></div>
+                        <div class="form-check form-check-inline m-0"><input class="form-check-input save-state" type="checkbox" id="f008_ef_14"><label class="form-check-label" for="f008_ef_14">14. M. Superiores</label></div>
+                        <div class="form-check form-check-inline m-0"><input class="form-check-input save-state" type="checkbox" id="f008_ef_15"><label class="form-check-label" for="f008_ef_15">15. M. Inferiores</label></div>
+                      </div>
+                    </details>
+                  </div>
+                  <div class="col-12 col-md-6">
+                    <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
+                      <label for="f008_examen_fisico" class="mb-0">I. Examen Físico Regional:</label>
+                      <button type="button" class="btn btn-sm btn-outline-secondary btn-limpiar-as400" onclick="window.limpiarTextoAS400EnTextarea('f008_examen_fisico')">🧹 Limpiar AS400</button>
+                    </div>
+                    <textarea id="f008_examen_fisico" class="form-control save-state" rows="3" placeholder="Hallazgos por sistemas / regiones..."></textarea>
+                  </div>
+                  <div class="col-12 col-md-6">
+                    <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
+                      <label for="f008_examen_trauma" class="mb-0">Examen Físico de Trauma / Crítico:</label>
+                      <button type="button" class="btn btn-sm btn-outline-secondary btn-limpiar-as400" onclick="window.limpiarTextoAS400EnTextarea('f008_examen_trauma')">🧹 Limpiar AS400</button>
+                    </div>
+                    <textarea id="f008_examen_trauma" class="form-control save-state" rows="3" placeholder="Opcional: lesiones, heridas, examen neurológico focal..."></textarea>
+                  </div>
+                </div>
+
+                <!-- J. Embarazo / Parto -->
+                <div class="p-3 p-md-4 f008-subcard">
+                  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                    <div>
+                      <span class="fw-bold text-primary" style="font-size: 0.9rem;">J. Embarazo - Parto</span>
+                      <div class="text-muted small" style="font-size: 0.76rem;">Por defecto marca "No Aplica" (y automático en pacientes masculinos).</div>
+                    </div>
+                    <div class="form-check form-switch m-0 d-flex align-items-center gap-2">
+                      <input class="form-check-input save-state m-0" type="checkbox" role="switch" id="f008_aplica_embarazo" onchange="window.alternarEmbarazoF008?.(this.checked)">
+                      <label class="form-check-label fw-semibold small mb-0" for="f008_aplica_embarazo">Registrar Embarazo</label>
+                    </div>
+                  </div>
+                  <div id="bloqueF008Embarazo" class="mt-3 pt-3 border-top" style="display: none; border-color: var(--apple-border) !important;">
+                    <div class="row g-2 align-items-end">
+                      <div class="col-3 col-md-1"><label>Gestas:</label><input type="text" id="f008_emb_gestas" class="form-control save-state numeric-input"></div>
+                      <div class="col-3 col-md-1"><label>Partos:</label><input type="text" id="f008_emb_partos" class="form-control save-state numeric-input"></div>
+                      <div class="col-3 col-md-1"><label>Abortos:</label><input type="text" id="f008_emb_abortos" class="form-control save-state numeric-input"></div>
+                      <div class="col-3 col-md-1"><label>Cesáreas:</label><input type="text" id="f008_emb_cesareas" class="form-control save-state numeric-input"></div>
+                      <div class="col-6 col-md-2"><label>FUM:</label><input type="date" id="f008_emb_fum" class="form-control save-state"></div>
+                      <div class="col-6 col-md-2"><label>Sem. Gest.:</label><input type="text" id="f008_emb_semanas" class="form-control save-state" placeholder="Ej: 36"></div>
+                      <div class="col-6 col-md-2"><label>FCF:</label><input type="text" id="f008_emb_fcf" class="form-control save-state numeric-input" placeholder="lpm"></div>
+                      <div class="col-6 col-md-2"><label>AFU (cm):</label><input type="text" id="f008_emb_afu" class="form-control save-state numeric-input"></div>
+                      <div class="col-6 col-md-3"><label>Presentación:</label><input type="text" id="f008_emb_presentacion" class="form-control save-state" placeholder="CEFALICA"></div>
+                      <div class="col-6 col-md-3"><label>Tiempo Ruptura:</label><input type="text" id="f008_emb_tiempo_ruptura" class="form-control save-state" placeholder="Horas"></div>
+                      <div class="col-4 col-md-2"><label>Dilatación:</label><input type="text" id="f008_emb_dilatacion" class="form-control save-state"></div>
+                      <div class="col-4 col-md-2"><label>Borramiento:</label><input type="text" id="f008_emb_borramiento" class="form-control save-state"></div>
+                      <div class="col-4 col-md-2"><label>Plano:</label><input type="text" id="f008_emb_plano" class="form-control save-state"></div>
+                      <div class="col-6 col-md-2"><label>Pelvis Viable:</label><input type="text" id="f008_emb_pelvis" class="form-control save-state" placeholder="SI / NO"></div>
+                      <div class="col-6 col-md-4"><label>Score Mamá:</label><input type="text" id="f008_emb_score" class="form-control save-state" placeholder="Ej: 0"></div>
+                      <div class="col-12 col-md-6 d-flex flex-wrap gap-3 align-items-center pt-2">
+                        <div class="form-check"><input class="form-check-input save-state" type="checkbox" id="f008_emb_mov_fetal"><label class="form-check-label small" for="f008_emb_mov_fetal">Mov. Fetal (+)</label></div>
+                        <div class="form-check"><input class="form-check-input save-state" type="checkbox" id="f008_emb_ruptura"><label class="form-check-label small" for="f008_emb_ruptura">Ruptura Membranas</label></div>
+                        <div class="form-check"><input class="form-check-input save-state" type="checkbox" id="f008_emb_sangrado"><label class="form-check-label small" for="f008_emb_sangrado">Sangrado Vaginal</label></div>
+                        <div class="form-check"><input class="form-check-input save-state" type="checkbox" id="f008_emb_contracciones"><label class="form-check-label small" for="f008_emb_contracciones">Contracciones</label></div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+              </div>
+            </div>
+          </div>
+
+          <!-- 2. SECCIÓN K: EXÁMENES COMPLEMENTARIOS -->
+          <div class="accordion-item">
+            <h2 class="accordion-header">
+              <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#collapseF008Complementarios">
+                <span class="f008-form-pill">K</span>
+                <span>Exámenes Complementarios (Lab e Imagen)</span>
+              </button>
+            </h2>
+            <div id="collapseF008Complementarios" class="accordion-collapse collapse" data-bs-parent="#accordionF008">
+              <div class="accordion-body">
+                <div class="p-3 f008-subcard mb-3">
+                  <small class="fw-bold text-primary d-block mb-2" style="font-size: 0.84rem;">Laboratorio y Otros Exámenes</small>
+                  <div class="d-flex flex-wrap gap-3 mb-3">
+                    <div class="form-check m-0"><input class="form-check-input save-state f008-comp-chk" type="checkbox" id="f008_comp_1" value="1"><label class="form-check-label small" for="f008_comp_1">1. Biometría</label></div>
+                    <div class="form-check m-0"><input class="form-check-input save-state f008-comp-chk" type="checkbox" id="f008_comp_2" value="2"><label class="form-check-label small" for="f008_comp_2">2. Uroanálisis</label></div>
+                    <div class="form-check m-0"><input class="form-check-input save-state f008-comp-chk" type="checkbox" id="f008_comp_3" value="3"><label class="form-check-label small" for="f008_comp_3">3. Química Sanguínea</label></div>
+                    <div class="form-check m-0"><input class="form-check-input save-state f008-comp-chk" type="checkbox" id="f008_comp_4" value="4"><label class="form-check-label small" for="f008_comp_4">4. Electrolitos</label></div>
+                    <div class="form-check m-0"><input class="form-check-input save-state f008-comp-chk" type="checkbox" id="f008_comp_5" value="5"><label class="form-check-label small" for="f008_comp_5">5. Gasometría</label></div>
+                    <div class="form-check m-0"><input class="form-check-input save-state f008-comp-chk" type="checkbox" id="f008_comp_6" value="6"><label class="form-check-label small" for="f008_comp_6">6. Electrocardiograma</label></div>
+                    <div class="form-check m-0"><input class="form-check-input save-state f008-comp-chk" type="checkbox" id="f008_comp_7" value="7"><label class="form-check-label small" for="f008_comp_7">7. Endoscopia</label></div>
+                    <div class="form-check m-0"><input class="form-check-input save-state f008-comp-chk" type="checkbox" id="f008_comp_15" value="15"><label class="form-check-label small" for="f008_comp_15">15. Interconsulta</label></div>
+                    <div class="form-check m-0"><input class="form-check-input save-state f008-comp-chk" type="checkbox" id="f008_comp_16" value="16"><label class="form-check-label small" for="f008_comp_16">16. Otros</label></div>
+                  </div>
+                  <label for="f008_comp_obs">Detalle / Hallazgos de Laboratorio (opcional):</label>
+                  <input type="text" id="f008_comp_obs" class="form-control save-state" placeholder="Ej: BH, UREA, CREATININA, TP/TPT, EMO...">
+                </div>
+
+                <!-- Buscador de Imagenología (RX, TAC, Eco) compartido -->
+                <div class="mb-3 position-relative">
+                  <label for="f008_rx_buscador">🔍 Buscar RX, Tomografía o Ecografía (código o nombre):</label>
+                  <input type="text" id="f008_rx_buscador" class="form-control" placeholder="Ej: 73600, 710015, TORAX, TAC CRANEO, ECO ABDOMEN..." autocomplete="off">
+                  <div id="f008_rx_buscador_menu" class="cie10-autocomplete-menu rx-search-dropdown shadow-lg"></div>
+                </div>
+                <div id="f008_rx_seleccionados" class="d-flex flex-wrap gap-2 mb-3"></div>
+                <div class="mb-2"><small class="text-muted">Frecuentes (toca para agregar o quitar):</small></div>
+                <div id="f008_chips_rx" class="d-flex flex-wrap gap-2 mb-3"></div>
+
+                <details class="p-3 f008-subcard mb-3" id="detallesNuevoRxF008">
+                  <summary class="fw-semibold text-primary" style="font-size: 0.84rem; cursor: pointer;">➕ ¿No está en la lista? Añadir estudio manual y guardar en la nube</summary>
+                  <div class="row g-3 align-items-end mt-2">
+                    <div class="col-12 col-md-6">
+                      <label for="f008_nuevo_rx_estudio">Nombre del estudio:</label>
+                      <input type="text" id="f008_nuevo_rx_estudio" class="form-control" placeholder="Ej: ECO ABDOMINAL SUPERIOR">
+                    </div>
+                    <div class="col-7 col-md-3">
+                      <label for="f008_nuevo_rx_codigo">Código (opcional):</label>
+                      <input type="text" id="f008_nuevo_rx_codigo" class="form-control" placeholder="Ej: 76705">
+                    </div>
+                    <div class="col-5 col-md-3">
+                      <button type="button" class="btn btn-outline-primary w-100" onclick="window.guardarNuevoEstudioRxSppat?.({ manualNameId: 'f008_nuevo_rx_estudio', manualCodeId: 'f008_nuevo_rx_codigo', targetInputId: 'f008_rx_estudio', detailsId: 'detallesNuevoRxF008' })">💾 Guardar y seleccionar</button>
+                    </div>
+                  </div>
+                </details>
+
+                <div>
+                  <label for="f008_rx_estudio">Estudio(s) de Imagen Seleccionado(s):</label>
+                  <input type="text" id="f008_rx_estudio" class="form-control save-state" placeholder="Ej: 71010 - RX TORAX / 74000 - RX ABDOMEN">
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 3. SECCIONES L-O: DIAGNÓSTICOS, TRATAMIENTO Y EGRESO -->
+          <div class="accordion-item">
+            <h2 class="accordion-header">
+              <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#collapseF008Resolucion">
+                <span class="f008-form-pill">L–O</span>
+                <span>Diagnósticos CIE-10, Tratamiento y Egreso</span>
+              </button>
+            </h2>
+            <div id="collapseF008Resolucion" class="accordion-collapse collapse" data-bs-parent="#accordionF008">
+              <div class="accordion-body">
+
+                <!-- L & M Diagnósticos CIE-10 -->
+                <div class="p-3 p-md-4 f008-subcard mb-4">
+                  <small class="fw-bold text-uppercase text-primary d-block mb-3" style="font-size: 0.82rem; letter-spacing: 0.04em;">L–M. Diagnósticos CIE-10</small>
+                  <div class="row g-3 mb-3 align-items-end">
+                    <div class="col-12 col-md-7 position-relative">
+                      <label>🔍 Diagnóstico 1:</label>
+                      <input type="text" id="f008_diag_principal_txt" class="form-control save-state cie10-search-desc" placeholder="Buscar diagnóstico o código..." autocomplete="off">
+                    </div>
+                    <div class="col-6 col-md-2 position-relative">
+                      <label>CIE-10:</label>
+                      <input type="text" id="f008_diag_principal_cie" class="form-control save-state text-uppercase text-center fw-bold cie10-search-code" placeholder="Ej: R10.4" autocomplete="off">
+                    </div>
+                    <div class="col-6 col-md-3">
+                      <label>Tipo:</label>
+                      <select id="f008_diag_tipo_1" class="form-select save-state">
+                        <option value="PRE" selected>Presuntivo (L)</option>
+                        <option value="DEF">Definitivo (M)</option>
+                        <option value="AMBOS">Ambos (L y M)</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div class="row g-3 mb-3 align-items-end pt-3 border-top" style="border-color: var(--apple-border) !important;">
+                    <div class="col-12 col-md-7 position-relative">
+                      <label>🔍 Diagnóstico 2:</label>
+                      <input type="text" id="f008_diag_sec_txt" class="form-control save-state cie10-search-desc" placeholder="Opcional..." autocomplete="off">
+                    </div>
+                    <div class="col-6 col-md-2 position-relative">
+                      <label>CIE-10:</label>
+                      <input type="text" id="f008_diag_sec_cie" class="form-control save-state text-uppercase text-center fw-bold cie10-search-code" autocomplete="off">
+                    </div>
+                    <div class="col-6 col-md-3">
+                      <label>Tipo:</label>
+                      <select id="f008_diag_tipo_2" class="form-select save-state">
+                        <option value="PRE" selected>Presuntivo (L)</option>
+                        <option value="DEF">Definitivo (M)</option>
+                        <option value="AMBOS">Ambos (L y M)</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div class="row g-3 mb-3 align-items-end pt-3 border-top" id="filaF008Diag3" style="display: none; border-color: var(--apple-border) !important;">
+                    <div class="col-12 col-md-6 position-relative">
+                      <label>🔍 Diagnóstico 3:</label>
+                      <input type="text" id="f008_diag_3_txt" class="form-control save-state cie10-search-desc" placeholder="Diagnóstico adicional..." autocomplete="off">
+                    </div>
+                    <div class="col-5 col-md-2 position-relative">
+                      <label>CIE-10:</label>
+                      <input type="text" id="f008_diag_3_cie" class="form-control save-state text-uppercase text-center fw-bold cie10-search-code" autocomplete="off">
+                    </div>
+                    <div class="col-5 col-md-3">
+                      <label>Tipo:</label>
+                      <select id="f008_diag_tipo_3" class="form-select save-state">
+                        <option value="PRE" selected>Presuntivo (L)</option>
+                        <option value="DEF">Definitivo (M)</option>
+                        <option value="AMBOS">Ambos (L y M)</option>
+                      </select>
+                    </div>
+                    <div class="col-2 col-md-1 text-end">
+                      <button type="button" class="btn btn-outline-danger w-100" onclick="window.eliminarF008Diag3()" title="Quitar diagnóstico 3">🗑️</button>
+                    </div>
+                  </div>
+                  <div class="mt-2" id="contenedorBtnAgregarF008Diag3">
+                    <button type="button" id="btnAgregarF008Diag3" class="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-1" onclick="window.agregarF008Diag3()">➕ Agregar 3er Diagnóstico</button>
+                  </div>
+                </div>
+
+                <!-- N. Plan de Tratamiento Estructurado -->
+                <div class="p-3 p-md-4 f008-subcard mb-4">
+                  <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+                    <small class="fw-bold text-uppercase text-primary" style="font-size: 0.82rem; letter-spacing: 0.04em;">N. Plan de Tratamiento</small>
+                    <button type="button" class="btn btn-sm btn-outline-primary py-1 px-3" style="font-size: 0.78rem;" onclick="window.agregarFilaTratamientoF008?.()">➕ Agregar fila</button>
+                  </div>
+                  <div id="f008_tratamiento_rows" class="d-flex flex-column gap-2 mb-3"></div>
+                  <details class="mt-2">
+                    <summary class="text-muted small fw-semibold" style="font-size: 0.8rem; cursor: pointer;">📋 Pegar tratamiento desde AS400</summary>
+                    <div class="mt-2">
+                      <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
+                        <small class="text-muted">Ej: 1. PARACETAMOL 1G IV STAT</small>
+                        <div class="d-flex gap-2">
+                          <button type="button" class="btn btn-sm btn-outline-primary py-0 px-2" style="font-size: 0.76rem;" onclick="window.convertirTratamientoLibreAFilasF008?.()">🔄 Pasar a filas</button>
+                          <button type="button" class="btn btn-sm btn-outline-secondary btn-limpiar-as400" onclick="window.limpiarTextoAS400EnTextarea('f008_tratamiento')">🧹 Limpiar AS400</button>
+                        </div>
+                      </div>
+                      <textarea id="f008_tratamiento" class="form-control save-state" rows="2" placeholder="1. LACTATO DE RINGER 1000ML IV&#10;2. OMEPRAZOL 40MG IV C/24H"></textarea>
+                    </div>
+                  </details>
+                </div>
+
+                <!-- O. Condición al Egreso de Emergencia -->
+                <div class="p-3 p-md-4 f008-subcard">
+                  <small class="fw-bold text-uppercase text-primary d-block mb-3" style="font-size: 0.82rem; letter-spacing: 0.04em;">O. Condición al Egreso</small>
+                  <div class="row g-3 align-items-end">
+                    <div class="col-6 col-md-2">
+                      <label for="f008_egreso_vital">Estado Vital:</label>
+                      <select id="f008_egreso_vital" class="form-select save-state">
+                        <option value="VIVO" selected>Vivo</option>
+                        <option value="FALLECIDO">Fallecido</option>
+                      </select>
+                    </div>
+                    <div class="col-6 col-md-2">
+                      <label for="f008_egreso_estado">Condición:</label>
+                      <select id="f008_egreso_estado" class="form-select save-state">
+                        <option value="ESTABLE" selected>Estable</option>
+                        <option value="INESTABLE">Inestable</option>
+                      </select>
+                    </div>
+                    <div class="col-12 col-md-3">
+                      <label for="f008_egreso_destino">Destino / Egreso:</label>
+                      <select id="f008_egreso_destino" class="form-select save-state">
+                        <option value="ALTA DEFINITIVA" selected>Alta Definitiva</option>
+                        <option value="CONSULTA EXTERNA">Consulta Externa</option>
+                        <option value="OBSERVACION">Observación</option>
+                        <option value="HOSPITALIZACION">Hospitalización</option>
+                        <option value="REFERENCIA">Referencia</option>
+                        <option value="REFERENCIA INVERSA">Ref. Inversa</option>
+                        <option value="DERIVACION">Derivación</option>
+                      </select>
+                    </div>
+                    <div class="col-8 col-md-3">
+                      <label for="f008_egreso_establecimiento">Establecimiento Ref.:</label>
+                      <input type="text" id="f008_egreso_establecimiento" class="form-control save-state" placeholder="Vacío si no aplica">
+                    </div>
+                    <div class="col-4 col-md-2">
+                      <label for="f008_dias_reposo">Días Reposo:</label>
+                      <input type="number" id="f008_dias_reposo" class="form-control save-state text-center" min="0" placeholder="0">
+                    </div>
+                    <div class="col-12">
+                      <label for="f008_egreso_obs">Observaciones de Egreso:</label>
+                      <input type="text" id="f008_egreso_obs" class="form-control save-state" placeholder="Ej: ALTA CON INDICACIONES Y SIGNOS DE ALARMA">
+                    </div>
+                  </div>
+                </div>
+
+              </div>
+            </div>
+          </div>
+
+        </div> <!-- FIN accordionF008 -->
+      </div> <!-- FIN contenedorF008 -->
 
       <!-- ============================================================ -->
       <!-- CONTENEDOR 3: FORMULARIO EPICRISIS (SNS-MSP/HCU-form.006)    -->
@@ -2861,6 +3437,10 @@
     <button type="button" id="btnGenerarSppatBottom" class="btn-apple action-btn" style="display: none;" onclick="window.descargarExpedienteSppat()">
       <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
       Exportar Expediente SPPAT (PDF)
+    </button>
+    <button type="button" id="btnGenerarF008Bottom" class="btn-apple action-btn" style="display: none;" onclick="window.descargarSolo008()">
+      <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
+      Exportar Form. 008 (PDF)
     </button>
     <button type="button" id="btnGenerarEpicrisisExcelBottom" class="btn-apple-excel action-btn" style="display: none;" onclick="window.descargarEpicrisisSegura('excel')">
       <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="8" y1="13" x2="16" y2="17"></line><line x1="16" y1="13" x2="8" y2="17"></line></svg>

@@ -1,4 +1,4 @@
-// js/rxCatalog.js — Catálogo de Estudios Imagenológicos (Form. 012A) con LocalStorage + Nube Firestore
+// js/rxCatalog.js — Catálogo de Estudios Imagenológicos (Tarifario IESS/MSP + LocalStorage + Nube Firestore)
 
 export const RX_CATALOG_STORAGE_KEY = 'sppatRxCatalogoDB';
 const CLOUD_COLLECTION = 'catalogos_compartidos';
@@ -23,6 +23,84 @@ export const ESTUDIOS_RX_BASE = [
 ];
 
 let _memoryStore = null;
+let _tarifarioItems = [];
+let _tarifarioPromise = null;
+
+export function normalizarTextoImagen(texto = '') {
+  return String(texto || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toUpperCase()
+    .replace(/[^\w\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+export function inferirCategoriaImagen(estudio = '', codigo = '', catExplicita = '') {
+  const expl = String(catExplicita || '').trim().toUpperCase();
+  if (expl === 'RX' || expl === 'TAC' || expl === 'ECO') return expl;
+  const txt = normalizarTextoImagen(estudio);
+  if (/\bTAC\b|TOMOGRAF|ANGIOTAC|ANGIO TAC/.test(txt)) return 'TAC';
+  if (/\bECO|ULTRASON|DOPPLER|DUPLEX|ECOENCEF/.test(txt)) return 'ECO';
+  if (/^710\d{3}$/.test(String(codigo || '').trim())) return 'TAC';
+  if (/^810\d{3}$/.test(String(codigo || '').trim()) || /^76[5-9]\d{2}$/.test(String(codigo || '').trim())) return 'ECO';
+  return 'RX';
+}
+
+export function establecerTarifarioImagen(items = []) {
+  if (!Array.isArray(items)) return [];
+  _tarifarioItems = items
+    .map(raw => {
+      const codigo = String(raw.codigo || raw.c || '').trim().toUpperCase();
+      const estudio = String(raw.estudio || raw.d || '').trim().toUpperCase();
+      const categoria = inferirCategoriaImagen(estudio, codigo, raw.categoria || raw.k);
+      const sistema = String(raw.sistema || raw.s || '').trim().toUpperCase();
+      if (!estudio) return null;
+      return {
+        id: `tarif_${codigo || normalizarRxId(estudio)}`,
+        estudio,
+        codigo,
+        categoria,
+        sistema,
+        personalizado: false,
+        usoCount: 0
+      };
+    })
+    .filter(Boolean);
+  return _tarifarioItems;
+}
+
+export async function asegurarTarifarioImagen() {
+  if (_tarifarioItems.length > 0) return _tarifarioItems;
+  if (_tarifarioPromise) return _tarifarioPromise;
+
+  _tarifarioPromise = (async () => {
+    try {
+      if (typeof fetch !== 'undefined' && typeof window !== 'undefined') {
+        const res = await fetch('./catalogo_imagen_iess.json');
+        if (res.ok) {
+          const data = await res.json();
+          return establecerTarifarioImagen(data);
+        }
+      } else {
+        const fs = await import('fs');
+        const path = await import('path');
+        const { fileURLToPath } = await import('url');
+        const dir = path.dirname(fileURLToPath(import.meta.url));
+        const p = path.resolve(dir, '../catalogo_imagen_iess.json');
+        if (fs.existsSync(p)) {
+          const data = JSON.parse(fs.readFileSync(p, 'utf8'));
+          return establecerTarifarioImagen(data);
+        }
+      }
+    } catch (e) {
+      console.warn('No se pudo cargar catalogo_imagen_iess.json:', e?.message || e);
+    }
+    return _tarifarioItems;
+  })();
+
+  return _tarifarioPromise;
+}
 
 function getStorageSafe() {
   try {
@@ -80,10 +158,13 @@ function normalizarItemRx(raw = {}) {
   const estudio = String(raw.estudio || '').trim().toUpperCase();
   const codigo = String(raw.codigo || '').trim().toUpperCase();
   const id = String(raw.id || normalizarRxId(estudio, codigo)).trim();
+  const categoria = inferirCategoriaImagen(estudio, codigo, raw.categoria || raw.k);
   return {
     id,
     estudio,
     codigo,
+    categoria,
+    sistema: String(raw.sistema || raw.s || '').trim().toUpperCase(),
     personalizado: raw.personalizado !== false,
     usoCount: Number(raw.usoCount) || 0,
     updatedAt: Number(raw.updatedAt) || Date.now(),
@@ -101,18 +182,136 @@ export function obtenerEstudiosRxGuardados() {
     .filter(it => !it.eliminado && Boolean(it.estudio));
 }
 
+function crearClaveCatalogoRx(item) {
+  const cod = String(item.codigo || '').trim().toUpperCase();
+  const norm = normalizarTextoImagen(item.estudio || '');
+  return `${cod}__${norm}`;
+}
+
 /**
- * Retorna el catálogo unificado para mostrar como chips:
- * primero los estudios personalizados guardados (con código/región propios)
- * y luego los base que no colisionen exactamente en texto formateado.
+ * Retorna el catálogo unificado (Personalizados/Nube + Tarifario IESS/MSP + Base de emergencia).
+ * Todos los estudios guardados en Firestore se conservan aunque no figuren en el tarifario.
  */
 export function obtenerCatalogoRxCompleto() {
   const custom = obtenerEstudiosRxGuardados().sort((a, b) => (b.usoCount - a.usoCount) || a.estudio.localeCompare(b.estudio));
-  const vistos = new Set(custom.map(c => formatearEstudioRx(c)));
-  const bases = ESTUDIOS_RX_BASE
-    .map(b => ({ ...b, personalizado: false, usoCount: 0 }))
-    .filter(b => !vistos.has(formatearEstudioRx(b)));
-  return [...custom, ...bases];
+  const vistos = new Map();
+  const resultado = [];
+
+  for (const c of custom) {
+    const k = crearClaveCatalogoRx(c);
+    if (!vistos.has(k)) {
+      vistos.set(k, resultado.length);
+      resultado.push(c);
+    }
+  }
+
+  for (const t of _tarifarioItems) {
+    const k = crearClaveCatalogoRx(t);
+    if (vistos.has(k)) {
+      const idx = vistos.get(k);
+      if (!resultado[idx].sistema && t.sistema) resultado[idx].sistema = t.sistema;
+      if (!resultado[idx].categoria && t.categoria) resultado[idx].categoria = t.categoria;
+    } else {
+      vistos.set(k, resultado.length);
+      resultado.push(t);
+    }
+  }
+
+  for (const b of ESTUDIOS_RX_BASE) {
+    const baseItem = {
+      ...b,
+      categoria: inferirCategoriaImagen(b.estudio, b.codigo),
+      sistema: '',
+      personalizado: false,
+      usoCount: 0
+    };
+    const k = crearClaveCatalogoRx(baseItem);
+    if (!vistos.has(k)) {
+      vistos.set(k, resultado.length);
+      resultado.push(baseItem);
+    }
+  }
+
+  return resultado;
+}
+
+/**
+ * Retorna hasta `limite` chips rápidos frecuentes para no saturar la UI.
+ */
+export function obtenerChipsRapidosRx(limite = 10) {
+  const custom = obtenerEstudiosRxGuardados().sort((a, b) => (b.usoCount - a.usoCount) || a.estudio.localeCompare(b.estudio));
+  const seleccionados = [];
+  const vistosFmt = new Set();
+
+  for (const c of custom) {
+    if (seleccionados.length >= limite) break;
+    const fmt = formatearEstudioRx(c);
+    if (!fmt || vistosFmt.has(fmt)) continue;
+    vistosFmt.add(fmt);
+    seleccionados.push(c);
+  }
+
+  for (const b of ESTUDIOS_RX_BASE) {
+    if (seleccionados.length >= limite) break;
+    const item = {
+      ...b,
+      categoria: inferirCategoriaImagen(b.estudio, b.codigo),
+      personalizado: false,
+      usoCount: 0
+    };
+    const fmt = formatearEstudioRx(item);
+    if (!fmt || vistosFmt.has(fmt)) continue;
+    vistosFmt.add(fmt);
+    seleccionados.push(item);
+  }
+
+  return seleccionados.slice(0, limite);
+}
+
+/**
+ * Buscador en tiempo real por código (5 o 6 dígitos) o palabras clave del estudio.
+ */
+export function buscarEstudiosImagen(query = '', limite = 25) {
+  const catalogo = obtenerCatalogoRxCompleto();
+  const qNorm = normalizarTextoImagen(query);
+  if (!qNorm) {
+    return catalogo.slice(0, limite);
+  }
+
+  const tokens = qNorm.split(' ').filter(Boolean);
+  const resultados = [];
+
+  for (const item of catalogo) {
+    const codNorm = normalizarTextoImagen(item.codigo);
+    const estNorm = normalizarTextoImagen(item.estudio);
+    const catNorm = normalizarTextoImagen(item.categoria || '');
+    const haystack = `${codNorm} ${estNorm} ${catNorm}`.trim();
+
+    let coincide = true;
+    for (const t of tokens) {
+      if (!haystack.includes(t)) {
+        coincide = false;
+        break;
+      }
+    }
+    if (!coincide) continue;
+
+    let score = 0;
+    if (codNorm && codNorm === qNorm) score += 1000;
+    else if (codNorm && codNorm.startsWith(qNorm)) score += 650;
+    else if (codNorm && tokens.some(t => codNorm.startsWith(t))) score += 350;
+
+    if (item.personalizado) score += 140 + Math.min(item.usoCount || 0, 50);
+    if (estNorm.startsWith(qNorm)) score += 120;
+    else if (tokens.every(t => estNorm.includes(t))) score += 60;
+    if (!item.codigo) score -= 5;
+    score -= Math.min(estNorm.length, 160) * 0.1;
+
+    resultados.push({ item, score });
+  }
+
+  resultados.sort((a, b) => b.score - a.score || (a.item.estudio.length - b.item.estudio.length));
+  return resultados.slice(0, limite).map(r => r.item);
 }
 
 async function getCloudHelpersSafe() {
@@ -196,24 +395,28 @@ export async function sincronizarCatalogoRxNube() {
   return obtenerCatalogoRxCompleto();
 }
 
-export function guardarEstudioRxPersonalizado({ id = '', estudio = '', codigo = '' } = {}, opciones = {}) {
+export function guardarEstudioRxPersonalizado({ id = '', estudio = '', codigo = '', categoria = '' } = {}, opciones = {}) {
   const estUp = String(estudio || '').trim().toUpperCase();
   const codUp = String(codigo || '').trim().toUpperCase();
   if (!estUp) return null;
 
   const lista = readRawCustom().map(normalizarItemRx);
   const nuevoId = id ? String(id).trim() : normalizarRxId(estUp, codUp);
+  const estNorm = normalizarTextoImagen(estUp);
   const idx = lista.findIndex(it =>
     it.id === nuevoId ||
-    (!it.eliminado && it.estudio === estUp && (it.codigo || '') === codUp)
+    (!it.eliminado && normalizarTextoImagen(it.estudio) === estNorm && (it.codigo || '') === codUp)
   );
 
+  // Si ya existe exacto en el tarifario y no lo personalizó el usuario con algo distinto,
+  // igualmente lo guardamos como personalizado/usado si viene de alta manual para que quede priorizado y en la nube si no estaba.
   const registro = normalizarItemRx({
     id: idx >= 0 ? lista[idx].id : nuevoId,
     estudio: estUp,
     codigo: codUp,
+    categoria: categoria || inferirCategoriaImagen(estUp, codUp),
     personalizado: true,
-    usoCount: (idx >= 0 ? lista[idx].usoCount : 0) + (opciones.incrementarUso ? 1 : 0),
+    usoCount: (idx >= 0 ? lista[idx].usoCount : 0) + (opciones.incrementarUso !== false ? 1 : 0),
     updatedAt: Date.now(),
     eliminado: false,
     deletedAt: 0
@@ -226,7 +429,10 @@ export function guardarEstudioRxPersonalizado({ id = '', estudio = '', codigo = 
   }
   writeRawCustom(lista);
 
-  if (opciones.sincronizarNube !== false) {
+  const yaEnTarifario = _tarifarioItems.some(t =>
+    (t.codigo || '') === codUp && normalizarTextoImagen(t.estudio) === estNorm
+  );
+  if (opciones.sincronizarNube !== false && (!yaEnTarifario || opciones.forzarNube)) {
     publicarCatalogoRxNube(registro).catch(() => {});
   }
   return registro;
