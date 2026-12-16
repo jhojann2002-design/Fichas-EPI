@@ -2,7 +2,7 @@
 import { dbSintomas, dbVacunas } from './constants.js';
 import { initTheme, enfocarElementoSeguro, mostrarLoader, ocultarLoader } from './ui.js';
 import { setupAutoSave, saveFormData, loadFormData, desbloquearInicializacion } from './storage.js';
-import { obtenerFechaLocalISO, dividirNombreEnCuatro } from './epiUtils.js';
+import { obtenerFechaLocalISO, dividirNombreEnCuatro, parsearBloquePacienteAS400 } from './epiUtils.js';
 import { initData, initApiListeners } from './api.js';
 import { 
   toggleElementos, toggleExposicion, validarProcedenciaAgua, 
@@ -159,9 +159,10 @@ function setupValidacionCedula() {
   const cedulaInput = document.getElementById('cedula');
   const nacionalidadInput = document.getElementById('nacionalidad');
   if (!cedulaInput || !nacionalidadInput) return;
-  const labelCedula = cedulaInput.previousElementSibling;
+  const labelCedula = document.getElementById('lblCedulaCampo') || cedulaInput.previousElementSibling;
   
   let typingTimer;
+  let ultimaCedulaAutocompletada = '';
   const doneTypingInterval = 800; // 800ms de inactividad para validar
 
   function sincronizarModoInputCedula() {
@@ -201,6 +202,14 @@ function setupValidacionCedula() {
         if (labelCedula) {
           labelCedula.innerText = 'Cédula (Válida):';
           labelCedula.style.color = 'var(--apple-blue)';
+        }
+        if (val !== ultimaCedulaAutocompletada && typeof window.buscarPacientePorCedulaCache === 'function') {
+          ultimaCedulaAutocompletada = val;
+          window.buscarPacientePorCedulaCache(val).then((encontrado) => {
+            if (encontrado && document.getElementById('cedula')?.value?.trim() === val) {
+              aplicarDatosPacienteAutocompletado(encontrado, 'CACHE');
+            }
+          }).catch(() => {});
         }
       }
     } else {
@@ -252,7 +261,164 @@ function setupValidacionCedula() {
   
   setTimeout(() => {
      if(cedulaInput.value.trim().length > 0) ejecutarValidacion();
-  }, 500); 
+  }, 500);
+
+  // Detectar pegado directo de pantalla AS400 en Cédula o Apellidos/Nombres (solo IESS)
+  [cedulaInput, document.getElementById('paciente_nombre_completo')].forEach(el => {
+    if (!el) return;
+    el.addEventListener('paste', (e) => {
+      if (document.body?.dataset.esIess !== '1') return;
+      const txtPegado = e.clipboardData?.getData('text') || '';
+      const parsed = parsearBloquePacienteAS400(txtPegado);
+      if (parsed) {
+        e.preventDefault();
+        if (parsed.cedula) ultimaCedulaAutocompletada = parsed.cedula;
+        aplicarDatosPacienteAutocompletado(parsed, 'AS400');
+      }
+    });
+  });
+}
+
+async function aplicarDatosPacienteAutocompletado(datos, origen = 'AS400') {
+  if (!datos) return false;
+  const normNom = (datos.nombreCompleto || datos.paciente_nombre_completo || [
+    datos.primerApellido || datos.primer_apellido,
+    datos.segundoApellido || datos.segundo_apellido,
+    datos.primerNombre || datos.primer_nombre,
+    datos.segundoNombre || datos.segundo_nombre
+  ].filter(Boolean).join(' ')).trim().toUpperCase();
+
+  const ced = String(datos.cedula || '').trim();
+  const hc = String(datos.historiaClinica || datos.historia_clinica || '').trim();
+  const fNac = String(datos.fechaNacimiento || datos.fecha_nacimiento || '').trim();
+  const sexo = String(datos.sexo || '').trim().toUpperCase();
+  const tel = String(datos.telefono || '').trim();
+  const nac = String(datos.nacionalidad || '').trim().toUpperCase();
+  const dir = String(datos.direccion || '').trim().toUpperCase();
+  const prov = String(datos.prov_residencia || '').trim().toUpperCase();
+  const cant = String(datos.canton_residencia || '').trim().toUpperCase();
+  const parr = String(datos.parroquia_residencia || '').trim().toUpperCase();
+
+  const curNom = (document.getElementById('paciente_nombre_completo')?.value || '').trim().toUpperCase();
+  const curFnac = (document.getElementById('fecha_nacimiento')?.value || '').trim();
+  const hayOtroPaciente =
+    (curNom && normNom && curNom !== normNom) ||
+    (curFnac && fNac && curFnac !== fNac);
+
+  if (hayOtroPaciente && typeof Swal !== 'undefined') {
+    const { isConfirmed } = await Swal.fire({
+      title: 'Ya hay datos ingresados',
+      text: `Se encontraron datos (${normNom || ced}). ¿Deseas reemplazar los campos actuales del paciente?`,
+      icon: 'question',
+      showCancelButton: true,
+      confirmButtonText: 'Sí, reemplazar',
+      cancelButtonText: 'Mantener actuales',
+      confirmButtonColor: 'var(--apple-blue)'
+    });
+    if (!isConfirmed) return false;
+  }
+
+  const setIfVal = (id, val) => {
+    if (!val) return;
+    const el = document.getElementById(id);
+    if (el) {
+      el.value = val;
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+      el.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+  };
+
+  if (ced) {
+    const elCed = document.getElementById('cedula');
+    if (elCed) {
+      elCed.value = ced;
+      elCed.classList.remove('input-error');
+      const lbl = document.getElementById('lblCedulaCampo');
+      if (lbl) { lbl.innerText = 'Cédula (Válida):'; lbl.style.color = 'var(--apple-blue)'; }
+    }
+  }
+  setIfVal('historia_clinica', hc);
+  if (normNom) {
+    setIfVal('paciente_nombre_completo', normNom);
+  }
+  if (datos.primerApellido || datos.primer_apellido) {
+    const p1 = (datos.primerApellido || datos.primer_apellido || '').toUpperCase();
+    const p2 = (datos.segundoApellido || datos.segundo_apellido || '').toUpperCase();
+    const n1 = (datos.primerNombre || datos.primer_nombre || '').toUpperCase();
+    const n2 = (datos.segundoNombre || datos.segundo_nombre || '').toUpperCase();
+    if (p1) document.getElementById('primer_apellido').value = p1;
+    if (document.getElementById('segundo_apellido')) document.getElementById('segundo_apellido').value = p2;
+    if (n1 && document.getElementById('primer_nombre')) document.getElementById('primer_nombre').value = n1;
+    if (document.getElementById('segundo_nombre')) document.getElementById('segundo_nombre').value = n2;
+    window.sincronizarNombresUnificadosAlCargar?.();
+  }
+  if (sexo === 'MASCULINO' || sexo === 'FEMENINO') setIfVal('sexo', sexo);
+  setIfVal('fecha_nacimiento', fNac);
+  if (tel) setIfVal('telefono', tel);
+  if (nac) setIfVal('nacionalidad', nac);
+  if (prov) {
+    const provEl = document.getElementById('prov_residencia');
+    if (provEl) {
+      provEl.value = prov;
+      provEl.dispatchEvent(new Event('change', { bubbles: true }));
+      if (cant) {
+        const cantEl = document.getElementById('canton_residencia');
+        if (cantEl) {
+          cantEl.value = cant;
+          cantEl.dispatchEvent(new Event('change', { bubbles: true }));
+          if (parr) setIfVal('parroquia_residencia', parr);
+        }
+      }
+    }
+  }
+  if (dir) setIfVal('direccion', dir);
+
+  if (origen === 'AS400' && datos.fechaAtencion && document.getElementById('fecha_atencion') && !document.getElementById('fecha_atencion').value) {
+    setIfVal('fecha_atencion', datos.fechaAtencion);
+  }
+  actualizarBadgeEdad();
+  saveFormData(modoAppActual);
+
+  if (typeof Swal !== 'undefined') {
+    Swal.fire({
+      toast: true,
+      position: 'top-end',
+      icon: 'success',
+      title: origen === 'AS400' ? 'Datos importados desde AS400' : 'Paciente autocompletado',
+      showConfirmButton: false,
+      timer: 1900
+    });
+  }
+  return true;
+}
+
+export async function abrirModalPegarAs400Paciente() {
+  if (typeof Swal === 'undefined') return;
+  const { value: texto } = await Swal.fire({
+    title: 'Pegar datos desde AS400',
+    input: 'textarea',
+    inputPlaceholder: 'Pega aquí el bloque copiado del AS400 (Paciente.: C ... H.C.: ... Género ... F.Nac ...)',
+    inputAttributes: { rows: 6, style: 'font-family: monospace; font-size: 0.78rem;' },
+    showCancelButton: true,
+    confirmButtonText: 'Rellenar datos',
+    cancelButtonText: 'Cancelar',
+    confirmButtonColor: 'var(--apple-blue)',
+    didOpen: () => {
+      setTimeout(() => Swal.getInput()?.focus(), 120);
+    }
+  });
+  if (!texto) return;
+  const parsed = parsearBloquePacienteAS400(texto);
+  if (!parsed) {
+    Swal.fire({
+      icon: 'warning',
+      title: 'Formato no reconocido',
+      text: 'No se detectaron etiquetas de filiación AS400 (Paciente.:, H.C.:, Género, F.Nac).',
+      confirmButtonColor: 'var(--apple-blue)'
+    });
+    return;
+  }
+  await aplicarDatosPacienteAutocompletado(parsed, 'AS400');
 }
 
 // ==========================================
@@ -1233,7 +1399,18 @@ export function cambiarModoApp(modo, esCargaInicial = false) {
     if (btnGenEpicrisisPdfBottom) btnGenEpicrisisPdfBottom.style.display = 'none';
   }
 
-  // Ubicar Fecha Atención dentro de SPPAT junto a Hora Atención, o restaurarla en Establecimiento
+  // Ubicar Fecha Atención dentro de SPPAT junto a Hora Atención, y ajustar Establecimiento a 12 columnas
+  const colInst = document.getElementById('colInstitucionEst');
+  const colEst = document.getElementById('colEstablecimientoSelect');
+  if (colInst && colEst) {
+    if (modo === 'sppat') {
+      colInst.className = 'col-12 col-sm-4 col-md-4';
+      colEst.className = 'col-12 col-sm-8 col-md-8';
+    } else {
+      colInst.className = 'col-4 col-md-3';
+      colEst.className = 'col-8 col-md-5';
+    }
+  }
   const colFechaAtencion = document.getElementById('colFechaAtencion');
   const sppatRowAtencion = document.getElementById('sppatRowAtencion');
   const anchorFechaEst = document.getElementById('anchorFechaAtencionEstablecimiento');
@@ -1701,6 +1878,7 @@ export async function descargarExpedienteSppat() {
         medico: datos.medicoNombre || '',
         diagnostico: [datos.ciePrincipal, datos.diagnosticoPrincipal].filter(Boolean).join(' ') || 'SPPAT ACCIDENTE'
       });
+      window.guardarPacienteEnCache?.();
 
       const instSppatAct = document.getElementById('institucion')?.value || datos.institucion || '';
       const estabSppatAct = datos.establecimiento || '';
@@ -1795,6 +1973,7 @@ export async function descargarSoloEpicrisisSppat() {
     const datos = recopilarDatosSppat();
     const { blob, fileName, pageCount } = await generarSoloEpicrisisDesdeSppatBlob(datos);
     ocultarLoader();
+    window.guardarPacienteEnCache?.();
     const link = document.createElement('a');
     link.href = URL.createObjectURL(blob);
     link.download = fileName;
@@ -1926,6 +2105,7 @@ export async function descargarSolo008() {
         medico: datos.medicoNombre || '',
         diagnostico: [datos.ciePrincipal, datos.diagnosticoPrincipal].filter(Boolean).join(' ') || 'EMERGENCIA FORM. 008'
       });
+      window.guardarPacienteEnCache?.();
 
       const instAct = document.getElementById('institucion')?.value || datos.institucion || '';
       const estabAct = datos.establecimiento || '';
@@ -3054,3 +3234,5 @@ window.agregarSiguienteDx008 = agregarSiguienteDx008;
 window.agregarFilaDxUnificada = agregarFilaDxUnificada;
 window.eliminarFilaDx008 = eliminarFilaDx008;
 window.copiarPresuntivosADefinitivos = copiarPresuntivosADefinitivos;
+window.abrirModalPegarAs400Paciente = abrirModalPegarAs400Paciente;
+window.aplicarDatosPacienteAutocompletado = aplicarDatosPacienteAutocompletado;

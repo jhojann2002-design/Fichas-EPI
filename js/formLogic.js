@@ -166,10 +166,13 @@ export function toggleDondeEnfermos(val) {
 }
 
 export function actualizarFormatoSegunEstablecimiento() {
+  const inst = (document.getElementById('institucion')?.value || '').toUpperCase().trim();
   const estab = document.getElementById('establecimiento')?.value || '';
   const esZambrano = esFormatoRodriguezZambrano(estab);
+  const esIess = (inst.includes('SEGURIDAD SOCIAL') || inst === 'IESS') && Boolean(estab.trim());
   if (document.body) {
     document.body.dataset.formatoEpi = esZambrano ? 'zambrano' : 'general';
+    document.body.dataset.esIess = esIess ? '1' : '0';
   }
   const maxContactos = esZambrano ? 18 : 12;
   const lblMax = document.getElementById('lblMaxContactos');

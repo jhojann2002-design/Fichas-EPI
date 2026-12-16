@@ -435,6 +435,13 @@ input[readonly], select[disabled], input[disabled] {
   padding-bottom: 6px;
   font-size: 0.88rem;
 }
+body[data-modo="sppat"] #cardEstablecimiento .form-select {
+  padding: 10px 14px;
+  font-size: 0.94rem;
+}
+body[data-modo="sppat"] #cardEstablecimiento #txtTituloUnidadCard {
+  font-size: 1.05rem !important;
+}
 
 .nombre-desglose-preview {
   display: flex;
@@ -1226,6 +1233,10 @@ body[data-modo="epicrisis"] #colHoraEpicrisis {
 }
 .btn-limpiar-as400:hover {
   transform: translateY(-1px);
+}
+body:not([data-es-iess="1"]) #btnPegarAs400,
+body:not([data-es-iess="1"]) .btn-limpiar-as400 {
+  display: none !important;
 }
 
 body[data-modo="epicrisis"] #col_medico_tratante,

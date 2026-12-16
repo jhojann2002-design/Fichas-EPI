@@ -137,6 +137,30 @@ async function runTests() {
     { ape1: 'DE LEON', ape2: '', nom1: 'JUAN', nom2: '' },
     'dividirNombreEnCuatro debe soportar 1 apellido compuesto y 1 nombre'
   );
+
+  const as400Block = `H.GENERAL PORTOVIEJO                IRME90      26/12/10
+MR1310497          VISUALIZAR REGISTRO MEDICO   QPADEV052D 12:40:40
+Paciente.: C  1352848624 RODRIGUEZ PALMA AILANY ZAMARA  H.C.:   986269
+Género   : F MUJER       F.Nac 2018/04/17   Edad: 8 años 7 meses 2 d
+Dependenc: 2261000000    1519  NEUROLOGIA (HO)
+Médico...: MT1310420  13092068 LOOR MOREIRA JOSE MANUEL  F: 2026/12/10  12:23`;
+  const parsedAs400 = epiUtilsMod.parsearBloquePacienteAS400(as400Block);
+  assert(parsedAs400, 'parsearBloquePacienteAS400 debe reconocer pantalla IRME90');
+  assert.strictEqual(parsedAs400.cedula, '1352848624', 'Debe extraer cédula de AS400');
+  assert.strictEqual(parsedAs400.historiaClinica, '986269', 'Debe extraer H.C. de AS400');
+  assert.strictEqual(parsedAs400.nombreCompleto, 'RODRIGUEZ PALMA AILANY ZAMARA');
+  assert.strictEqual(parsedAs400.primerApellido, 'RODRIGUEZ');
+  assert.strictEqual(parsedAs400.segundoApellido, 'PALMA');
+  assert.strictEqual(parsedAs400.primerNombre, 'AILANY');
+  assert.strictEqual(parsedAs400.segundoNombre, 'ZAMARA');
+  assert.strictEqual(parsedAs400.sexo, 'FEMENINO');
+  assert.strictEqual(parsedAs400.fechaNacimiento, '2018-04-17');
+  assert.strictEqual(parsedAs400.fechaAtencion, '2026-12-10');
+
+  assert(html.includes('id="btnPegarAs400"'), 'index.html debe incluir botón Pegar AS400');
+  assert(css.includes('body:not([data-es-iess="1"]) #btnPegarAs400'), 'styles.css debe ocultar controles AS400 cuando no hay establecimiento IESS');
+  assert(html.includes('id="colInstitucionEst"') && html.includes('id="colEstablecimientoSelect"'), 'index.html debe incluir IDs de columna de Establecimiento');
+  assert(cloudJs.includes('pacientes_cache') && cloudJs.includes('window.buscarPacientePorCedulaCache'), 'cloud.js debe incluir caché de pacientes por cédula');
   assert(mainJs.includes('VIAS_TRATAMIENTO_GENERAL') && mainJs.includes('POSOLOGIAS_TRATAMIENTO_GENERAL'), 'main.js debe usar menús generales de vía y posología');
   console.log('✓ PASS: Contratos HTML, CSS, Medicamentos, PWA, Bienvenida, Storage, Cloud y Main verificados');
 

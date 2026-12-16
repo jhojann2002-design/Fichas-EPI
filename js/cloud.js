@@ -214,6 +214,125 @@ export async function cambiarCuentaNube() {
   await toggleLogin();
 }
 
+const PACIENTES_CACHE_KEY = 'epiPacientesCacheLocal';
+
+function leerMapaPacientesLocal() {
+  try {
+    const raw = localStorage.getItem(PACIENTES_CACHE_KEY);
+    return raw ? JSON.parse(raw) : {};
+  } catch (_) {
+    return {};
+  }
+}
+
+function guardarMapaPacientesLocal(mapa) {
+  try {
+    const entries = Object.entries(mapa || {});
+    if (entries.length > 500) {
+      entries.sort((a, b) => (b[1]?.actualizadoEn || '').localeCompare(a[1]?.actualizadoEn || ''));
+      const recortado = Object.fromEntries(entries.slice(0, 500));
+      localStorage.setItem(PACIENTES_CACHE_KEY, JSON.stringify(recortado));
+    } else {
+      localStorage.setItem(PACIENTES_CACHE_KEY, JSON.stringify(mapa));
+    }
+  } catch (_) {}
+}
+
+export function recopilarDemograficosPacienteDOM() {
+  if (typeof document === 'undefined') return null;
+  const g = id => (document.getElementById(id)?.value || '').trim();
+  const cedula = g('cedula');
+  if (!/^\d{10}$/.test(cedula)) return null;
+
+  const primer_apellido = g('primer_apellido').toUpperCase();
+  const segundo_apellido = g('segundo_apellido').toUpperCase();
+  const primer_nombre = g('primer_nombre').toUpperCase();
+  const segundo_nombre = g('segundo_nombre').toUpperCase();
+  const paciente_nombre_completo = (g('paciente_nombre_completo') || [primer_apellido, segundo_apellido, primer_nombre, segundo_nombre].filter(Boolean).join(' ')).toUpperCase();
+  if (!paciente_nombre_completo && !primer_apellido) return null;
+
+  return {
+    cedula,
+    historia_clinica: g('historia_clinica'),
+    paciente_nombre_completo,
+    primer_apellido,
+    segundo_apellido,
+    primer_nombre,
+    segundo_nombre,
+    fecha_nacimiento: g('fecha_nacimiento'),
+    sexo: g('sexo').toUpperCase(),
+    telefono: g('telefono'),
+    nacionalidad: (g('nacionalidad') || 'ECUATORIANA').toUpperCase(),
+    prov_residencia: g('prov_residencia').toUpperCase(),
+    canton_residencia: g('canton_residencia').toUpperCase(),
+    parroquia_residencia: g('parroquia_residencia').toUpperCase(),
+    direccion: g('direccion').toUpperCase(),
+    actualizadoEn: new Date().toISOString()
+  };
+}
+
+export async function guardarPacienteEnCache() {
+  const payload = recopilarDemograficosPacienteDOM();
+  if (!payload) return false;
+
+  const mapa = leerMapaPacientesLocal();
+  mapa[payload.cedula] = payload;
+  guardarMapaPacientesLocal(mapa);
+
+  if (typeof navigator !== 'undefined' && navigator.onLine) {
+    try {
+      await setDoc(doc(db, 'pacientes_cache', payload.cedula), payload, { merge: true });
+    } catch (_) {}
+  }
+  return true;
+}
+
+export async function buscarPacientePorCedulaCache(cedula) {
+  const c = String(cedula || '').trim();
+  if (!/^\d{10}$/.test(c)) return null;
+
+  const mapa = leerMapaPacientesLocal();
+  if (mapa[c]) return mapa[c];
+
+  try {
+    const borradores = JSON.parse(localStorage.getItem('epiBorradoresLocales') || '[]');
+    const b = borradores.find(item => String(item?.cedula || '').trim() === c && item?.data);
+    if (b?.data) {
+      const d = b.data;
+      return {
+        cedula: c,
+        historia_clinica: d.historia_clinica || '',
+        paciente_nombre_completo: d.paciente_nombre_completo || [d.primer_apellido, d.segundo_apellido, d.primer_nombre, d.segundo_nombre].filter(Boolean).join(' '),
+        primer_apellido: d.primer_apellido || '',
+        segundo_apellido: d.segundo_apellido || '',
+        primer_nombre: d.primer_nombre || '',
+        segundo_nombre: d.segundo_nombre || '',
+        fecha_nacimiento: d.fecha_nacimiento || '',
+        sexo: d.sexo || '',
+        telefono: d.telefono || '',
+        nacionalidad: d.nacionalidad || 'ECUATORIANA',
+        prov_residencia: d.prov_residencia || '',
+        canton_residencia: d.canton_residencia || '',
+        parroquia_residencia: d.parroquia_residencia || '',
+        direccion: d.direccion || ''
+      };
+    }
+  } catch (_) {}
+
+  if (typeof navigator !== 'undefined' && navigator.onLine) {
+    try {
+      const snap = await getDoc(doc(db, 'pacientes_cache', c));
+      if (snap.exists()) {
+        const remote = snap.data();
+        mapa[c] = remote;
+        guardarMapaPacientesLocal(mapa);
+        return remote;
+      }
+    } catch (_) {}
+  }
+  return null;
+}
+
 export async function guardarFichaNube() {
   const cedula = document.getElementById('cedula').value.trim();
   if (!cedula) return Swal.fire('Falta Cédula', 'Ingrese el número de cédula del paciente antes de guardar.', 'warning');
@@ -533,3 +652,5 @@ window.eliminarFichaNube = eliminarFichaNube;
 // IMPORTANTE: Exponer la nueva función para que el HTML del modal la pueda invocar
 window.cargarYDescargarPDF = cargarYDescargarPDF;
 window.sincronizarBorradoresNube = sincronizarBorradoresNube;
+window.guardarPacienteEnCache = guardarPacienteEnCache;
+window.buscarPacientePorCedulaCache = buscarPacientePorCedulaCache;

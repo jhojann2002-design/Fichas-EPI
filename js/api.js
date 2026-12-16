@@ -269,6 +269,7 @@ export async function descargarFichaSegura(formato = 'pdf', retornarBlob = false
         medico: getVal('medico_tratante') || '',
         diagnostico: getVal('diagnostico_cie10') || ''
       });
+      window.guardarPacienteEnCache?.();
       const medNomEpi = (getVal('medico_tratante') || '').trim();
       if (medNomEpi) {
         registrarMedicoAlExportar({

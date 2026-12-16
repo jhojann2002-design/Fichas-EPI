@@ -1716,6 +1716,7 @@ export async function descargarEpicrisisSegura(formato = 'excel') {
         medico: d.medico_1_nombre || [d.resp_primer_ape, d.resp_primer_nombre].filter(Boolean).join(' ') || '',
         diagnostico: [d.cie_principal, d.diag_principal].filter(Boolean).join(' ') || 'EPICRISIS'
       });
+      window.guardarPacienteEnCache?.();
 
       const instEpiAct = getVal('institucion') || 'INSTITUTO ECUATORIANO DE SEGURIDAD SOCIAL';
       const estabEpiAct = d.establecimiento || getVal('establecimiento') || 'HOSPITAL GENERAL PORTOVIEJO';

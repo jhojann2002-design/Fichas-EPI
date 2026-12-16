@@ -221,6 +221,81 @@ export function dividirNombreEnCuatro(nombreCompleto) {
   return { ape1: grupos[0], ape2: grupos[1], nom1: grupos[2], nom2: grupos.slice(3).join(' ') };
 }
 
+/**
+ * Extrae datos demográficos del bloque copiado desde AS400 (ej. pantalla IRME90).
+ */
+export function parsearBloquePacienteAS400(textoRaw = '') {
+  const txt = String(textoRaw || '')
+    .replace(/[\u00A0\t]+/g, ' ')
+    .replace(/\r\n/g, '\n')
+    .replace(/\r/g, '\n');
+
+  if (!txt.trim()) return null;
+
+  const tieneMarcador = /\b(?:Paciente\.?\s*:|H\.?\s*C\.?\s*:|F\.?\s*Nac|G[eé]nero\s*:)/i.test(txt);
+  if (!tieneMarcador) return null;
+
+  let cedula = '';
+  let nombreCompleto = '';
+  const mPac = txt.match(/Paciente\.?\s*:\s*(?:[A-Z]\s+)?(\d{9,13})?\s*([A-ZÁÉÍÓÚÜÑ][A-ZÁÉÍÓÚÜÑ\s.'-]{2,}?)(?=\s+H\.?\s*C\.?\s*:|\n|$)/i);
+  if (mPac) {
+    cedula = (mPac[1] || '').trim();
+    nombreCompleto = (mPac[2] || '').replace(/\s+/g, ' ').trim().toUpperCase();
+  }
+  if (!cedula) {
+    const mCed = txt.match(/(?:Paciente\.?\s*:\s*(?:[A-Z]\s+)?|C[eé]dula\s*:?\s*)(\d{10})\b/i);
+    if (mCed) cedula = mCed[1];
+  }
+
+  let historiaClinica = '';
+  const mHc = txt.match(/H\.?\s*C\.?\s*:\s*(\d{3,12})/i);
+  if (mHc) historiaClinica = mHc[1].trim();
+
+  let sexo = '';
+  const mSex = txt.match(/(?:G[eé]nero|Sexo)\s*:\s*([MF]|MUJER|HOMBRE|FEMENINO|MASCULINO)\b/i);
+  if (mSex) {
+    const rawSex = mSex[1].toUpperCase();
+    if (rawSex === 'F' || rawSex === 'MUJER' || rawSex === 'FEMENINO') sexo = 'FEMENINO';
+    else if (rawSex === 'M' || rawSex === 'HOMBRE' || rawSex === 'MASCULINO') sexo = 'MASCULINO';
+  }
+
+  let fechaNacimiento = '';
+  const mFnIso = txt.match(/F\.?\s*Nac\.?\s*:?\s*(\d{4})[\/\-](\d{2})[\/\-](\d{2})/i);
+  const mFnLat = txt.match(/F\.?\s*Nac\.?\s*:?\s*(\d{2})[\/\-](\d{2})[\/\-](\d{4})/i);
+  if (mFnIso) {
+    fechaNacimiento = `${mFnIso[1]}-${mFnIso[2]}-${mFnIso[3]}`;
+  } else if (mFnLat) {
+    fechaNacimiento = `${mFnLat[3]}-${mFnLat[2]}-${mFnLat[1]}`;
+  }
+
+  let fechaAtencion = '';
+  let horaAtencion = '';
+  const mAt = txt.match(/\bF\s*:\s*(\d{4})[\/\-](\d{2})[\/\-](\d{2})(?:\s+(\d{2}:\d{2}))?/i);
+  if (mAt) {
+    fechaAtencion = `${mAt[1]}-${mAt[2]}-${mAt[3]}`;
+    horaAtencion = mAt[4] || '';
+  }
+
+  const partes = dividirNombreEnCuatro(nombreCompleto);
+  if (!cedula && !historiaClinica && !nombreCompleto && !fechaNacimiento && !sexo) {
+    return null;
+  }
+
+  return {
+    cedula,
+    historiaClinica,
+    nombreCompleto,
+    primerApellido: partes.ape1,
+    segundoApellido: partes.ape2,
+    primerNombre: partes.nom1,
+    segundoNombre: partes.nom2,
+    sexo,
+    fechaNacimiento,
+    fechaAtencion,
+    horaAtencion
+  };
+}
+
 export function resumirVacunasMarcadas(datosObj) {
   const tabla = [
     ['bcg', 'BCG'], ['hb', 'HB'], ['rota', 'ROTA'], ['opv', 'OPV'],

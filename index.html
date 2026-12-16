@@ -317,13 +317,13 @@
       </div>
       <div class="card-body py-2 px-3">
         <div class="row g-2 align-items-end">
-          <div class="col-4 col-md-3">
+          <div class="col-4 col-md-3" id="colInstitucionEst">
             <label style="font-size: 0.8rem;">Institución:</label>
             <select class="form-select form-select-sm save-state" id="institucion">
               <option value="" selected disabled>Cargando...</option>
             </select>
           </div>
-          <div class="col-8 col-md-5">
+          <div class="col-8 col-md-5" id="colEstablecimientoSelect">
             <label style="font-size: 0.8rem;">Establecimiento:</label>
             <select class="form-select form-select-sm save-state" id="establecimiento">
               <option value="" selected disabled>Seleccione Institución...</option>
@@ -376,7 +376,10 @@
           <div class="accordion-body">
             <div class="row g-4 align-items-end">
               <div class="col-6 col-md-3">
-                <label>Cédula:</label>
+                <div class="d-flex justify-content-between align-items-center mb-1 gap-1">
+                  <label id="lblCedulaCampo" for="cedula" class="mb-0">Cédula:</label>
+                  <button type="button" id="btnPegarAs400" class="btn btn-sm btn-outline-primary py-0 px-2" style="font-size: 0.72rem; border-radius: 999px; white-space: nowrap;" onclick="window.abrirModalPegarAs400Paciente?.()" title="Pegar cabecera copiada del AS400">Pegar AS400</button>
+                </div>
                 <input type="tel" id="cedula" class="form-control save-state numeric-input" maxlength="10">
               </div>
               <div class="col-6 col-md-3">
