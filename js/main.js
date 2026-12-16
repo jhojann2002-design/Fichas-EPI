@@ -261,47 +261,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // Iniciamos Validación de Cédula
   setupValidacionCedula();
-
-  if (!localStorage.getItem('bienvenida_v2_vista')) {
-    const svgIcon = (d) => `<svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
-    const cerrarBienvenida = () => {
-      localStorage.setItem('bienvenida_v2_vista', 'true');
-      localStorage.setItem('aviso_nube_vista', 'true');
-    };
-    Swal.fire({
-      title: 'Fichas Clínicas Digitales',
-      html: `
-        <div class="text-start" style="font-size: 0.88rem; color: var(--apple-text);">
-          <p class="mb-2 text-muted">Todo lo que necesitas para llenar y exportar formularios oficiales MSP / IESS desde PC o celular:</p>
-          <div class="bienvenida-resumen-list mb-2">
-            <div class="bienvenida-resumen-item">
-              <span class="bienvenida-resumen-icon">${svgIcon('<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/>')}</span>
-              <div><b>4 Formularios:</b> EPI / Tuberculosis, Expediente SPPAT, Formulario 008 y Epicrisis (PDF y Excel).</div>
-            </div>
-            <div class="bienvenida-resumen-item">
-              <span class="bienvenida-resumen-icon">${svgIcon('<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>')}</span>
-              <div><b>Autollenado inteligente:</b> Buscadores de CIE-10, Imagenología IESS, Fármacos y Médicos por hospital.</div>
-            </div>
-          </div>
-          <details class="bienvenida-detalles p-2 rounded-3" style="background: var(--apple-subcard-bg); border: 1px solid var(--apple-border);">
-            <summary class="d-flex align-items-center justify-content-between">
-              <span>Ver más detalles</span>
-              ${svgIcon('<polyline points="6 9 12 15 18 9"/>')}
-            </summary>
-            <ul class="mt-2 mb-0 ps-3 small text-muted" style="line-height: 1.45;">
-              <li><b>Mi Nube (Drive):</b> Sube e imprime documentos entre celular y PC al instante.</li>
-              <li><b>Nube por Cédula y Borradores:</b> Guarda avances en tu equipo (incluso sin internet) o sincronízalos.</li>
-              <li><b>Modo Guardado Rápido:</b> Limpieza automática de textos copiados desde AS400.</li>
-            </ul>
-          </details>
-        </div>
-      `,
-      width: '480px',
-      showCloseButton: true,
-      confirmButtonText: 'Empezar',
-      confirmButtonColor: 'var(--apple-blue)'
-    }).then(cerrarBienvenida, cerrarBienvenida);
-  }
   const expNinguno = document.getElementById('exp_ninguno');
   if(expNinguno) toggleExposicion(expNinguno.checked);
 
@@ -391,35 +350,80 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 
-  // ACORDEÓN SCROLL (layout instantáneo sin tirones + foco suave consistente al encabezado abierto)
-  let _ultimoClickAcordeonAt = 0;
+  // ACORDEÓN SCROLL (anclaje síncrono sin salto cuando colapsa una sección superior + foco suave solo si queda fuera de vista)
   const registrarScrollAcordeon = (id) => {
     const container = document.getElementById(id);
     if (!container) return;
-    container.addEventListener('click', (e) => {
-      if (e.target.closest('.accordion-button')) {
-        _ultimoClickAcordeonAt = Date.now();
+    let pendingAnchor = null;
+
+    const anclarSinSalto = () => {
+      if (!pendingAnchor) return;
+      const { headerEl, preTop } = pendingAnchor;
+      const postTop = headerEl.getBoundingClientRect().top;
+      const delta = postTop - preTop;
+      if (Math.abs(delta) > 0.5) {
+        window.scrollTo({ top: Math.max(0, window.scrollY + delta), behavior: 'instant' });
       }
+    };
+
+    container.addEventListener('show.bs.collapse', (e) => {
+      if (e.defaultPrevented || !e.target.classList.contains('accordion-collapse')) return;
+      // Solo gestionamos si este evento pertenece al acordeón actual
+      if (e.target.closest('.accordion') !== container) return;
+      const itemEl = e.target.closest('.accordion-item');
+      const headerEl = itemEl?.querySelector('.accordion-header') || itemEl;
+      if (!headerEl) return;
+      pendingAnchor = {
+        targetEl: e.target,
+        headerEl,
+        preTop: headerEl.getBoundingClientRect().top,
+        tuvoCierreSuperior: Array.from(container.querySelectorAll('.accordion-collapse.show'))
+          .some(ab => ab !== e.target && (ab.compareDocumentPosition(e.target) & Node.DOCUMENT_POSITION_FOLLOWING))
+      };
     });
-    container.addEventListener('shown.bs.collapse', function (e) {
+
+    container.addEventListener('hide.bs.collapse', (e) => {
+      if (e.defaultPrevented || !pendingAnchor) return;
+      if (e.target.closest('.accordion') !== container) return;
+      queueMicrotask(anclarSinSalto);
+    });
+
+    container.addEventListener('hidden.bs.collapse', (e) => {
+      if (!pendingAnchor) return;
+      if (e.target.closest('.accordion') !== container) return;
+      anclarSinSalto();
+    });
+
+    container.addEventListener('shown.bs.collapse', (e) => {
       if (!e.target.classList.contains('accordion-collapse')) return;
-      if (Date.now() - _ultimoClickAcordeonAt > 1200) return;
-      _ultimoClickAcordeonAt = 0;
-      const element = e.target.parentElement;
-      const headerEl = element?.querySelector('.accordion-header') || element;
-      requestAnimationFrame(() => {
-        const header = document.querySelector('.glass-header');
-        const headerOffset = header ? header.offsetHeight : 0;
-        const targetY = Math.max(0, window.scrollY + headerEl.getBoundingClientRect().top - headerOffset - 12);
+      if (e.target.closest('.accordion') !== container) return;
+      const anchor = pendingAnchor;
+      pendingAnchor = null;
+      if (!anchor || anchor.targetEl !== e.target) return;
+
+      const { headerEl, preTop } = anchor;
+      const postTop = headerEl.getBoundingClientRect().top;
+      const delta = postTop - preTop;
+      if (Math.abs(delta) > 0.5) {
+        window.scrollTo({ top: Math.max(0, window.scrollY + delta), behavior: 'instant' });
+      }
+
+      // Solo desplazar suavemente si el encabezado quedó tapado arriba o demasiado abajo sin espacio para ver el contenido
+      const header = document.querySelector('.glass-header');
+      const headerOffset = header ? header.offsetHeight : 0;
+      const currentTop = headerEl.getBoundingClientRect().top;
+      const viewportH = window.innerHeight || 800;
+      if (currentTop < headerOffset + 8 || currentTop > viewportH * 0.65) {
+        const targetY = Math.max(0, window.scrollY + currentTop - headerOffset - 12);
         window.scrollTo({ top: targetY, behavior: 'smooth' });
-      });
+      }
     });
   };
   registrarScrollAcordeon('accordionFicha');
   registrarScrollAcordeon('accordionSppat');
   registrarScrollAcordeon('accordionF008');
 
-  // Bloquear apertura de Epicrisis en SPPAT mientras el interruptor esté desactivado
+  // Bloquear apertura de Epicrisis en SPPAT mientras el interruptor esté desactivado (debe correr antes o prevenir default)
   const collapseSppatEpi = document.getElementById('collapseSppatEpicrisis');
   if (collapseSppatEpi) {
     collapseSppatEpi.addEventListener('show.bs.collapse', (e) => {

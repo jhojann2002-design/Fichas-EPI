@@ -109,7 +109,11 @@ async function runTests() {
   assert(mainJs.includes('export async function descargarSolo008'), 'main.js debe exportar descargarSolo008');
   assert(mainJs.includes('split(/\\s+\\/\\s+|\\n+/)'), 'main.js no debe cortar descripciones CPT con comas');
   assert(mainJs.includes('e.preventDefault()'), 'main.js debe bloquear apertura de Epicrisis SPPAT cuando switch está apagado');
-  assert(mainJs.includes('bienvenida_v2_vista') && !mainJs.includes('¡Nuevas Funciones!'), 'main.js debe usar el resumen de bienvenida compacto único');
+  assert(html.includes('<textarea id="sppat_rx_estudio"'), 'sppat_rx_estudio debe ser textarea redimensionable');
+  assert(html.includes('<textarea id="f008_rx_estudio"'), 'f008_rx_estudio debe ser textarea redimensionable');
+  assert(html.includes('id="btnSwitchAccount"'), 'index.html debe incluir botón Cambiar de cuenta');
+  assert(cloudJs.includes('window.cambiarCuentaNube = cambiarCuentaNube'), 'cloud.js debe exportar cambiarCuentaNube');
+  assert(!mainJs.includes('bienvenida_v2_vista') && !mainJs.includes('¡Nuevas Funciones!'), 'main.js no debe mostrar el modal de bienvenida inicial');
   assert(mainJs.includes('isMobileDevice && !isStandalone'), 'main.js no debe mostrar el banner PWA en PC');
   assert(!mainJs.includes('listaViasMedSppat') && !mainJs.includes('listaPosologiasSppat'), 'main.js no debe inyectar datalists de vía o posología');
   console.log('✓ PASS: Contratos HTML, CSS, Medicamentos, PWA, Bienvenida, Storage, Cloud y Main verificados');

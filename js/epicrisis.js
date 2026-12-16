@@ -831,8 +831,8 @@ export function limpiarTextoAS400(texto) {
     if (/^([A-Za-z]|[IVXLCDMivxlcdm]+)[.)\-]\s*/.test(l)) return true;
     if (/:\s*$/.test(l)) return true;
     if (/^(OBSERVACION(ES)?|PLAN|DIETA|CUIDADOS|REPOSO|MEDICACION|LABORATORIO|EXAMENES|INTERCONSULTA(S)?|SIGNOS VITALES)$/i.test(l)) return true;
-    const tieneDosis = /\b\d+(\.\d+)?\s*(MG|G|MCG|ML|UI|MEQ|GOTAS|PUFFS?|COMPRIMIDOS?|TABLETAS?|AMPOLLAS?|CAPSULAS?)\b/i.test(l);
-    const tieneViaOCondicion = /\b(IV|VO|IM|SC|SL|EV|PRN|STAT|BID|TID|QID|C\/\d+H?|CADA\s+\d+\s*(HORAS?|H)?)\b/i.test(l);
+    const tieneDosis = /\b\d+(?:[\.,]\d+)?\s*(MG|G|GR|MCG|ML|CC|UI|MEQ|GOTAS|PUFFS?|COMPRIMIDOS?|TABLETAS?|TABS?|AMPOLLAS?|AMPS?|CAPSULAS?|CAPS?|FRASCOS?|SOBRES?|SUPOSITORIOS?)\b/i.test(l);
+    const tieneViaOCondicion = /\b(I\.?V\.?|V\.?O\.?|I\.?M\.?|S\.?C\.?|S\.?L\.?|E\.?V\.?|V[IÍ]A\s+ORAL|ORAL|ENDOVENOS[OA]|INTRAVENOS[OA]|INTRAMUSCULAR|SUBCUT[AÁ]NE[OA]|T[OÓ]PIC[OA]|INHALATORI[OA]|INHAL|PRN|STAT|QD|OD|HS|BID|TID|QID|C\/\d+\s*H?|C\d+H|CADA\s+(?:\d+\s*(?:HORAS?|H)|D[IÍ]A))\b/i.test(l);
     if (tieneDosis && tieneViaOCondicion) return true;
     return false;
   }

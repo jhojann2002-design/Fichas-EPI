@@ -39,6 +39,7 @@ export function initCloudAuth() {
     const btnLoad = document.getElementById('btnLoadCloud');
     const loginText = document.getElementById('loginText');
     const btnLogout = document.getElementById('btnLogout');
+    const btnSwitchAccount = document.getElementById('btnSwitchAccount');
     const menuDivider = document.getElementById('menuDivider');
 
     if (user) {
@@ -48,6 +49,7 @@ export function initCloudAuth() {
       if(loginText) loginText.innerText = nombreMostrado;
       
       if(btnLogout) btnLogout.style.display = 'flex';
+      if(btnSwitchAccount) btnSwitchAccount.style.display = 'flex';
       if(btnSave) btnSave.style.display = 'flex';
       if(btnSaveBottom) btnSaveBottom.style.display = 'flex';
       if(btnLoad) btnLoad.style.display = 'flex';
@@ -57,6 +59,7 @@ export function initCloudAuth() {
       currentUser = null;
       if(loginText) loginText.innerText = 'Iniciar sesión';
       if(btnLogout) btnLogout.style.display = 'none';
+      if(btnSwitchAccount) btnSwitchAccount.style.display = 'none';
       if(btnSave) btnSave.style.display = 'none';
       if(btnSaveBottom) btnSaveBottom.style.display = 'none';
       if(btnLoad) btnLoad.style.display = 'none';
@@ -125,7 +128,10 @@ export async function toggleLogin() {
     cancelButtonText: 'Cancelar',
     confirmButtonColor: 'var(--apple-blue)',
     didOpen: () => {
-      setTimeout(() => Swal.getInput().focus(), 150);
+      setTimeout(() => {
+        const inp = Swal.getInput();
+        if (inp) { inp.focus(); inp.select(); }
+      }, 150);
     }
   });
 
@@ -199,6 +205,13 @@ export async function confirmarCerrarSesion() {
     await signOut(auth);
     Swal.fire({ icon: 'info', title: 'Sesión cerrada', timer: 1500, showConfirmButton: false });
   }
+}
+
+export async function cambiarCuentaNube() {
+  if (currentUser) {
+    await signOut(auth);
+  }
+  await toggleLogin();
 }
 
 export async function guardarFichaNube() {
@@ -514,6 +527,7 @@ window.toggleLogin = toggleLogin;
 window.guardarFichaNube = guardarFichaNube;
 window.cargarFichaNube = cargarFichaNube;
 window.confirmarCerrarSesion = confirmarCerrarSesion;
+window.cambiarCuentaNube = cambiarCuentaNube;
 window.cargarFichaEspecifica = cargarFichaEspecifica;
 window.eliminarFichaNube = eliminarFichaNube;
 // IMPORTANTE: Exponer la nueva función para que el HTML del modal la pueda invocar

@@ -213,6 +213,21 @@ async function runSppatTests() {
   assert.strictEqual(txLineas[1].pos, 'STAT');
   assert.strictEqual(txLineas[2].med, 'PARACETAMOL');
   assert.strictEqual(txLineas[2].dias, '3');
+
+  // Lista AS400 multilínea sin numeración, con vías/unidades variadas y continuación de renglón
+  const txAs400Lista = parseTratamientoLineas(
+    'PARACETAMOL 1GR VIA ORAL C/8H\nKETOROLACO 30MG ENDOVENOSO STAT\nPOR 2 DIAS\nOMEPRAZOL 40MG IV QD\n- METOCLOPRAMIDA 10MG IV PRN\nCLORURO DE SODIO 0.9% 1000CC IV; TRAMADOL 50MG IV'
+  );
+  assert.strictEqual(txAs400Lista[0].med, 'PARACETAMOL', 'Fila 1 debe ser PARACETAMOL');
+  assert.strictEqual(txAs400Lista[0].via, 'VO', 'Fila 1 debe detectar VIA ORAL -> VO');
+  assert.strictEqual(txAs400Lista[0].dosis, '1GR', 'Fila 1 dosis 1GR');
+  assert.strictEqual(txAs400Lista[1].med, 'KETOROLACO', 'Fila 2 debe ser KETOROLACO y unir continuación POR 2 DIAS');
+  assert.strictEqual(txAs400Lista[1].dias, '2', 'Fila 2 debe conservar días de la línea de continuación');
+  assert.strictEqual(txAs400Lista[2].med, 'OMEPRAZOL', 'Fila 3 debe ser OMEPRAZOL (sin colapsar en fila 2)');
+  assert.strictEqual(txAs400Lista[2].pos, 'C/24H', 'Fila 3 QD -> C/24H');
+  assert.strictEqual(txAs400Lista[3].med, 'METOCLOPRAMIDA', 'Fila 4 debe limpiar guión "- "');
+  assert(txAs400Lista[4].med.includes('CLORURO DE SODIO'), 'Fila 5 debe separar por ";"');
+  assert.strictEqual(txAs400Lista[5].med, 'TRAMADOL', 'Fila 6 debe extraer TRAMADOL tras ";"');
   console.log('✓ PASS: compactarPupilas, calcularEdadSppat y parseTratamientoLineas probados');
 
   // 5. Prueba de integración offline con PDFDocument Mock (7 páginas con 012A y 6 sin 012A)

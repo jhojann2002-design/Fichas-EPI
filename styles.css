@@ -61,7 +61,7 @@ body {
 
 .accordion .collapsing {
   transition: none !important;
-  height: auto !important;
+  overflow-anchor: none;
 }
 
 .glass-header {

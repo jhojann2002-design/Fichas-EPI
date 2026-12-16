@@ -792,10 +792,68 @@ export function calcularEdadSppat(fechaNacimiento, fechaReferencia) {
  * limpiando previamente saltos/cortes AS400 y separando medicamento, vía, dosis, posología y días.
  */
 export function parseTratamientoLineas(tratamientoStr) {
-  const preLimpio = limpiarTextoAS400(tratamientoStr || '').toUpperCase();
-  const lineas = preLimpio
-    .split('\n')
-    .map(l => l.replace(/^\d+[\.\-\)]\s*/, '').trim())
+  let raw = String(tratamientoStr || '')
+    .replace(/\r\n/g, '\n')
+    .replace(/\r/g, '\n')
+    .replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, '')
+    .replace(/[\t\u00A0\u1680\u2000-\u200A\u202F\u205F\u3000]/g, ' ')
+    .replace(/([A-Za-z0-9áéíóúüñÁÉÍÓÚÜÑ]{2,})-[ \t]*\n[ \t]*([A-Za-z0-9áéíóúüñÁÉÍÓÚÜÑ]{2,})/gu, '$1$2');
+
+  // Separar viñetas o numeraciones que vengan pegadas en una sola línea (ej: "1. MED A 2. MED B")
+  raw = raw.replace(
+    /(\S+)[ \t]+((?:(?:\d+|[A-Za-z])[.)\-][ \t]*[-*•\u2013\u2014+>]|[-*•\u2013\u2014+>]|(?:\d+|[A-Za-z])[.)\-])[ \t]+([A-Za-z0-9áéíóúüñÁÉÍÓÚÜÑ]{2,}))/gu,
+    (match, prev, bulletWithWord) => {
+      if (/^(?:\d+|[A-Za-z])[.)\-]$/u.test(prev) && /^[-*•\u2013\u2014+>]/u.test(bulletWithWord)) {
+        return match;
+      }
+      return prev + '\n' + bulletWithWord;
+    }
+  );
+
+  // Separar por punto y coma cuando no se usa el formato estructurado con "|"
+  const lineasBase = [];
+  raw.split('\n').forEach((ln) => {
+    const t = ln.trim();
+    if (!t) return;
+    if (!t.includes('|') && t.includes(';')) {
+      t.split(';').forEach((part) => {
+        const pt = part.trim();
+        if (pt) lineasBase.push(pt);
+      });
+    } else {
+      lineasBase.push(t);
+    }
+  });
+
+  // Cada línea representa un fármaco distinto salvo que sea claramente continuación del renglón anterior
+  const grupos = [];
+  const esNuevaVinetaRe = /^(?:\d+[.)\-]\s*|[-*•\u2013\u2014+>]\s+)/;
+  const esContinuacionRe = /^(?:(?:MG|G|GR|MCG|ML|CC|UI|MEQ|IV|I\.?V\.?|VO|V\.?O\.?|IM|I\.?M\.?|SC|E\.?V\.?|SL|INHAL|T[OÓ]PIC[OA]|V[IÍ]A|C\/|CADA|POR|PRN|STAT|QD|OD|HS|BID|TID|QID|HORAS?|D[IÍ]AS?|DILUIDO|PASAR|INFUSI[OÓ]N|GOTAS|EN|CON|DE|A)\b|\d+(?:[\.,]\d+)?\s*(?:MG|G|GR|MCG|ML|CC|UI|MEQ|HORAS?|D[IÍ]AS?|GOTAS)\b)/i;
+  const terminaConectorRe = /(?:\b(?:DE|CON|EN|PARA|CADA|POR|A|Y)|[,+\-\/:])$/i;
+
+  for (let i = 0; i < lineasBase.length; i++) {
+    const cur = lineasBase[i];
+    if (grupos.length === 0) {
+      grupos.push(cur);
+      continue;
+    }
+    const prev = grupos[grupos.length - 1];
+    const esContinuacion =
+      !esNuevaVinetaRe.test(cur) &&
+      !cur.includes('|') &&
+      !prev.includes('|') &&
+      (esContinuacionRe.test(cur) || /^[a-záéíóúüñ]/.test(cur) || terminaConectorRe.test(prev));
+
+    if (esContinuacion) {
+      grupos[grupos.length - 1] = `${prev} ${cur}`;
+    } else {
+      grupos.push(cur);
+    }
+  }
+
+  const lineas = grupos
+    .map(g => limpiarTextoAS400(g).replace(/\n+/g, ' ').toUpperCase())
+    .map(l => l.replace(/^(?:\d+[.)\-]\s*(?:[-*•\u2013\u2014+>]\s*)?|[-*•\u2013\u2014+>]\s+)/, '').trim())
     .filter(l => l.length > 0);
 
   const res = [];
@@ -821,10 +879,10 @@ export function parseTratamientoLineas(tratamientoStr) {
     let via = '';
     if (/\b(VO|V\.O\.|ORAL|VIA ORAL|VÍA ORAL)\b/i.test(l)) via = 'VO';
     else if (/\b(IM|I\.M\.|INTRAMUSCULAR)\b/i.test(l)) via = 'IM';
-    else if (/\b(SC|S\.C\.|SUBCUTANEA|SUBCUTÁNEA)\b/i.test(l)) via = 'SC';
-    else if (/\b(TOPICA|TÓPICA|LOCAL|CURACION|CURACIÓN)\b/i.test(l)) via = 'TOPICA';
-    else if (/\b(INHALATORIA|INHAL)\b/i.test(l)) via = 'INHAL';
-    else if (/\b(IV|I\.V\.|EV|INTRAVENOSA|ENDOVENOSA)\b/i.test(l)) via = 'IV';
+    else if (/\b(SC|S\.C\.|SUBCUTANEA|SUBCUTÁNEA|SUBCUTANEO|SUBCUTÁNEO)\b/i.test(l)) via = 'SC';
+    else if (/\b(TOPICA|TÓPICA|TOPICO|TÓPICO|LOCAL|CURACION|CURACIÓN)\b/i.test(l)) via = 'TOPICA';
+    else if (/\b(INHALATORIA|INHALATORIO|INHAL)\b/i.test(l)) via = 'INHAL';
+    else if (/\b(IV|I\.V\.|EV|INTRAVENOSA|INTRAVENOSO|ENDOVENOSA|ENDOVENOSO)\b/i.test(l)) via = 'IV';
 
     const regexDosis = /\b(\d+(?:[\.,]\d+)?\s*(?:MG|G|GR|MCG|UI|ML|CC|MEQ|AMP|AMPOLLA|TAB|TABLETA|CAP|CAPSULA|GOTAS|PUFF)S?)\b/i;
     const dosisMatch = l.match(regexDosis);
@@ -847,7 +905,7 @@ export function parseTratamientoLineas(tratamientoStr) {
     let med = l
       .replace(regexDosis, '')
       .replace(regexDias, '')
-      .replace(/\b(IV|I\.V\.|EV|IM|I\.M\.|VO|V\.O\.|SC|S\.C\.|TOPICA|TÓPICA|INHALATORIA|INHAL|VIA\s+ORAL|VÍA\s+ORAL|INTRAMUSCULAR|INTRAVENOSA|ENDOVENOSA|SUBCUTANEA|SUBCUTÁNEA)\b/gi, '')
+      .replace(/\b(IV|I\.V\.|EV|IM|I\.M\.|VO|V\.O\.|SC|S\.C\.|TOPICA|TÓPICA|TOPICO|TÓPICO|INHALATORIA|INHALATORIO|INHAL|VIA\s+ORAL|VÍA\s+ORAL|INTRAMUSCULAR|INTRAVENOSA|INTRAVENOSO|ENDOVENOSA|ENDOVENOSO|SUBCUTANEA|SUBCUTÁNEA|SUBCUTANEO|SUBCUTÁNEO)\b/gi, '')
       .replace(/\b(STAT|INMEDIATO|AHORA|DOSIS\s*[UÚ]NICA|DU|PRN|POR\s*RAZ[OÓ]N\s*NECESARIA|C\/\d+\s*H|C\d+H|CADA\s*\d+\s*HORAS?|QD|BID|TID|QID)\b/gi, '')
       .replace(/[,;:\-\/]+$/g, '')
       .replace(/\s+/g, ' ')
