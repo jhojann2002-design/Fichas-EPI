@@ -232,6 +232,9 @@ function setupValidacionCedula() {
   function onInputHandler() {
     sincronizarModoInputCedula();
     const nac = nacionalidadInput.value.trim().toUpperCase();
+    if (cedulaInput.value.trim().length < 10) {
+      ultimaCedulaAutocompletada = '';
+    }
 
     // Estado Neutral mientras escribe
     cedulaInput.classList.remove('input-error');
@@ -352,11 +355,33 @@ async function aplicarDatosPacienteAutocompletado(datos, origen = 'AS400') {
     if (document.getElementById('segundo_nombre')) document.getElementById('segundo_nombre').value = n2;
     window.sincronizarNombresUnificadosAlCargar?.();
   }
+  const asignarSelectTolerante = (id, rawVal) => {
+    const valStr = String(rawVal || '').trim();
+    if (!valStr) return;
+    const sel = document.getElementById(id);
+    if (!sel) return;
+    const norm = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().trim();
+    const targetNorm = norm(valStr);
+    sel.value = valStr.toUpperCase();
+    if (norm(sel.value) !== targetNorm) {
+      const opt = Array.from(sel.options || []).find(o => {
+        const oNorm = norm(o.value);
+        if (!oNorm) return false;
+        if (oNorm === targetNorm) return true;
+        // Tolerar género SOLTERO/SOLTERA, CASADO/CASADA, MESTIZO/MESTIZA si cambió el orden
+        return oNorm.slice(0, -1) === targetNorm.slice(0, -1) && oNorm.length >= 5 && targetNorm.length === oNorm.length;
+      });
+      if (opt) sel.value = opt.value;
+    }
+    sel.dispatchEvent(new Event('change', { bubbles: true }));
+  };
+
   if (sexo === 'MASCULINO' || sexo === 'FEMENINO') setIfVal('sexo', sexo);
-  if (datos.estado_civil) setIfVal('estado_civil', String(datos.estado_civil).trim().toUpperCase());
-  if (datos.etnia) setIfVal('etnia', String(datos.etnia).trim().toUpperCase());
-  if (datos.escolaridad) setIfVal('escolaridad', String(datos.escolaridad).trim().toUpperCase());
-  if (datos.estado_nivel_educacion) setIfVal('estado_nivel_educacion', String(datos.estado_nivel_educacion).trim().toUpperCase());
+  if (datos.estado_civil) asignarSelectTolerante('estado_civil', datos.estado_civil);
+  if (datos.etnia) asignarSelectTolerante('etnia', datos.etnia);
+  if (datos.escolaridad) asignarSelectTolerante('escolaridad', datos.escolaridad);
+  if (datos.estado_nivel_educacion) asignarSelectTolerante('estado_nivel_educacion', datos.estado_nivel_educacion);
+  if (datos.tipo_empresa_trabajo) setIfVal('tipo_empresa_trabajo', String(datos.tipo_empresa_trabajo).trim().toUpperCase());
   if (datos.ocupacion) setIfVal('ocupacion', String(datos.ocupacion).trim().toUpperCase());
   setIfVal('fecha_nacimiento', fNac);
   if (tel) setIfVal('telefono', tel);

@@ -271,6 +271,7 @@ export function recopilarDemograficosPacienteDOM() {
     etnia: g('etnia').toUpperCase(),
     escolaridad: g('escolaridad').toUpperCase(),
     estado_nivel_educacion: g('estado_nivel_educacion').toUpperCase(),
+    tipo_empresa_trabajo: g('tipo_empresa_trabajo').toUpperCase(),
     ocupacion: g('ocupacion').toUpperCase(),
     actualizadoEn: new Date().toISOString()
   };
@@ -329,9 +330,24 @@ function normalizarPayloadDesdeDatosFicha(cedula, d = {}) {
     etnia: String(d.etnia || '').trim().toUpperCase(),
     escolaridad: String(d.escolaridad || '').trim().toUpperCase(),
     estado_nivel_educacion: String(d.estado_nivel_educacion || '').trim().toUpperCase(),
+    tipo_empresa_trabajo: String(d.tipo_empresa_trabajo || '').trim().toUpperCase(),
     ocupacion: String(d.ocupacion || '').trim().toUpperCase(),
     actualizadoEn: d.fecha_sincronizacion || d.actualizadoEn || new Date().toISOString()
   };
+}
+
+function combinarCamposNoVacios(base = {}, extra = {}) {
+  const out = { ...(base || {}) };
+  Object.entries(extra || {}).forEach(([k, v]) => {
+    if (v !== undefined && v !== null && String(v).trim() !== '') {
+      out[k] = v;
+    }
+  });
+  return out;
+}
+
+function tieneSociodemograficosCompletos(obj) {
+  return Boolean(obj && obj.estado_civil && obj.etnia && obj.escolaridad && obj.ocupacion);
 }
 
 export async function buscarPacientePorCedulaCache(cedula) {
@@ -339,28 +355,31 @@ export async function buscarPacientePorCedulaCache(cedula) {
   if (!/^\d{10}$/.test(c)) return null;
 
   const mapa = leerMapaPacientesLocal();
-  if (mapa[c]) return mapa[c];
+  let resultado = mapa[c] ? { ...mapa[c] } : null;
 
   try {
     const borradores = JSON.parse(localStorage.getItem('epiBorradoresLocales') || '[]');
     const b = borradores.find(item => String(item?.cedula || '').trim() === c && item?.data);
     const normB = b?.data ? normalizarPayloadDesdeDatosFicha(c, b.data) : null;
-    if (normB) return normB;
+    if (normB) {
+      resultado = resultado ? combinarCamposNoVacios(normB, resultado) : normB;
+    }
   } catch (_) {}
 
   if (typeof navigator !== 'undefined' && navigator.onLine) {
-    try {
-      const snap = await getDoc(doc(db, 'pacientes_cache', c));
-      if (snap.exists()) {
-        const remote = snap.data();
-        mapa[c] = remote;
-        guardarMapaPacientesLocal(mapa);
-        return remote;
-      }
-    } catch (_) {}
+    if (!resultado || !tieneSociodemograficosCompletos(resultado)) {
+      try {
+        const snap = await getDoc(doc(db, 'pacientes_cache', c));
+        if (snap.exists()) {
+          const remote = snap.data();
+          resultado = resultado ? combinarCamposNoVacios(resultado, remote) : remote;
+        }
+      } catch (_) {}
+    }
 
-    // Fallback a fichas ya guardadas anteriormente en la cuenta del usuario (usuarios/<uid>/fichas)
-    if (currentUser?.uid) {
+    // Si aún faltan campos (o es un registro antiguo en caché), consultar fichas previas del usuario en Firestore
+    const requiereBackfill = !resultado || (!tieneSociodemograficosCompletos(resultado) && !resultado.sociodemograficosBackfilled);
+    if (requiereBackfill && currentUser?.uid) {
       try {
         const idsPosibles = [`epi_${c}`, `sppat_${c}`, `f008_${c}`, `epicrisis_${c}`, c];
         const snaps = await Promise.all(
@@ -372,23 +391,26 @@ export async function buscarPacientePorCedulaCache(cedula) {
           .filter(Boolean);
 
         if (docsValidos.length > 0) {
-          // Combinar campos disponibles priorizando registros con más información demográfica
           docsValidos.sort((a, b) => (a.actualizadoEn || '').localeCompare(b.actualizadoEn || ''));
-          const combinado = { cedula: c };
+          let combinado = resultado || { cedula: c };
           docsValidos.forEach(item => {
-            Object.entries(item).forEach(([k, v]) => {
-              if (v) combinado[k] = v;
-            });
+            combinado = combinarCamposNoVacios(combinado, item);
           });
-          mapa[c] = combinado;
-          guardarMapaPacientesLocal(mapa);
+          combinado.sociodemograficosBackfilled = true;
+          resultado = combinado;
           setDoc(doc(db, 'pacientes_cache', c), combinado, { merge: true }).catch(() => {});
-          return combinado;
+        } else if (resultado) {
+          resultado.sociodemograficosBackfilled = true;
         }
       } catch (_) {}
     }
   }
-  return null;
+
+  if (resultado) {
+    mapa[c] = resultado;
+    guardarMapaPacientesLocal(mapa);
+  }
+  return resultado;
 }
 
 export async function guardarFichaNube() {
@@ -520,9 +542,13 @@ export async function cargarFichaNube() {
       fichasArray.push({ id: docData.id, ...d });
       const cedDoc = String(d?.cedula || docData.id.replace(/^(epi|sppat|f008|epicrisis)_/, '')).trim();
       const norm = normalizarPayloadDesdeDatosFicha(cedDoc, d);
-      if (norm && !mapaLocal[norm.cedula]) {
-        mapaLocal[norm.cedula] = norm;
-        cacheActualizado = true;
+      if (norm) {
+        const prev = mapaLocal[norm.cedula];
+        const merged = prev ? combinarCamposNoVacios(prev, norm) : norm;
+        if (!prev || JSON.stringify(prev) !== JSON.stringify(merged)) {
+          mapaLocal[norm.cedula] = merged;
+          cacheActualizado = true;
+        }
       }
     });
     if (cacheActualizado) guardarMapaPacientesLocal(mapaLocal);
