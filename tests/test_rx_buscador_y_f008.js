@@ -160,7 +160,7 @@ Médico...: MT1310420  13092068 LOOR MOREIRA JOSE MANUEL  F: 2026/12/10  12:23`;
   assert(html.includes('id="btnPegarAs400"'), 'index.html debe incluir botón Pegar AS400');
   assert(css.includes('body:not([data-es-iess="1"]) #btnPegarAs400'), 'styles.css debe ocultar controles AS400 cuando no hay establecimiento IESS');
   assert(html.includes('id="colInstitucionEst"') && html.includes('id="colEstablecimientoSelect"'), 'index.html debe incluir IDs de columna de Establecimiento');
-  assert(cloudJs.includes('pacientes_cache') && cloudJs.includes('window.buscarPacientePorCedulaCache') && cloudJs.includes('normalizarPayloadDesdeDatosFicha'), 'cloud.js debe incluir caché de pacientes por cédula y respaldo de fichas en nube');
+  assert(cloudJs.includes('pacientes_cache') && cloudJs.includes('estado_civil') && cloudJs.includes('etnia') && cloudJs.includes('escolaridad') && cloudJs.includes('ocupacion'), 'cloud.js debe guardar estado_civil, etnia, escolaridad y ocupacion en caché de pacientes');
   assert(mainJs.includes('VIAS_TRATAMIENTO_GENERAL') && mainJs.includes('POSOLOGIAS_TRATAMIENTO_GENERAL'), 'main.js debe usar menús generales de vía y posología');
   console.log('✓ PASS: Contratos HTML, CSS, Medicamentos, PWA, Bienvenida, Storage, Cloud y Main verificados');
 

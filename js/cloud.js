@@ -267,6 +267,11 @@ export function recopilarDemograficosPacienteDOM() {
     canton_residencia: g('canton_residencia').toUpperCase(),
     parroquia_residencia: g('parroquia_residencia').toUpperCase(),
     direccion: g('direccion').toUpperCase(),
+    estado_civil: g('estado_civil').toUpperCase(),
+    etnia: g('etnia').toUpperCase(),
+    escolaridad: g('escolaridad').toUpperCase(),
+    estado_nivel_educacion: g('estado_nivel_educacion').toUpperCase(),
+    ocupacion: g('ocupacion').toUpperCase(),
     actualizadoEn: new Date().toISOString()
   };
 }
@@ -275,13 +280,15 @@ export async function guardarPacienteEnCache() {
   const payload = recopilarDemograficosPacienteDOM();
   if (!payload) return false;
 
+  // Omitir campos vacíos para que Epicrisis u otros módulos cortos no borren estado_civil, etnia, ocupación o dirección ya guardados
+  const limpio = Object.fromEntries(Object.entries(payload).filter(([, v]) => v !== ''));
   const mapa = leerMapaPacientesLocal();
-  mapa[payload.cedula] = payload;
+  mapa[payload.cedula] = { ...(mapa[payload.cedula] || {}), ...limpio };
   guardarMapaPacientesLocal(mapa);
 
   if (typeof navigator !== 'undefined' && navigator.onLine) {
     try {
-      await setDoc(doc(db, 'pacientes_cache', payload.cedula), payload, { merge: true });
+      await setDoc(doc(db, 'pacientes_cache', payload.cedula), limpio, { merge: true });
     } catch (_) {}
   }
   return true;
@@ -318,6 +325,11 @@ function normalizarPayloadDesdeDatosFicha(cedula, d = {}) {
     canton_residencia: String(d.canton_residencia || '').trim().toUpperCase(),
     parroquia_residencia: String(d.parroquia_residencia || '').trim().toUpperCase(),
     direccion: String(d.direccion || '').trim().toUpperCase(),
+    estado_civil: String(d.estado_civil || '').trim().toUpperCase(),
+    etnia: String(d.etnia || '').trim().toUpperCase(),
+    escolaridad: String(d.escolaridad || '').trim().toUpperCase(),
+    estado_nivel_educacion: String(d.estado_nivel_educacion || '').trim().toUpperCase(),
+    ocupacion: String(d.ocupacion || '').trim().toUpperCase(),
     actualizadoEn: d.fecha_sincronizacion || d.actualizadoEn || new Date().toISOString()
   };
 }

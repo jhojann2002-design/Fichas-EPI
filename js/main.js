@@ -353,6 +353,11 @@ async function aplicarDatosPacienteAutocompletado(datos, origen = 'AS400') {
     window.sincronizarNombresUnificadosAlCargar?.();
   }
   if (sexo === 'MASCULINO' || sexo === 'FEMENINO') setIfVal('sexo', sexo);
+  if (datos.estado_civil) setIfVal('estado_civil', String(datos.estado_civil).trim().toUpperCase());
+  if (datos.etnia) setIfVal('etnia', String(datos.etnia).trim().toUpperCase());
+  if (datos.escolaridad) setIfVal('escolaridad', String(datos.escolaridad).trim().toUpperCase());
+  if (datos.estado_nivel_educacion) setIfVal('estado_nivel_educacion', String(datos.estado_nivel_educacion).trim().toUpperCase());
+  if (datos.ocupacion) setIfVal('ocupacion', String(datos.ocupacion).trim().toUpperCase());
   setIfVal('fecha_nacimiento', fNac);
   if (tel) setIfVal('telefono', tel);
   if (nac) setIfVal('nacionalidad', nac);
