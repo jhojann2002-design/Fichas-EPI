@@ -50,9 +50,14 @@ async function runSppatTests() {
   assert(!storageJs.includes('tomSelectSppatCie1'), 'storage.js no debe limpiar tomSelectSppatCie1 obsoleto');
 
   [
-    'sppat_diag_principal_txt', 'sppat_diag_principal_cie', 'sppat_diag_tipo_1',
-    'sppat_diag_sec_txt', 'sppat_diag_sec_cie', 'sppat_diag_tipo_2',
-    'sppat_diag_3_txt', 'sppat_diag_3_cie', 'sppat_diag_tipo_3',
+    'sppat_diag_principal_txt', 'sppat_diag_principal_cie',
+    'sppat_diag_sec_txt', 'sppat_diag_sec_cie',
+    'sppat_diag_3_txt', 'sppat_diag_3_cie',
+    'sppat_diag_def1_txt', 'sppat_diag_def1_cie',
+    'sppat_diag_def2_txt', 'sppat_diag_def2_cie',
+    'sppat_diag_def3_txt', 'sppat_diag_def3_cie',
+    'estado_nivel_educacion', 'tipo_empresa_trabajo',
+    'grupo_prioritario', 'especificar_grupo_prioritario',
     'sppat_atencion_tipo', 'sppat_dias_estada',
     'sppat_egreso_vital', 'sppat_egreso_estado', 'sppat_egreso_destino',
     'sppat_egreso_establecimiento', 'sppat_dias_reposo', 'sppat_egreso_obs',
@@ -67,13 +72,14 @@ async function runSppatTests() {
     'sppat_acta_incluir_cabecera',
     'accordionSppat', 'sppat_fecha_accidente', 'sppat_hora_accidente',
     'sppat_recl_incluir_p3_5', 'bloqueReclPuntos3a5', 'sppat_recl_diag_ingreso', 'sppat_recl_diag_egreso',
-    'sppat_tratamiento_rows', 'chipsRxContainer', 'nuevo_rx_estudio', 'sppat_rx_resumen',
+    'sppat_tratamiento_rows', 'sppat_rx_buscador', 'sppat_rx_seleccionados', 'nuevo_rx_estudio', 'sppat_rx_resumen',
     'sppat_epi_diag_principal_txt', 'sppat_epi_med1_primer_nombre',
     'epi_medicos_sugeridos', 'epicrisis_medicos_sugeridos',
     'sppat_medicos_sugeridos', 'sppat_epi_medicos_sugeridos'
   ].forEach(id => {
     assert(html.includes(`id="${id}"`), `HTML debe contener #${id}`);
   });
+  assert(!html.includes('id="chipsRxContainer"'), 'HTML no debe incluir pastillas redundantes #chipsRxContainer');
 
   // Sin códigos numéricos Rx erróneos hardcoded en catálogo base ni HTML
   assert(
@@ -86,11 +92,16 @@ async function runSppatTests() {
   assert(tagSwitchEpi && !/\schecked(?:\s|>|=)/.test(tagSwitchEpi), '#sppat_incluir_epicrisis debe iniciar apagado por defecto');
   assert(mainJs.includes('export function alternarEpicrisisSppat'), 'main.js debe exportar alternarEpicrisisSppat');
 
-  ['sppat_diag_tipo_1', 'sppat_diag_tipo_2', 'sppat_diag_tipo_3'].forEach(selId => {
-    const selChunk = html.slice(html.indexOf(`id="${selId}"`), html.indexOf(`id="${selId}"`) + 240);
-    assert(selChunk.includes('<option value="PRE" selected>'), `${selId} debe iniciar seleccionado en PRE (Presuntivo)`);
+  ['sppat_diag_def1_txt', 'sppat_diag_def2_txt', 'sppat_diag_def3_txt'].forEach(txtId => {
+    assert(html.includes(`id="${txtId}"`), `HTML debe permitir 3 definitivos (#${txtId})`);
   });
   assert(!/id="sppat_veh_asegurado"[^>]*checked/.test(html), '#sppat_veh_asegurado NO debe iniciar marcado por defecto');
+
+  assert.strictEqual(medicosMod.validarFormatoCedulaPaciente('0912345678'), true, 'Cédula provincia 09 debe aceptarse para paciente');
+  assert.strictEqual(medicosMod.validarFormatoCedulaPaciente('0991234567'), true, 'Cédula 09 con 3er dígito 9 debe aceptarse para paciente');
+  assert.strictEqual(medicosMod.validarFormatoCedulaPaciente('2400123456'), true, 'Cédula provincia 24 debe aceptarse');
+  assert.strictEqual(medicosMod.validarFormatoCedulaPaciente('3012345678'), true, 'Cédula exterior 30 debe aceptarse');
+  assert.strictEqual(medicosMod.validarFormatoCedulaPaciente('2512345678'), false, 'Provincia 25 inválida debe rechazarse');
 
   [
     'sppat_epi_evolucion',

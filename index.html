@@ -483,6 +483,38 @@
                 <input type="text" id="ocupacion" class="form-control save-state">
               </div>
 
+              <div class="col-6 col-md-3 mostrar-solo-008-y-sppat">
+                <label for="estado_nivel_educacion">Estado Nivel Educación:</label>
+                <select id="estado_nivel_educacion" class="form-select save-state">
+                  <option value="" selected>Sin especificar</option>
+                  <option value="COMPLETA">COMPLETA</option>
+                  <option value="INCOMPLETA">INCOMPLETA</option>
+                  <option value="EN CURSO">EN CURSO</option>
+                </select>
+              </div>
+              <div class="col-6 col-md-3 mostrar-solo-008-y-sppat">
+                <label for="tipo_empresa_trabajo">Tipo Empresa Trabajo:</label>
+                <input type="text" id="tipo_empresa_trabajo" class="form-control save-state" list="listaTipoEmpresaTrabajo" placeholder="Opcional...">
+                <datalist id="listaTipoEmpresaTrabajo">
+                  <option value="PRIVADA"></option>
+                  <option value="PUBLICA"></option>
+                  <option value="AUTONOMO"></option>
+                  <option value="NO APLICA"></option>
+                </datalist>
+              </div>
+              <div class="col-6 col-md-3 mostrar-solo-008-y-sppat">
+                <label for="grupo_prioritario">Grupo Prioritario:</label>
+                <select id="grupo_prioritario" class="form-select save-state" onchange="window.alternarGrupoPrioritario?.(this.value)">
+                  <option value="" selected>No marcar</option>
+                  <option value="NO">NO</option>
+                  <option value="SI">SI</option>
+                </select>
+              </div>
+              <div class="col-6 col-md-3 mostrar-solo-008-y-sppat" id="colEspecGrupoPrioritario" style="display: none;">
+                <label for="especificar_grupo_prioritario">Especifique Gr. Prioritario:</label>
+                <input type="text" id="especificar_grupo_prioritario" class="form-control save-state" placeholder="Ej: ADULTO MAYOR / EMBARAZADA...">
+              </div>
+
               <div class="col-6 col-md-3 ocultar-en-sppat">
                 <label>Primer Apellido (Madre/Repr.):</label>
                 <input type="text" id="rep_primer_apellido" class="form-control save-state">
@@ -1923,68 +1955,95 @@
                   </div>
                 </div>
 
-                <!-- L & M Diagnósticos CIE-10 008 / 012A -->
+                <!-- L & M Diagnósticos CIE-10 008 / 012A (3 Presuntivos + 3 Definitivos) -->
                 <div class="p-3 p-md-4 sppat-subcard mb-4">
-                  <small class="fw-bold text-uppercase text-primary d-block mb-3" style="font-size: 0.82rem; letter-spacing: 0.04em;">L–M. Diagnósticos CIE-10</small>
-                  <div class="row g-3 mb-3 align-items-end">
-                    <div class="col-12 col-md-7 position-relative">
-                      <label>🔍 Diagnóstico 1:</label>
-                      <input type="text" id="sppat_diag_principal_txt" class="form-control save-state cie10-search-desc" placeholder="Ej: MOTOCICLISTA LESIONADO POR COLISIÓN..." autocomplete="off">
+                  <div class="mb-3">
+                    <small class="fw-bold text-uppercase text-primary d-block mb-2" style="font-size: 0.82rem; letter-spacing: 0.04em;">L. Diagnósticos Presuntivos (hasta 3)</small>
+                    <div class="row g-3 mb-2 align-items-end">
+                      <div class="col-12 col-md-9 position-relative">
+                        <label>🔍 Presuntivo 1:</label>
+                        <input type="text" id="sppat_diag_principal_txt" class="form-control save-state cie10-search-desc" placeholder="Ej: MOTOCICLISTA LESIONADO POR COLISIÓN..." autocomplete="off">
+                      </div>
+                      <div class="col-12 col-md-3 position-relative">
+                        <label>CIE-10:</label>
+                        <input type="text" id="sppat_diag_principal_cie" class="form-control save-state text-uppercase text-center fw-bold cie10-search-code" placeholder="Ej: V23.4" autocomplete="off">
+                      </div>
                     </div>
-                    <div class="col-6 col-md-2 position-relative">
-                      <label>CIE-10:</label>
-                      <input type="text" id="sppat_diag_principal_cie" class="form-control save-state text-uppercase text-center fw-bold cie10-search-code" placeholder="Ej: V23.4" autocomplete="off">
+                    <div class="row g-3 mb-2 align-items-end pt-2 border-top" id="filaSppatDiagPre2" style="display: none; border-color: var(--apple-border) !important;">
+                      <div class="col-12 col-md-8 position-relative">
+                        <label>🔍 Presuntivo 2:</label>
+                        <input type="text" id="sppat_diag_sec_txt" class="form-control save-state cie10-search-desc" placeholder="Ej: FRACTURA DEL MALEOLO EXTERNO..." autocomplete="off">
+                      </div>
+                      <div class="col-9 col-md-3 position-relative">
+                        <label>CIE-10:</label>
+                        <input type="text" id="sppat_diag_sec_cie" class="form-control save-state text-uppercase text-center fw-bold cie10-search-code" placeholder="Ej: S82.6" autocomplete="off">
+                      </div>
+                      <div class="col-3 col-md-1 text-end">
+                        <button type="button" class="btn btn-outline-danger w-100" onclick="window.eliminarFilaDx008?.('sppat', 'pre', 2)" title="Quitar presuntivo 2">🗑️</button>
+                      </div>
                     </div>
-                    <div class="col-6 col-md-3">
-                      <label>Tipo:</label>
-                      <select id="sppat_diag_tipo_1" class="form-select save-state">
-                        <option value="PRE" selected>Presuntivo (L)</option>
-                        <option value="DEF">Definitivo (M)</option>
-                        <option value="AMBOS">Ambos (L y M)</option>
-                      </select>
+                    <div class="row g-3 mb-2 align-items-end pt-2 border-top" id="filaSppatDiag3" style="display: none; border-color: var(--apple-border) !important;">
+                      <div class="col-12 col-md-8 position-relative">
+                        <label>🔍 Presuntivo 3:</label>
+                        <input type="text" id="sppat_diag_3_txt" class="form-control save-state cie10-search-desc" placeholder="Ej: HERIDA DEL CUERO CABELLUDO..." autocomplete="off">
+                      </div>
+                      <div class="col-9 col-md-3 position-relative">
+                        <label>CIE-10:</label>
+                        <input type="text" id="sppat_diag_3_cie" class="form-control save-state text-uppercase text-center fw-bold cie10-search-code" placeholder="Ej: S01.0" autocomplete="off">
+                      </div>
+                      <div class="col-3 col-md-1 text-end">
+                        <button type="button" class="btn btn-outline-danger w-100" onclick="window.eliminarSppatDiag3()" title="Quitar presuntivo 3">🗑️</button>
+                      </div>
                     </div>
-                  </div>
-                  <div class="row g-3 mb-3 align-items-end pt-3 border-top" style="border-color: var(--apple-border) !important;">
-                    <div class="col-12 col-md-7 position-relative">
-                      <label>🔍 Diagnóstico 2:</label>
-                      <input type="text" id="sppat_diag_sec_txt" class="form-control save-state cie10-search-desc" placeholder="Ej: FRACTURA DEL MALEOLO EXTERNO..." autocomplete="off">
-                    </div>
-                    <div class="col-6 col-md-2 position-relative">
-                      <label>CIE-10:</label>
-                      <input type="text" id="sppat_diag_sec_cie" class="form-control save-state text-uppercase text-center fw-bold cie10-search-code" placeholder="Ej: S82.6" autocomplete="off">
-                    </div>
-                    <div class="col-6 col-md-3">
-                      <label>Tipo:</label>
-                      <select id="sppat_diag_tipo_2" class="form-select save-state">
-                        <option value="PRE" selected>Presuntivo (L)</option>
-                        <option value="DEF">Definitivo (M)</option>
-                        <option value="AMBOS">Ambos (L y M)</option>
-                      </select>
-                    </div>
-                  </div>
-                  <div class="row g-3 mb-3 align-items-end pt-3 border-top" id="filaSppatDiag3" style="display: none; border-color: var(--apple-border) !important;">
-                    <div class="col-12 col-md-6 position-relative">
-                      <label>🔍 Diagnóstico 3:</label>
-                      <input type="text" id="sppat_diag_3_txt" class="form-control save-state cie10-search-desc" placeholder="Ej: HERIDA DEL CUERO CABELLUDO..." autocomplete="off">
-                    </div>
-                    <div class="col-5 col-md-2 position-relative">
-                      <label>CIE-10:</label>
-                      <input type="text" id="sppat_diag_3_cie" class="form-control save-state text-uppercase text-center fw-bold cie10-search-code" placeholder="Ej: S01.0" autocomplete="off">
-                    </div>
-                    <div class="col-5 col-md-3">
-                      <label>Tipo:</label>
-                      <select id="sppat_diag_tipo_3" class="form-select save-state">
-                        <option value="PRE" selected>Presuntivo (L)</option>
-                        <option value="DEF">Definitivo (M)</option>
-                        <option value="AMBOS">Ambos (L y M)</option>
-                      </select>
-                    </div>
-                    <div class="col-2 col-md-1 text-end">
-                      <button type="button" class="btn btn-outline-danger w-100" onclick="window.eliminarSppatDiag3()" title="Quitar diagnóstico 3">🗑️</button>
+                    <div class="mt-2" id="contenedorBtnAgregarSppatDiag3">
+                      <button type="button" id="btnAgregarSppatDiag3" class="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-1" onclick="window.agregarSiguienteDx008?.('sppat', 'pre')">➕ Agregar Presuntivo</button>
                     </div>
                   </div>
-                  <div class="mt-2" id="contenedorBtnAgregarSppatDiag3">
-                    <button type="button" id="btnAgregarSppatDiag3" class="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-1" onclick="window.agregarSppatDiag3()">➕ Agregar 3er Diagnóstico</button>
+
+                  <div class="pt-3 border-top" style="border-color: var(--apple-border) !important;">
+                    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+                      <small class="fw-bold text-uppercase text-primary" style="font-size: 0.82rem; letter-spacing: 0.04em;">M. Diagnósticos Definitivos (hasta 3)</small>
+                      <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" style="font-size: 0.74rem;" onclick="window.copiarPresuntivosADefinitivos?.('sppat')">📋 Copiar presuntivos</button>
+                    </div>
+                    <div class="row g-3 mb-2 align-items-end">
+                      <div class="col-12 col-md-9 position-relative">
+                        <label>🔍 Definitivo 1:</label>
+                        <input type="text" id="sppat_diag_def1_txt" class="form-control save-state cie10-search-desc" placeholder="Opcional: diagnóstico definitivo principal..." autocomplete="off">
+                      </div>
+                      <div class="col-12 col-md-3 position-relative">
+                        <label>CIE-10:</label>
+                        <input type="text" id="sppat_diag_def1_cie" class="form-control save-state text-uppercase text-center fw-bold cie10-search-code" placeholder="Ej: S82.6" autocomplete="off">
+                      </div>
+                    </div>
+                    <div class="row g-3 mb-2 align-items-end pt-2 border-top" id="filaSppatDiagDef2" style="display: none; border-color: var(--apple-border) !important;">
+                      <div class="col-12 col-md-8 position-relative">
+                        <label>🔍 Definitivo 2:</label>
+                        <input type="text" id="sppat_diag_def2_txt" class="form-control save-state cie10-search-desc" placeholder="Definitivo 2..." autocomplete="off">
+                      </div>
+                      <div class="col-9 col-md-3 position-relative">
+                        <label>CIE-10:</label>
+                        <input type="text" id="sppat_diag_def2_cie" class="form-control save-state text-uppercase text-center fw-bold cie10-search-code" autocomplete="off">
+                      </div>
+                      <div class="col-3 col-md-1 text-end">
+                        <button type="button" class="btn btn-outline-danger w-100" onclick="window.eliminarFilaDx008?.('sppat', 'def', 2)" title="Quitar definitivo 2">🗑️</button>
+                      </div>
+                    </div>
+                    <div class="row g-3 mb-2 align-items-end pt-2 border-top" id="filaSppatDiagDef3" style="display: none; border-color: var(--apple-border) !important;">
+                      <div class="col-12 col-md-8 position-relative">
+                        <label>🔍 Definitivo 3:</label>
+                        <input type="text" id="sppat_diag_def3_txt" class="form-control save-state cie10-search-desc" placeholder="Definitivo 3..." autocomplete="off">
+                      </div>
+                      <div class="col-9 col-md-3 position-relative">
+                        <label>CIE-10:</label>
+                        <input type="text" id="sppat_diag_def3_cie" class="form-control save-state text-uppercase text-center fw-bold cie10-search-code" autocomplete="off">
+                      </div>
+                      <div class="col-3 col-md-1 text-end">
+                        <button type="button" class="btn btn-outline-danger w-100" onclick="window.eliminarFilaDx008?.('sppat', 'def', 3)" title="Quitar definitivo 3">🗑️</button>
+                      </div>
+                    </div>
+                    <div class="mt-2" id="contenedorBtnAgregarSppatDiagDef">
+                      <button type="button" id="btnAgregarSppatDiagDef" class="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-1" onclick="window.agregarSiguienteDx008?.('sppat', 'def')">➕ Agregar Definitivo</button>
+                    </div>
                   </div>
                 </div>
 
@@ -2226,10 +2285,6 @@
                 <!-- Estudios seleccionados -->
                 <div id="sppat_rx_seleccionados" class="d-flex flex-wrap gap-2 mb-3"></div>
 
-                <!-- Hasta 10 chips rápidos frecuentes -->
-                <div class="mb-2"><small class="text-muted">Frecuentes (toca para agregar o quitar):</small></div>
-                <div id="chipsRxContainer" class="d-flex flex-wrap gap-2 mb-3"></div>
-
                 <!-- Alta rápida manual colapsable -->
                 <details class="p-3 sppat-subcard mb-4" id="detallesNuevoRxSppat">
                   <summary class="fw-semibold text-primary" style="font-size: 0.84rem; cursor: pointer;">➕ ¿No está en la lista? Añadir estudio manual y guardar en la nube</summary>
@@ -2274,16 +2329,16 @@
             </div>
           </div>
 
-          <!-- 4. FORMULARIO 006 — EPICRISIS (Interruptor externo en cabecera) -->
+          <!-- 4. FORMULARIO 006 — EPICRISIS (Interruptor integrado en cabecera; bloqueado si está apagado) -->
           <div class="accordion-item">
-            <h2 class="accordion-header sppat-epi-header-wrap">
-              <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#collapseSppatEpicrisis">
+            <h2 class="accordion-header sppat-epi-header-wrap position-relative">
+              <button class="accordion-button collapsed sppat-epi-btn-integrated sppat-epi-locked" id="btnAccordionSppatEpicrisis" type="button" data-bs-toggle="collapse" data-bs-target="#collapseSppatEpicrisis" style="padding-right: 215px;">
                 <span class="sppat-form-pill">006</span>
                 <span>Epicrisis</span>
               </button>
-              <div class="sppat-epi-ext-switch d-inline-flex align-items-center gap-2" onclick="event.stopPropagation()">
-                <input class="form-check-input save-state" type="checkbox" role="switch" id="sppat_incluir_epicrisis" style="width: 44px; min-width: 44px; margin-right: 6px;" onchange="window.alternarEpicrisisSppat?.(this.checked, true)">
-                <label class="form-check-label fw-bold text-primary mb-0" for="sppat_incluir_epicrisis" id="lblSwitchEpicrisisSppat" style="font-size: 0.84rem; cursor: pointer;">Incluir Epicrisis (No)</label>
+              <div class="sppat-epi-ext-switch form-check form-switch form-switch-sm m-0 d-inline-flex align-items-center gap-2" style="position: absolute; right: 52px; top: 50%; transform: translateY(-50%); z-index: 5; background: transparent; border: none; padding: 0;" onclick="event.stopPropagation()">
+                <input class="form-check-input save-state m-0" type="checkbox" role="switch" id="sppat_incluir_epicrisis" onchange="window.alternarEpicrisisSppat?.(this.checked, true)">
+                <label class="form-check-label fw-bold text-primary mb-0" for="sppat_incluir_epicrisis" id="lblSwitchEpicrisisSppat" style="font-size: 0.8rem; cursor: pointer; white-space: nowrap;">Incluir (No)</label>
               </div>
             </h2>
             <div id="collapseSppatEpicrisis" class="accordion-collapse collapse" data-bs-parent="#accordionSppat">
@@ -2864,8 +2919,6 @@
                   <div id="f008_rx_buscador_menu" class="cie10-autocomplete-menu rx-search-dropdown shadow-lg"></div>
                 </div>
                 <div id="f008_rx_seleccionados" class="d-flex flex-wrap gap-2 mb-3"></div>
-                <div class="mb-2"><small class="text-muted">Frecuentes (toca para agregar o quitar):</small></div>
-                <div id="f008_chips_rx" class="d-flex flex-wrap gap-2 mb-3"></div>
 
                 <details class="p-3 f008-subcard mb-3" id="detallesNuevoRxF008">
                   <summary class="fw-semibold text-primary" style="font-size: 0.84rem; cursor: pointer;">➕ ¿No está en la lista? Añadir estudio manual y guardar en la nube</summary>
@@ -2903,68 +2956,95 @@
             <div id="collapseF008Resolucion" class="accordion-collapse collapse" data-bs-parent="#accordionF008">
               <div class="accordion-body">
 
-                <!-- L & M Diagnósticos CIE-10 -->
+                <!-- L & M Diagnósticos CIE-10 (3 Presuntivos + 3 Definitivos) -->
                 <div class="p-3 p-md-4 f008-subcard mb-4">
-                  <small class="fw-bold text-uppercase text-primary d-block mb-3" style="font-size: 0.82rem; letter-spacing: 0.04em;">L–M. Diagnósticos CIE-10</small>
-                  <div class="row g-3 mb-3 align-items-end">
-                    <div class="col-12 col-md-7 position-relative">
-                      <label>🔍 Diagnóstico 1:</label>
-                      <input type="text" id="f008_diag_principal_txt" class="form-control save-state cie10-search-desc" placeholder="Buscar diagnóstico o código..." autocomplete="off">
+                  <div class="mb-3">
+                    <small class="fw-bold text-uppercase text-primary d-block mb-2" style="font-size: 0.82rem; letter-spacing: 0.04em;">L. Diagnósticos Presuntivos (hasta 3)</small>
+                    <div class="row g-3 mb-2 align-items-end">
+                      <div class="col-12 col-md-9 position-relative">
+                        <label>🔍 Presuntivo 1:</label>
+                        <input type="text" id="f008_diag_principal_txt" class="form-control save-state cie10-search-desc" placeholder="Buscar diagnóstico o código..." autocomplete="off">
+                      </div>
+                      <div class="col-12 col-md-3 position-relative">
+                        <label>CIE-10:</label>
+                        <input type="text" id="f008_diag_principal_cie" class="form-control save-state text-uppercase text-center fw-bold cie10-search-code" placeholder="Ej: R10.4" autocomplete="off">
+                      </div>
                     </div>
-                    <div class="col-6 col-md-2 position-relative">
-                      <label>CIE-10:</label>
-                      <input type="text" id="f008_diag_principal_cie" class="form-control save-state text-uppercase text-center fw-bold cie10-search-code" placeholder="Ej: R10.4" autocomplete="off">
+                    <div class="row g-3 mb-2 align-items-end pt-2 border-top" id="filaF008DiagPre2" style="display: none; border-color: var(--apple-border) !important;">
+                      <div class="col-12 col-md-8 position-relative">
+                        <label>🔍 Presuntivo 2:</label>
+                        <input type="text" id="f008_diag_sec_txt" class="form-control save-state cie10-search-desc" placeholder="Opcional..." autocomplete="off">
+                      </div>
+                      <div class="col-9 col-md-3 position-relative">
+                        <label>CIE-10:</label>
+                        <input type="text" id="f008_diag_sec_cie" class="form-control save-state text-uppercase text-center fw-bold cie10-search-code" autocomplete="off">
+                      </div>
+                      <div class="col-3 col-md-1 text-end">
+                        <button type="button" class="btn btn-outline-danger w-100" onclick="window.eliminarFilaDx008?.('f008', 'pre', 2)" title="Quitar presuntivo 2">🗑️</button>
+                      </div>
                     </div>
-                    <div class="col-6 col-md-3">
-                      <label>Tipo:</label>
-                      <select id="f008_diag_tipo_1" class="form-select save-state">
-                        <option value="PRE" selected>Presuntivo (L)</option>
-                        <option value="DEF">Definitivo (M)</option>
-                        <option value="AMBOS">Ambos (L y M)</option>
-                      </select>
+                    <div class="row g-3 mb-2 align-items-end pt-2 border-top" id="filaF008Diag3" style="display: none; border-color: var(--apple-border) !important;">
+                      <div class="col-12 col-md-8 position-relative">
+                        <label>🔍 Presuntivo 3:</label>
+                        <input type="text" id="f008_diag_3_txt" class="form-control save-state cie10-search-desc" placeholder="Diagnóstico adicional..." autocomplete="off">
+                      </div>
+                      <div class="col-9 col-md-3 position-relative">
+                        <label>CIE-10:</label>
+                        <input type="text" id="f008_diag_3_cie" class="form-control save-state text-uppercase text-center fw-bold cie10-search-code" autocomplete="off">
+                      </div>
+                      <div class="col-3 col-md-1 text-end">
+                        <button type="button" class="btn btn-outline-danger w-100" onclick="window.eliminarF008Diag3()" title="Quitar presuntivo 3">🗑️</button>
+                      </div>
                     </div>
-                  </div>
-                  <div class="row g-3 mb-3 align-items-end pt-3 border-top" style="border-color: var(--apple-border) !important;">
-                    <div class="col-12 col-md-7 position-relative">
-                      <label>🔍 Diagnóstico 2:</label>
-                      <input type="text" id="f008_diag_sec_txt" class="form-control save-state cie10-search-desc" placeholder="Opcional..." autocomplete="off">
-                    </div>
-                    <div class="col-6 col-md-2 position-relative">
-                      <label>CIE-10:</label>
-                      <input type="text" id="f008_diag_sec_cie" class="form-control save-state text-uppercase text-center fw-bold cie10-search-code" autocomplete="off">
-                    </div>
-                    <div class="col-6 col-md-3">
-                      <label>Tipo:</label>
-                      <select id="f008_diag_tipo_2" class="form-select save-state">
-                        <option value="PRE" selected>Presuntivo (L)</option>
-                        <option value="DEF">Definitivo (M)</option>
-                        <option value="AMBOS">Ambos (L y M)</option>
-                      </select>
-                    </div>
-                  </div>
-                  <div class="row g-3 mb-3 align-items-end pt-3 border-top" id="filaF008Diag3" style="display: none; border-color: var(--apple-border) !important;">
-                    <div class="col-12 col-md-6 position-relative">
-                      <label>🔍 Diagnóstico 3:</label>
-                      <input type="text" id="f008_diag_3_txt" class="form-control save-state cie10-search-desc" placeholder="Diagnóstico adicional..." autocomplete="off">
-                    </div>
-                    <div class="col-5 col-md-2 position-relative">
-                      <label>CIE-10:</label>
-                      <input type="text" id="f008_diag_3_cie" class="form-control save-state text-uppercase text-center fw-bold cie10-search-code" autocomplete="off">
-                    </div>
-                    <div class="col-5 col-md-3">
-                      <label>Tipo:</label>
-                      <select id="f008_diag_tipo_3" class="form-select save-state">
-                        <option value="PRE" selected>Presuntivo (L)</option>
-                        <option value="DEF">Definitivo (M)</option>
-                        <option value="AMBOS">Ambos (L y M)</option>
-                      </select>
-                    </div>
-                    <div class="col-2 col-md-1 text-end">
-                      <button type="button" class="btn btn-outline-danger w-100" onclick="window.eliminarF008Diag3()" title="Quitar diagnóstico 3">🗑️</button>
+                    <div class="mt-2" id="contenedorBtnAgregarF008Diag3">
+                      <button type="button" id="btnAgregarF008Diag3" class="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-1" onclick="window.agregarSiguienteDx008?.('f008', 'pre')">➕ Agregar Presuntivo</button>
                     </div>
                   </div>
-                  <div class="mt-2" id="contenedorBtnAgregarF008Diag3">
-                    <button type="button" id="btnAgregarF008Diag3" class="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-1" onclick="window.agregarF008Diag3()">➕ Agregar 3er Diagnóstico</button>
+
+                  <div class="pt-3 border-top" style="border-color: var(--apple-border) !important;">
+                    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+                      <small class="fw-bold text-uppercase text-primary" style="font-size: 0.82rem; letter-spacing: 0.04em;">M. Diagnósticos Definitivos (hasta 3)</small>
+                      <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" style="font-size: 0.74rem;" onclick="window.copiarPresuntivosADefinitivos?.('f008')">📋 Copiar presuntivos</button>
+                    </div>
+                    <div class="row g-3 mb-2 align-items-end">
+                      <div class="col-12 col-md-9 position-relative">
+                        <label>🔍 Definitivo 1:</label>
+                        <input type="text" id="f008_diag_def1_txt" class="form-control save-state cie10-search-desc" placeholder="Opcional: diagnóstico definitivo principal..." autocomplete="off">
+                      </div>
+                      <div class="col-12 col-md-3 position-relative">
+                        <label>CIE-10:</label>
+                        <input type="text" id="f008_diag_def1_cie" class="form-control save-state text-uppercase text-center fw-bold cie10-search-code" autocomplete="off">
+                      </div>
+                    </div>
+                    <div class="row g-3 mb-2 align-items-end pt-2 border-top" id="filaF008DiagDef2" style="display: none; border-color: var(--apple-border) !important;">
+                      <div class="col-12 col-md-8 position-relative">
+                        <label>🔍 Definitivo 2:</label>
+                        <input type="text" id="f008_diag_def2_txt" class="form-control save-state cie10-search-desc" placeholder="Definitivo 2..." autocomplete="off">
+                      </div>
+                      <div class="col-9 col-md-3 position-relative">
+                        <label>CIE-10:</label>
+                        <input type="text" id="f008_diag_def2_cie" class="form-control save-state text-uppercase text-center fw-bold cie10-search-code" autocomplete="off">
+                      </div>
+                      <div class="col-3 col-md-1 text-end">
+                        <button type="button" class="btn btn-outline-danger w-100" onclick="window.eliminarFilaDx008?.('f008', 'def', 2)" title="Quitar definitivo 2">🗑️</button>
+                      </div>
+                    </div>
+                    <div class="row g-3 mb-2 align-items-end pt-2 border-top" id="filaF008DiagDef3" style="display: none; border-color: var(--apple-border) !important;">
+                      <div class="col-12 col-md-8 position-relative">
+                        <label>🔍 Definitivo 3:</label>
+                        <input type="text" id="f008_diag_def3_txt" class="form-control save-state cie10-search-desc" placeholder="Definitivo 3..." autocomplete="off">
+                      </div>
+                      <div class="col-9 col-md-3 position-relative">
+                        <label>CIE-10:</label>
+                        <input type="text" id="f008_diag_def3_cie" class="form-control save-state text-uppercase text-center fw-bold cie10-search-code" autocomplete="off">
+                      </div>
+                      <div class="col-3 col-md-1 text-end">
+                        <button type="button" class="btn btn-outline-danger w-100" onclick="window.eliminarFilaDx008?.('f008', 'def', 3)" title="Quitar definitivo 3">🗑️</button>
+                      </div>
+                    </div>
+                    <div class="mt-2" id="contenedorBtnAgregarF008DiagDef">
+                      <button type="button" id="btnAgregarF008DiagDef" class="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-1" onclick="window.agregarSiguienteDx008?.('f008', 'def')">➕ Agregar Definitivo</button>
+                    </div>
                   </div>
                 </div>
 

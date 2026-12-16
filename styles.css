@@ -375,6 +375,12 @@ input[readonly], select[disabled], input[disabled] {
   overflow: hidden;
   transition: background-color 0.3s ease, border-color 0.3s ease;
 }
+.accordion,
+.accordion-item,
+.accordion-collapse,
+.accordion-body {
+  overflow-anchor: none;
+}
 
 .card-header-custom {
   font-weight: 600;
@@ -532,27 +538,41 @@ select option,
 
 .form-check { display: flex; align-items: center; padding-left: 0; margin-bottom: 12px; }
 
-.form-check-input {
+.form-check-input,
+.form-switch .form-check-input {
   appearance: none !important; -webkit-appearance: none !important;
-  width: 44px; height: 24px;
+  width: 44px; min-width: 44px; height: 24px;
   background-color: var(--apple-switch-bg);
   border-radius: 99px !important;
   position: relative; cursor: pointer; outline: none; border: none;
+  padding: 0;
   transition: background-color 0.3s ease;
   margin-top: 0; margin-right: 12px; margin-left: 0 !important;
   flex-shrink: 0; background-image: none !important;
 }
-.form-check-input::after {
+.form-check-input::after,
+.form-switch .form-check-input::after {
   content: ''; position: absolute; top: 2px; left: 2px;
   width: 20px; height: 20px; background-color: white;
   border-radius: 50% !important; box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
   transition: transform 0.3s cubic-bezier(0.2, 0.85, 0.32, 1.2);
 }
-.form-check-input:checked {
+.form-check-input:checked,
+.form-switch .form-check-input:checked {
   background-color: var(--apple-switch-checked);
   border-color: var(--apple-switch-checked);
 }
-.form-check-input:checked::after { transform: translateX(20px); }
+.form-check-input:checked::after,
+.form-switch .form-check-input:checked::after { transform: translateX(20px); }
+.form-switch.form-switch-sm .form-check-input {
+  width: 36px !important; min-width: 36px; height: 20px;
+}
+.form-switch.form-switch-sm .form-check-input::after {
+  width: 16px; height: 16px;
+}
+.form-switch.form-switch-sm .form-check-input:checked::after {
+  transform: translateX(16px);
+}
 .form-check-input:disabled { opacity: 0.5; cursor: not-allowed; }
 
 input[type="radio"].form-check-input {
@@ -1046,6 +1066,10 @@ body[data-modo="epicrisis"] .ocultar-en-epicrisis {
 }
 
 body:not([data-modo="epicrisis"]) .mostrar-solo-epicrisis {
+  display: none !important;
+}
+
+body:not([data-modo="sppat"]):not([data-modo="f008"]) .mostrar-solo-008-y-sppat {
   display: none !important;
 }
 
@@ -1885,13 +1909,20 @@ body[data-modo="sppat"] .medico-chip-sugerido:hover {
   color: #ffffff !important;
 }
 
-#accordionSppat .accordion-item {
+#accordionSppat .accordion-item,
+#accordionF008 .accordion-item {
   border: 1px solid var(--apple-border) !important;
   border-radius: 18px !important;
   background-color: var(--apple-card) !important;
   margin-bottom: 18px;
   box-shadow: 0 4px 18px rgba(0, 0, 0, 0.03);
   overflow: visible !important;
+}
+
+#accordionSppat .accordion-header,
+#accordionF008 .accordion-header {
+  border-radius: 18px !important;
+  background: transparent !important;
 }
 
 #cardIdentificacion,
@@ -1902,7 +1933,7 @@ body[data-modo="sppat"] .medico-chip-sugerido:hover {
   overflow: visible !important;
 }
 
-/* Mantener esquinas redondeadas limpias en #cardIdentificacion aunque overflow sea visible */
+/* Mantener esquinas redondeadas limpias en #cardIdentificacion, #accordionSppat y #accordionF008 */
 #cardIdentificacion .accordion-header {
   border-radius: 20px !important;
 }
@@ -1916,17 +1947,43 @@ body[data-modo="sppat"] .medico-chip-sugerido:hover {
   border-radius: 0 0 20px 20px !important;
 }
 
-/* Asegurar que menús flotantes (médicos, CIE-10, TomSelect) siempre floten por encima de secciones siguientes */
+#accordionF008 .accordion-button {
+  padding: 18px 22px;
+  font-size: 1.02rem;
+  gap: 12px;
+}
+#accordionF008 .accordion-button.collapsed {
+  border-radius: 18px !important;
+  background: transparent !important;
+  color: var(--apple-text) !important;
+  font-weight: 600;
+}
+#accordionF008 .accordion-button:not(.collapsed) {
+  border-radius: 18px 18px 0 0 !important;
+  font-weight: 600;
+}
+#accordionF008 .accordion-collapse,
+#accordionF008 .accordion-body,
+#accordionSppat .accordion-collapse,
+#accordionSppat .accordion-body {
+  border-radius: 0 0 18px 18px !important;
+}
+#accordionF008 .accordion-body {
+  padding: 22px 24px 26px !important;
+}
+
+/* Asegurar que menús flotantes (médicos, CIE-10, TomSelect, fármacos) siempre floten por encima de secciones siguientes */
 .medicos-autocomplete-menu,
 .cie10-autocomplete-menu,
+.tt-med-autocomplete-menu,
 .ts-dropdown {
   z-index: 1080 !important;
 }
 
-.card:has(.medicos-autocomplete-menu.show, .cie10-autocomplete-menu.show, .rx-search-dropdown.show, .ts-dropdown),
-.accordion-item:has(.medicos-autocomplete-menu.show, .cie10-autocomplete-menu.show, .rx-search-dropdown.show, .ts-dropdown),
-.sppat-subcard:has(.medicos-autocomplete-menu.show, .cie10-autocomplete-menu.show, .rx-search-dropdown.show),
-.f008-subcard:has(.medicos-autocomplete-menu.show, .cie10-autocomplete-menu.show, .rx-search-dropdown.show),
+.card:has(.medicos-autocomplete-menu.show, .cie10-autocomplete-menu.show, .rx-search-dropdown.show, .tt-med-autocomplete-menu.show, .ts-dropdown),
+.accordion-item:has(.medicos-autocomplete-menu.show, .cie10-autocomplete-menu.show, .rx-search-dropdown.show, .tt-med-autocomplete-menu.show, .ts-dropdown),
+.sppat-subcard:has(.medicos-autocomplete-menu.show, .cie10-autocomplete-menu.show, .rx-search-dropdown.show, .tt-med-autocomplete-menu.show),
+.f008-subcard:has(.medicos-autocomplete-menu.show, .cie10-autocomplete-menu.show, .rx-search-dropdown.show, .tt-med-autocomplete-menu.show),
 .apple-card:has(.medicos-autocomplete-menu.show, .cie10-autocomplete-menu.show, .rx-search-dropdown.show) {
   position: relative !important;
   z-index: 1050 !important;
@@ -1966,7 +2023,9 @@ body[data-modo="f008"] {
   background: rgba(111, 66, 193, 0.14);
   color: #6f42c1;
   border: 1px solid rgba(111, 66, 193, 0.3);
-  margin-right: 10px;
+  margin-right: 4px;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 [data-theme="dark"] .f008-form-pill {
@@ -2132,23 +2191,27 @@ body[data-modo="epicrisis"] #optSwitchEpiMobile .icon-wrap-switch {
   padding: 22px 24px 26px !important;
 }
 
-.sppat-epi-header-wrap {
+.sppat-epi-header-wrap .accordion-button {
+  width: 100% !important;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  width: 100%;
-  flex-wrap: wrap;
+  gap: 12px;
 }
 
-.sppat-epi-header-wrap .accordion-button {
-  flex: 1 1 auto;
-  width: auto !important;
+.sppat-epi-btn-integrated.sppat-epi-locked {
+  opacity: 0.85;
+}
+.sppat-epi-btn-integrated::after {
+  margin-left: 2px !important;
+}
+.sppat-epi-btn-integrated.sppat-epi-locked::after {
+  opacity: 0.35;
 }
 
 .sppat-epi-ext-switch {
-  padding: 6px 14px;
-  margin-right: 12px;
+  padding: 4px 12px;
+  margin-left: auto;
+  margin-right: 10px;
   border-radius: 999px;
   background: var(--apple-subcard-bg);
   border: 1px solid var(--apple-border);
@@ -2164,6 +2227,7 @@ body[data-modo="epicrisis"] #optSwitchEpiMobile .icon-wrap-switch {
   color: #ff453a;
   border: 1px solid rgba(255, 69, 58, 0.28);
   letter-spacing: 0.02em;
+  white-space: nowrap;
   flex-shrink: 0;
 }
 

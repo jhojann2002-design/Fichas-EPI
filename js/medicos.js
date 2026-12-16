@@ -117,18 +117,23 @@ export function obtenerInstitucionActiva() {
 }
 
 /**
- * Valida cédula ecuatoriana de 10 dígitos usando provincia, 3er dígito (< 6) y algoritmo Módulo 10.
+ * Valida formato de cédula de paciente ecuatoriano across todas las provincias (01–24 y 30 exterior).
+ * Evita falsos negativos en cédulas reales de provincias (ej. 09...) o series históricas/especiales.
  */
-export function validarCedulaEcuatoriana(cedula = '') {
+export function validarFormatoCedulaPaciente(cedula = '') {
   const c = String(cedula || '').trim();
   if (!/^\d{10}$/.test(c)) return false;
   if (/^(\d)\1{9}$/.test(c) || c === '1234567890' || c === '0123456789') return false;
-
   const prov = Number(c.slice(0, 2));
-  if (!((prov >= 1 && prov <= 24) || prov === 30)) return false;
+  return (prov >= 1 && prov <= 24) || prov === 30;
+}
 
-  const tercer = Number(c[2]);
-  if (tercer < 0 || tercer >= 6) return false;
+/**
+ * Valida cédula ecuatoriana de 10 dígitos usando provincia (01–24 y 30) y algoritmo Módulo 10.
+ */
+export function validarCedulaEcuatoriana(cedula = '') {
+  if (!validarFormatoCedulaPaciente(cedula)) return false;
+  const c = String(cedula || '').trim();
 
   const coefs = [2, 1, 2, 1, 2, 1, 2, 1, 2];
   let suma = 0;

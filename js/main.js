@@ -26,8 +26,10 @@ import {
   desglosarNombreMedicoCompleto,
   obtenerEstablecimientoActivo,
   obtenerInstitucionActiva,
-  validarCedulaEcuatoriana
+  validarCedulaEcuatoriana,
+  validarFormatoCedulaPaciente
 } from './medicos.js';
+import { buscarMedicamentosEmergencia } from './medsEmergencia.js';
 import {
   obtenerCatalogoRxCompleto,
   formatearEstudioRx,
@@ -187,7 +189,7 @@ function setupValidacionCedula() {
           labelCedula.innerText = 'Cédula (Requerida):';
           labelCedula.style.color = 'var(--apple-red)';
         }
-      } else if (val.length !== 10 || !validarCedulaEcuatoriana(val)) {
+      } else if (val.length !== 10 || !validarFormatoCedulaPaciente(val)) {
         cedulaInput.classList.add('input-error');
         if (labelCedula) {
           labelCedula.innerText = 'Cédula (Inválida):';
@@ -330,7 +332,7 @@ document.addEventListener('DOMContentLoaded', () => {
     tablaContactos.addEventListener('mousedown', checkTablaFn); tablaContactos.addEventListener('touchend', checkTablaFn, {passive: false});
   }
 
-  // ACORDEÓN SCROLL (solo cuando el usuario hace clic manual en el botón del acordeón)
+  // ACORDEÓN SCROLL (solo cuando el usuario hace clic manual y el encabezado quedó tapado o fuera de vista)
   let _ultimoClickAcordeonAt = 0;
   const registrarScrollAcordeon = (id) => {
     const container = document.getElementById(id);
@@ -345,10 +347,15 @@ document.addEventListener('DOMContentLoaded', () => {
       if (Date.now() - _ultimoClickAcordeonAt > 1200) return;
       _ultimoClickAcordeonAt = 0;
       const element = e.target.parentElement;
+      const headerEl = element?.querySelector('.accordion-header') || element;
       requestAnimationFrame(() => {
         const header = document.querySelector('.glass-header');
         const headerOffset = header ? header.offsetHeight : 0;
-        const targetY = Math.max(0, window.scrollY + element.getBoundingClientRect().top - headerOffset - 12);
+        const rect = headerEl.getBoundingClientRect();
+        const ocultoArriba = rect.top < headerOffset + 8;
+        const muyAbajo = rect.top > window.innerHeight * 0.65;
+        if (!ocultoArriba && !muyAbajo) return;
+        const targetY = Math.max(0, window.scrollY + rect.top - headerOffset - 12);
         window.scrollTo({ top: targetY, behavior: 'smooth' });
       });
     });
@@ -356,6 +363,16 @@ document.addEventListener('DOMContentLoaded', () => {
   registrarScrollAcordeon('accordionFicha');
   registrarScrollAcordeon('accordionSppat');
   registrarScrollAcordeon('accordionF008');
+
+  // Bloquear apertura de Epicrisis en SPPAT mientras el interruptor esté desactivado
+  const collapseSppatEpi = document.getElementById('collapseSppatEpicrisis');
+  if (collapseSppatEpi) {
+    collapseSppatEpi.addEventListener('show.bs.collapse', (e) => {
+      if (!document.getElementById('sppat_incluir_epicrisis')?.checked) {
+        e.preventDefault();
+      }
+    });
+  }
 
   // EVENTOS SUELTOS DE INPUTS DEPENDIENTES
   const sec5 = document.getElementById('sec5');
@@ -1226,8 +1243,6 @@ function renderizarChipsEnContenedor(contId, targetInputId) {
 }
 
 export function renderizarChipsRx() {
-  renderizarChipsEnContenedor('chipsRxContainer', 'sppat_rx_estudio');
-  renderizarChipsEnContenedor('f008_chips_rx', 'f008_rx_estudio');
   sincronizarChipsRx();
 }
 
@@ -1748,81 +1763,105 @@ export function alternarEmbarazoF008(activo) {
   if (blk) blk.style.display = on ? 'block' : 'none';
 }
 
-export function actualizarVisibilidadF008Diag3() {
+export function alternarGrupoPrioritario(val) {
   if (typeof document === 'undefined') return;
-  const fila = document.getElementById('filaF008Diag3');
-  const contBtn = document.getElementById('contenedorBtnAgregarF008Diag3');
-  const txt3 = (document.getElementById('f008_diag_3_txt')?.value || '').trim();
-  const cie3 = (document.getElementById('f008_diag_3_cie')?.value || '').trim();
-  const visible = Boolean(txt3 || cie3) || fila?.dataset.forzado === '1';
-  if (fila) fila.style.display = visible ? 'flex' : 'none';
-  if (contBtn) contBtn.style.display = visible ? 'none' : 'block';
+  const col = document.getElementById('colEspecGrupoPrioritario');
+  if (col) col.style.display = String(val || '').toUpperCase() === 'SI' ? 'block' : 'none';
 }
 
-export function agregarF008Diag3() {
-  const fila = document.getElementById('filaF008Diag3');
-  if (fila) {
-    fila.dataset.forzado = '1';
-    fila.style.display = 'flex';
+function resolverIdsFilasDx008(modo, tipo) {
+  const esSppat = modo === 'sppat';
+  if (tipo === 'pre') {
+    return {
+      btnContId: esSppat ? 'contenedorBtnAgregarSppatDiag3' : 'contenedorBtnAgregarF008Diag3',
+      filas: [
+        { rowId: esSppat ? 'filaSppatDiagPre2' : 'filaF008DiagPre2', txtId: `${modo}_diag_sec_txt`, cieId: `${modo}_diag_sec_cie` },
+        { rowId: esSppat ? 'filaSppatDiag3' : 'filaF008Diag3', txtId: `${modo}_diag_3_txt`, cieId: `${modo}_diag_3_cie` }
+      ]
+    };
   }
-  const contBtn = document.getElementById('contenedorBtnAgregarF008Diag3');
-  if (contBtn) contBtn.style.display = 'none';
-  document.getElementById('f008_diag_3_txt')?.focus();
+  return {
+    btnContId: esSppat ? 'contenedorBtnAgregarSppatDiagDef' : 'contenedorBtnAgregarF008DiagDef',
+    filas: [
+      { rowId: esSppat ? 'filaSppatDiagDef2' : 'filaF008DiagDef2', txtId: `${modo}_diag_def2_txt`, cieId: `${modo}_diag_def2_cie` },
+      { rowId: esSppat ? 'filaSppatDiagDef3' : 'filaF008DiagDef3', txtId: `${modo}_diag_def3_txt`, cieId: `${modo}_diag_def3_cie` }
+    ]
+  };
 }
 
-export function eliminarF008Diag3() {
-  const fila = document.getElementById('filaF008Diag3');
-  if (fila) fila.dataset.forzado = '';
-  ['f008_diag_3_txt', 'f008_diag_3_cie'].forEach(id => {
-    const el = document.getElementById(id);
-    if (el) el.value = '';
+export function actualizarVisibilidadDx008(modo = 'sppat') {
+  if (typeof document === 'undefined') return;
+  ['pre', 'def'].forEach(tipo => {
+    const cfg = resolverIdsFilasDx008(modo, tipo);
+    let visibles = 0;
+    cfg.filas.forEach(f => {
+      const row = document.getElementById(f.rowId);
+      const t = (document.getElementById(f.txtId)?.value || '').trim();
+      const c = (document.getElementById(f.cieId)?.value || '').trim();
+      const show = Boolean(t || c) || row?.dataset.forzado === '1';
+      if (row) row.style.display = show ? 'flex' : 'none';
+      if (show) visibles++;
+    });
+    const btnCont = document.getElementById(cfg.btnContId);
+    if (btnCont) btnCont.style.display = visibles >= cfg.filas.length ? 'none' : 'block';
   });
-  const sel = document.getElementById('f008_diag_tipo_3');
-  if (sel) sel.value = 'PRE';
-  actualizarVisibilidadF008Diag3();
-  saveFormData('f008');
 }
 
-export function actualizarVisibilidadSppatDiag3() {
-  if (typeof document === 'undefined') return;
-  const fila = document.getElementById('filaSppatDiag3');
-  const contBtn = document.getElementById('contenedorBtnAgregarSppatDiag3');
-  const txt3 = (document.getElementById('sppat_diag_3_txt')?.value || '').trim();
-  const cie3 = (document.getElementById('sppat_diag_3_cie')?.value || '').trim();
-  const visible = Boolean(txt3 || cie3) || fila?.dataset.forzado === '1';
-  if (fila) fila.style.display = visible ? 'flex' : 'none';
-  if (contBtn) contBtn.style.display = visible ? 'none' : 'block';
-}
-
-export function agregarSppatDiag3() {
-  const fila = document.getElementById('filaSppatDiag3');
-  if (fila) {
-    fila.dataset.forzado = '1';
-    fila.style.display = 'flex';
+export function agregarSiguienteDx008(modo = 'sppat', tipo = 'pre') {
+  const cfg = resolverIdsFilasDx008(modo, tipo);
+  for (const f of cfg.filas) {
+    const row = document.getElementById(f.rowId);
+    if (row && row.style.display === 'none') {
+      row.dataset.forzado = '1';
+      row.style.display = 'flex';
+      actualizarVisibilidadDx008(modo);
+      document.getElementById(f.txtId)?.focus();
+      return;
+    }
   }
-  const contBtn = document.getElementById('contenedorBtnAgregarSppatDiag3');
-  if (contBtn) contBtn.style.display = 'none';
-  document.getElementById('sppat_diag_3_txt')?.focus();
 }
 
-export function eliminarSppatDiag3() {
-  const fila = document.getElementById('filaSppatDiag3');
-  if (fila) {
-    delete fila.dataset.forzado;
-    fila.style.display = 'none';
-  }
-  ['sppat_diag_3_txt', 'sppat_diag_3_cie'].forEach(id => {
+export function eliminarFilaDx008(modo = 'sppat', tipo = 'pre', numero = 2) {
+  const cfg = resolverIdsFilasDx008(modo, tipo);
+  const f = cfg.filas[numero - 2];
+  if (!f) return;
+  const row = document.getElementById(f.rowId);
+  if (row) delete row.dataset.forzado;
+  [f.txtId, f.cieId].forEach(id => {
     const el = document.getElementById(id);
     if (el) {
       el.value = '';
       el.dispatchEvent(new Event('change', { bubbles: true }));
     }
   });
-  const tipo3 = document.getElementById('sppat_diag_tipo_3');
-  if (tipo3) tipo3.value = 'PRE';
-  const contBtn = document.getElementById('contenedorBtnAgregarSppatDiag3');
-  if (contBtn) contBtn.style.display = 'block';
+  actualizarVisibilidadDx008(modo);
+  saveFormData(modo);
 }
+
+export function copiarPresuntivosADefinitivos(modo = 'sppat') {
+  const pares = [
+    [`${modo}_diag_principal_txt`, `${modo}_diag_principal_cie`, `${modo}_diag_def1_txt`, `${modo}_diag_def1_cie`],
+    [`${modo}_diag_sec_txt`, `${modo}_diag_sec_cie`, `${modo}_diag_def2_txt`, `${modo}_diag_def2_cie`],
+    [`${modo}_diag_3_txt`, `${modo}_diag_3_cie`, `${modo}_diag_def3_txt`, `${modo}_diag_def3_cie`]
+  ];
+  pares.forEach(([pt, pc, dt, dc]) => {
+    const vTxt = (document.getElementById(pt)?.value || '').trim();
+    const vCie = (document.getElementById(pc)?.value || '').trim();
+    const destT = document.getElementById(dt);
+    const destC = document.getElementById(dc);
+    if (destT) destT.value = vTxt;
+    if (destC) destC.value = vCie;
+  });
+  actualizarVisibilidadDx008(modo);
+  saveFormData(modo);
+}
+
+export function actualizarVisibilidadF008Diag3() { actualizarVisibilidadDx008('f008'); }
+export function agregarF008Diag3() { agregarSiguienteDx008('f008', 'pre'); }
+export function eliminarF008Diag3() { eliminarFilaDx008('f008', 'pre', 3); }
+export function actualizarVisibilidadSppatDiag3() { actualizarVisibilidadDx008('sppat'); }
+export function agregarSppatDiag3() { agregarSiguienteDx008('sppat', 'pre'); }
+export function eliminarSppatDiag3() { eliminarFilaDx008('sppat', 'pre', 3); }
 
 export function inicializarSyncCuadroEvolucionSppat() {
   const txtCuadro = document.getElementById('sppat_epi_cuadro_custom');
@@ -1901,10 +1940,16 @@ export function precargarReclamacionPuntos3a5Desde008() {
   setV('sppat_recl_fecha_egreso', getV('sppat_fecha_egreso'));
   setV('sppat_recl_dias_estada', getV('sppat_dias_estada'));
 
-  const d1 = getV('sppat_diag_principal_txt').toUpperCase();
-  const c1 = getV('sppat_diag_principal_cie').toUpperCase();
-  const d2 = getV('sppat_diag_sec_txt').toUpperCase();
-  const c2 = getV('sppat_diag_sec_cie').toUpperCase();
+  const dIngTxt = getV('sppat_diag_principal_txt').toUpperCase();
+  const cIngCie = getV('sppat_diag_principal_cie').toUpperCase();
+  const dDefTxt = getV('sppat_diag_def1_txt').toUpperCase();
+  const cDefCie = getV('sppat_diag_def1_cie').toUpperCase();
+  const dSecTxt = getV('sppat_diag_sec_txt').toUpperCase();
+  const cSecCie = getV('sppat_diag_sec_cie').toUpperCase();
+  const d1 = dIngTxt || dDefTxt;
+  const c1 = dIngTxt ? cIngCie : cDefCie;
+  const d2 = dDefTxt || dSecTxt || d1;
+  const c2 = dDefTxt ? cDefCie : (dSecTxt ? cSecCie : c1);
   const dx1Str = d1 ? `${c1 ? c1 + ' - ' : ''}${d1}` : '';
   const dx2Str = d2 ? `${c2 ? c2 + ' - ' : ''}${d2}` : dx1Str;
   setV('sppat_recl_diag_ingreso', dx1Str);
@@ -1958,6 +2003,9 @@ export function copiarClinica008AEpicrisisSppat(tipo) {
 export function copiarDx008AEpicrisisSppat() {
   const getV = id => (document.getElementById(id)?.value || '').trim().toUpperCase();
   const raws = [
+    { desc: getV('sppat_diag_def1_txt'), cie: getV('sppat_diag_def1_cie') },
+    { desc: getV('sppat_diag_def2_txt'), cie: getV('sppat_diag_def2_cie') },
+    { desc: getV('sppat_diag_def3_txt'), cie: getV('sppat_diag_def3_cie') },
     { desc: getV('sppat_diag_principal_txt'), cie: getV('sppat_diag_principal_cie') },
     { desc: getV('sppat_diag_sec_txt'), cie: getV('sppat_diag_sec_cie') },
     { desc: getV('sppat_diag_3_txt'), cie: getV('sppat_diag_3_cie') }
@@ -2048,13 +2096,95 @@ function renderizarListaFilasTratamiento(items, opts = {}) {
   if (containerId === 'sppat_tratamiento_rows') _sppatTtRowsData = rowsData;
   cont.innerHTML = '';
 
+function configurarAutocompletadoMedRow(row, modoSave) {
+  const inpMed = row.querySelector('.tt-med');
+  const menu = row.querySelector('.tt-med-autocomplete-menu');
+  if (!inpMed || !menu) return;
+
+  let activeIdx = -1;
+  const cerrar = () => {
+    menu.classList.remove('show');
+    menu.style.display = 'none';
+    activeIdx = -1;
+  };
+
+  const aplicarMed = (item) => {
+    inpMed.value = item.med;
+    const setIfEmpty = (sel, val) => {
+      const el = row.querySelector(sel);
+      if (el && !el.value.trim() && val) el.value = val;
+    };
+    setIfEmpty('.tt-via', item.via);
+    setIfEmpty('.tt-dosis', item.dosis);
+    setIfEmpty('.tt-pos', item.pos);
+    setIfEmpty('.tt-dias', item.dias);
+    cerrar();
+    saveFormData(modoSave);
+  };
+
+  const render = () => {
+    const lista = buscarMedicamentosEmergencia(inpMed.value, 14);
+    if (!lista.length) {
+      cerrar();
+      return;
+    }
+    menu.innerHTML = '';
+    activeIdx = -1;
+    lista.forEach(item => {
+      const div = document.createElement('div');
+      div.className = 'cie10-autocomplete-item';
+      div.innerHTML = `
+        <div class="d-flex justify-content-between align-items-center gap-2">
+          <span class="fw-bold" style="font-size: 0.84rem;">${item.med}</span>
+          <span class="badge rounded-pill" style="font-size: 0.68rem; background: var(--apple-blue-tint); color: var(--apple-blue);">${item.via} · ${item.pos}</span>
+        </div>
+        <div class="text-muted" style="font-size: 0.72rem;">${item.cat} — Sugerido: ${item.dosis} ${item.via} ${item.pos} x ${item.dias}d</div>
+      `;
+      div.addEventListener('mousedown', (e) => {
+        e.preventDefault();
+        aplicarMed(item);
+      });
+      menu.appendChild(div);
+    });
+    menu.style.display = 'block';
+    menu.classList.add('show');
+  };
+
+  inpMed.addEventListener('focus', render);
+  inpMed.addEventListener('input', render);
+  inpMed.addEventListener('blur', () => setTimeout(cerrar, 160));
+  inpMed.addEventListener('keydown', (e) => {
+    const itemsDom = menu.querySelectorAll('.cie10-autocomplete-item');
+    if (menu.style.display !== 'block' || !itemsDom.length) return;
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      activeIdx = (activeIdx + 1) % itemsDom.length;
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      activeIdx = (activeIdx - 1 + itemsDom.length) % itemsDom.length;
+    } else if (e.key === 'Enter' && activeIdx >= 0) {
+      e.preventDefault();
+      itemsDom[activeIdx]?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+      return;
+    } else if (e.key === 'Escape') {
+      cerrar();
+      return;
+    } else {
+      return;
+    }
+    itemsDom.forEach((el, i) => el.classList.toggle('active', i === activeIdx));
+    itemsDom[activeIdx]?.scrollIntoView({ block: 'nearest' });
+  });
+}
+
   rowsData.forEach((it, idx) => {
     const row = document.createElement('div');
     row.className = 'sppat-tt-row';
     row.innerHTML = `
       <div class="row g-1 align-items-center">
-        <div class="col-12 col-md-5">
-          <input type="text" class="form-control form-control-sm tt-med" value="${(it.med || '').replace(/"/g, '&quot;')}" placeholder="${idx + 1}. Medicamento (Ej: KETOROLACO 30MG)">
+        <div class="col-12 col-md-5 position-relative">
+          <input type="text" class="form-control form-control-sm tt-med" value="${(it.med || '').replace(/"/g, '&quot;')}" placeholder="${idx + 1}. Medicamento (Ej: KETOROLACO 30MG)" autocomplete="off">
+          <div class="cie10-autocomplete-menu tt-med-autocomplete-menu shadow-lg"></div>
         </div>
         <div class="col-4 col-md-1">
           <input type="text" class="form-control form-control-sm tt-via text-center" list="listaViasMedSppat" value="${(it.via || '').replace(/"/g, '&quot;')}" placeholder="Vía">
@@ -2073,6 +2203,7 @@ function renderizarListaFilasTratamiento(items, opts = {}) {
         </div>
       </div>
     `;
+    configurarAutocompletadoMedRow(row, modoSave);
     row.querySelectorAll('input').forEach(inp => {
       inp.addEventListener('input', () => saveFormData(modoSave));
     });
@@ -2176,26 +2307,28 @@ export function alternarEpicrisisSppat(activo, manual = false) {
   const avisoOff = document.getElementById('avisoEpicrisisOffSppat');
   const badge = document.getElementById('badgeSppatTipo');
   const lbl = document.getElementById('lblSwitchEpicrisisSppat');
+  const btnHeader = document.getElementById('btnAccordionSppatEpicrisis');
   const on = Boolean(activo);
 
   if (chk) {
     chk.checked = on;
     if (manual) chk.dataset.editadoManual = '1';
   }
+  if (btnHeader) btnHeader.classList.toggle('sppat-epi-locked', !on);
   if (bloque) bloque.style.display = on ? 'block' : 'none';
   if (avisoOff) avisoOff.style.display = on ? 'none' : 'block';
-  if (lbl) lbl.textContent = on ? 'Incluir Epicrisis (Sí)' : 'Incluir Epicrisis (No)';
+  if (lbl) lbl.textContent = on ? 'Incluir (Sí)' : 'Incluir (No)';
   if (badge) {
     badge.textContent = on
       ? 'Expediente SPPAT + Epicrisis (006)'
       : 'Expediente SPPAT (Emergencia)';
   }
-  if (manual && typeof bootstrap !== 'undefined' && bootstrap.Collapse) {
+  if (typeof bootstrap !== 'undefined' && bootstrap.Collapse) {
     const colEl = document.getElementById('collapseSppatEpicrisis');
     if (colEl) {
       const inst = bootstrap.Collapse.getOrCreateInstance(colEl, { toggle: false });
-      if (on) inst.show();
-      else inst.hide();
+      if (!on) inst.hide();
+      else if (manual) inst.show();
     }
   }
 }
@@ -2228,13 +2361,19 @@ function inicializarCie10Sppat() {
     ['sppat_diag_principal_txt', 'sppat_diag_principal_cie'],
     ['sppat_diag_sec_txt', 'sppat_diag_sec_cie'],
     ['sppat_diag_3_txt', 'sppat_diag_3_cie'],
+    ['sppat_diag_def1_txt', 'sppat_diag_def1_cie'],
+    ['sppat_diag_def2_txt', 'sppat_diag_def2_cie'],
+    ['sppat_diag_def3_txt', 'sppat_diag_def3_cie'],
     ['sppat_epi_diag_principal_txt', 'sppat_epi_diag_principal_cie'],
     ['sppat_epi_diag_sec1_txt', 'sppat_epi_diag_sec1_cie'],
     ['sppat_epi_diag_sec2_txt', 'sppat_epi_diag_sec2_cie'],
     ['sppat_epi_causa_ext_txt', 'sppat_epi_causa_ext_cie'],
     ['f008_diag_principal_txt', 'f008_diag_principal_cie'],
     ['f008_diag_sec_txt', 'f008_diag_sec_cie'],
-    ['f008_diag_3_txt', 'f008_diag_3_cie']
+    ['f008_diag_3_txt', 'f008_diag_3_cie'],
+    ['f008_diag_def1_txt', 'f008_diag_def1_cie'],
+    ['f008_diag_def2_txt', 'f008_diag_def2_cie'],
+    ['f008_diag_def3_txt', 'f008_diag_def3_cie']
   ];
   let catalogoPreloadIniciado = false;
   const asegurarCatalogo = () => {
@@ -2569,3 +2708,8 @@ window.convertirTratamientoLibreAFilasSppat = convertirTratamientoLibreAFilasSpp
 window.seleccionarIndicacionAltaSppat = seleccionarIndicacionAltaSppat;
 window.sincronizarEgresoConEpicrisisSppat = sincronizarEgresoConEpicrisisSppat;
 window.alternarEpicrisisSppat = alternarEpicrisisSppat;
+window.alternarGrupoPrioritario = alternarGrupoPrioritario;
+window.actualizarVisibilidadDx008 = actualizarVisibilidadDx008;
+window.agregarSiguienteDx008 = agregarSiguienteDx008;
+window.eliminarFilaDx008 = eliminarFilaDx008;
+window.copiarPresuntivosADefinitivos = copiarPresuntivosADefinitivos;

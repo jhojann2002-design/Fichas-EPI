@@ -1,5 +1,5 @@
 // Service Worker para Fichas EPI - Capacidad Offline y PWA
-const CACHE_NAME = 'fichas-epi-cache-v83';
+const CACHE_NAME = 'fichas-epi-cache-v84';
 
 const STATIC_ASSETS = [
   './',
@@ -38,6 +38,7 @@ const STATIC_ASSETS = [
   './js/driveNube.js',
   './js/medicos.js',
   './js/rxCatalog.js',
+  './js/medsEmergencia.js',
   './js/sppat.js',
   './js/epicrisis.js',
   './js/counter.js',

@@ -78,22 +78,33 @@ async function runTests() {
     'optSwitchF008', 'optSwitchF008Mobile', 'contenedorF008', 'accordionF008',
     'f008_unicodigo', 'f008_aplica_punto_d', 'bloqueF008PuntoD',
     'f008_aplica_embarazo', 'bloqueF008Embarazo',
-    'f008_rx_buscador', 'f008_rx_seleccionados', 'f008_chips_rx',
+    'f008_rx_buscador', 'f008_rx_seleccionados',
     'sppat_rx_buscador', 'sppat_rx_seleccionados',
     'f008_tratamiento_rows', 'btnGenerarF008Bottom',
-    'f008_medicos_sugeridos', 'f008_diag_principal_txt'
+    'f008_medicos_sugeridos', 'f008_diag_principal_txt',
+    'f008_diag_def1_txt', 'f008_diag_def2_txt', 'f008_diag_def3_txt'
   ].forEach(id => {
     assert(html.includes(`id="${id}"`), `index.html debe contener #${id}`);
   });
+  assert(!html.includes('id="chipsRxContainer"'), 'No debe mostrar pastillas frecuentes en 012A');
+  assert(!html.includes('id="f008_chips_rx"'), 'No debe mostrar pastillas frecuentes en Form 008 Sec K');
+
+  const medsMod = await import('../js/medsEmergencia.js');
+  assert(medsMod.MEDICAMENTOS_EMERGENCIA.length >= 25, 'Debe tener >= 25 fármacos frecuentes en emergencias');
+  const medMatch = medsMod.buscarMedicamentosEmergencia('KETOROL');
+  assert(medMatch.some(m => m.med.includes('KETOROLACO') && m.via), 'Buscador de fármacos debe sugerir KETOROLACO con vía y dosis');
 
   assert(css.includes('body[data-modo="f008"]'), 'styles.css debe incluir paleta para modo f008');
   assert(css.includes('.badge-form-mode.badge-f008'), 'styles.css debe incluir badge-f008');
+  assert(css.includes('.form-switch.form-switch-sm'), 'styles.css debe soportar interruptores pequeños sin desfase');
+  assert(css.includes('#accordionF008 .accordion-button.collapsed'), 'styles.css debe redondear desplegables colapsados del 008');
   assert(storageJs.includes("'f008FormData'"), 'storage.js debe usar f008FormData independiente');
   assert(storageJs.includes("startsWith('f008_')"), 'storage.js debe aislar campos f008_');
   assert(cloudJs.includes('(epi|sppat|f008|epicrisis)_'), 'cloud.js debe soportar documentos f008 en Firestore');
   assert(mainJs.includes('export async function descargarSolo008'), 'main.js debe exportar descargarSolo008');
   assert(mainJs.includes('split(/\\s+\\/\\s+|\\n+/)'), 'main.js no debe cortar descripciones CPT con comas');
-  console.log('✓ PASS: Contratos HTML, CSS, Storage, Cloud y Main de Form. 008 y buscador verificados');
+  assert(mainJs.includes('e.preventDefault()'), 'main.js debe bloquear apertura de Epicrisis SPPAT cuando switch está apagado');
+  console.log('✓ PASS: Contratos HTML, CSS, Medicamentos, Storage, Cloud y Main verificados');
 
   // 4. Prueba real con PDF-Lib local generando Form. 008 (2 páginas) en ambos escenarios clínicos
   const { PDFDocument, StandardFonts } = require(path.join(root, 'vendor/pdf-lib.min.js'));
@@ -146,10 +157,12 @@ async function runTests() {
     institucionCorta: 'MSP',
     unicodigo: '13D01',
     establecimiento: 'HOSPITAL VERDI CEVALLOS BALDA',
-    cedula: '1300000001',
+    cedula: '0912345678',
     primerApellido: 'PEREZ',
     primerNombre: 'MARIA',
     sexo: 'FEMENINO',
+    estadoNivelEducacion: 'COMPLETA',
+    tipoEmpresaTrabajo: 'PRIVADA',
     fechaNacimiento: '1999-02-14',
     fechaAtencion: '2026-12-15',
     horaAtencion: '22:40',
@@ -171,17 +184,27 @@ async function runTests() {
     },
     compChecks: [1, 2],
     estudioImagenSolicitado: '76815 - ECOGRAFIA, UTERO GESTANTE',
-    diagnosticoPrincipal: 'ATENCION MATERNA POR TRAUMA EN EL EMBARAZO',
-    ciePrincipal: 'O26.8',
-    diagTipo1: 'DEF',
+    dxPresuntivos: [
+      { desc: 'ATENCION MATERNA POR TRAUMA EN EL EMBARAZO', cie: 'O26.8' },
+      { desc: 'DOLOR ABDOMINAL', cie: 'R10.4' },
+      { desc: 'CONTUSION DE RODILLA', cie: 'S80.0' }
+    ],
+    dxDefinitivos: [
+      { desc: 'ATENCION MATERNA POR TRAUMA EN EL EMBARAZO', cie: 'O26.8' },
+      { desc: 'CONTUSION LEVE', cie: 'S80.1' },
+      { desc: 'CONTROL PRENATAL', cie: 'Z34.8' }
+    ],
     egresoVital: 'VIVO',
     egresoEstado: 'ESTABLE',
-    egresoDestino: 'OBSERVACION'
+    egresoDestino: 'REFERENCIA',
+    egresoEstablecimiento: 'HOSPITAL ESPECIALIDADES PORTOVIEJO',
+    egresoObs: 'PACIENTE ESTABLE REFERIDA PARA VALORACION',
+    diasReposo: '3'
   });
   assert.strictEqual(docObstetrico.getPageCount(), 2, 'Form. 008 obstétrico/trauma debe tener exactamente 2 páginas');
   const bytesObs = await docObstetrico.save();
   assert(bytesObs.length > 50000, 'PDF Form. 008 obstétrico generado debe ser válido');
-  console.log('✓ PASS: Compilación PDF offline de Form. 008 (General + D/J/K) verificada en 2 páginas reales');
+  console.log('✓ PASS: Compilación PDF offline de Form. 008 (General + D/J/K + 3+3 Dx + O) verificada en 2 páginas reales');
 
   console.log('\n--- All Buscador Imagenología & Form. 008 Tests Passed Successfully! ---');
 }

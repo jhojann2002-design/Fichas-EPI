@@ -180,10 +180,7 @@ function resetearCamposBaseEnDOM(modo) {
       sppat_egreso_destino: 'OBSERVACION',
       sppat_epi_cond_vital: 'VIVO',
       sppat_incluir_012a: 'AUTO',
-      sppat_prioridad_012a: 'URGENTE',
-      sppat_diag_tipo_1: 'PRE',
-      sppat_diag_tipo_2: 'PRE',
-      sppat_diag_tipo_3: 'PRE'
+      sppat_prioridad_012a: 'URGENTE'
     };
     Object.entries(defaultsSppat).forEach(([id, val]) => {
       const el = document.getElementById(id);
@@ -204,7 +201,8 @@ function resetearCamposBaseEnDOM(modo) {
     if (indSppat) delete indSppat.dataset.editadoManual;
     window.alternarQuienFirmaSppat?.('PACIENTE');
     window.alternarReclamacionPuntos3a5Sppat?.(false);
-    window.actualizarVisibilidadSppatDiag3?.();
+    window.alternarGrupoPrioritario?.('');
+    window.actualizarVisibilidadDx008?.('sppat');
     window.renderizarChipsRx?.();
     window.restaurarFilasTratamientoSppat?.([], '');
     window.alternarEpicrisisSppat?.(false, false);
@@ -220,10 +218,7 @@ function resetearCamposBaseEnDOM(modo) {
       f008_modo_llegada: 'AMBULATORIO',
       f008_egreso_vital: 'VIVO',
       f008_egreso_estado: 'ESTABLE',
-      f008_egreso_destino: 'ALTA DEFINITIVA',
-      f008_diag_tipo_1: 'PRE',
-      f008_diag_tipo_2: 'PRE',
-      f008_diag_tipo_3: 'PRE'
+      f008_egreso_destino: 'ALTA DEFINITIVA'
     };
     Object.entries(defaultsF008).forEach(([id, val]) => {
       const el = document.getElementById(id);
@@ -235,7 +230,8 @@ function resetearCamposBaseEnDOM(modo) {
     if (chkEmb) chkEmb.checked = false;
     window.alternarPuntoDF008?.(false);
     window.alternarEmbarazoF008?.(false);
-    window.actualizarVisibilidadF008Diag3?.();
+    window.alternarGrupoPrioritario?.('');
+    window.actualizarVisibilidadDx008?.('f008');
     window.renderizarChipsRx?.();
     window.restaurarFilasTratamientoF008?.([], '');
   } else if (modo === 'epicrisis') {
@@ -564,7 +560,8 @@ export function loadFormData(modoExplicito = null, desdeCambioModo = false) {
       const quienFirma = data.sppat_quien_firma || (data.sppat_acom_nombre ? 'REPRESENTANTE' : 'PACIENTE');
       window.alternarQuienFirmaSppat?.(quienFirma);
       window.alternarReclamacionPuntos3a5Sppat?.(Boolean(data.sppat_recl_incluir_p3_5));
-      window.actualizarVisibilidadSppatDiag3?.();
+      window.alternarGrupoPrioritario?.(data.grupo_prioritario || '');
+      window.actualizarVisibilidadDx008?.('sppat');
       window.restaurarFilasTratamientoSppat?.(data.sppat_tratamiento_rows, data.sppat_tratamiento);
       window.renderizarChipsRx?.();
       const chkEpi = document.getElementById('sppat_incluir_epicrisis');
@@ -579,7 +576,8 @@ export function loadFormData(modoExplicito = null, desdeCambioModo = false) {
       if (f008Uni && !f008Uni.value) f008Uni.value = '13D01';
       window.alternarPuntoDF008?.(Boolean(data.f008_aplica_punto_d));
       window.alternarEmbarazoF008?.(Boolean(data.f008_aplica_embarazo));
-      window.actualizarVisibilidadF008Diag3?.();
+      window.alternarGrupoPrioritario?.(data.grupo_prioritario || '');
+      window.actualizarVisibilidadDx008?.('f008');
       window.restaurarFilasTratamientoF008?.(data.f008_tratamiento_rows, data.f008_tratamiento);
       window.renderizarChipsRx?.();
       window.sincronizarMedicosPorEstablecimientoActual?.();

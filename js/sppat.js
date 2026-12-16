@@ -256,6 +256,8 @@ export const BOXES_SPPAT = {
     especGrupo: [413.6, 608.5, 159.8, 11.5],
     etnia: [20.8, 587.0, 116.6, 10.7],
     educacion: [439.8, 587.0, 133.7, 10.7],
+    estadoEducacion: [21.0, 547.9, 127.0, 17.3],
+    tipoEmpresaTrabajo: [150.0, 547.9, 127.0, 17.3],
     ocupacion: [278.5, 547.9, 142.6, 17.3],
     chkSegIessG: [421.7, 547.4, 26.4, 18.5],
     chkSegIessC: [447.8, 547.1, 24.5, 19.7],
@@ -447,21 +449,21 @@ export const BOXES_SPPAT = {
       pos: [421.9, 92.6],
       dias: [515.8, 58.0]
     },
-    // O. Condición al Egreso de Emergencia
-    chkEgrVivo: [69.5, 316.0, 19.0, 8.0],
-    chkEgrEstable: [146.5, 316.0, 17.5, 8.0],
-    chkEgrInestable: [250.5, 316.0, 17.5, 8.0],
-    chkEgrFallecido: [335.5, 316.0, 17.5, 8.0],
-    chkEgrAlta: [422.5, 316.0, 16.5, 8.0],
-    chkEgrConsulta: [498.5, 316.0, 16.5, 8.0],
-    chkEgrObservacion: [557.5, 316.0, 16.5, 8.0],
-    chkEgrHospitalizacion: [69.5, 307.0, 19.0, 8.0],
-    chkEgrReferencia: [146.5, 307.0, 17.5, 8.0],
-    chkEgrRefInversa: [250.5, 307.0, 17.5, 8.0],
-    chkEgrDerivacion: [335.5, 307.0, 17.5, 8.0],
-    egrEstablecimiento: [422.5, 307.0, 151.0, 8.0],
-    egrObs: [86.0, 291.5, 412.0, 13.5],
-    egrDiasReposo: [500.0, 290.5, 74.0, 9.2],
+    // O. Condición al Egreso de Emergencia (medido sobre plantilla oficial)
+    chkEgrVivo: [88.5, 314.5, 16.5, 9.5],
+    chkEgrEstable: [165.5, 314.5, 17.5, 9.5],
+    chkEgrInestable: [242.5, 314.5, 17.5, 9.5],
+    chkEgrFallecido: [319.5, 314.5, 17.5, 9.5],
+    chkEgrAlta: [387.5, 314.5, 17.5, 9.5],
+    chkEgrConsulta: [455.5, 314.5, 17.5, 9.5],
+    chkEgrObservacion: [549.5, 314.5, 24.5, 9.5],
+    chkEgrHospitalizacion: [88.5, 304.5, 16.5, 9.5],
+    chkEgrReferencia: [165.5, 304.5, 17.5, 9.5],
+    chkEgrRefInversa: [242.5, 304.5, 17.5, 9.5],
+    chkEgrDerivacion: [319.5, 304.5, 17.5, 9.5],
+    egrEstablecimiento: [413.0, 304.5, 161.0, 9.5],
+    egrObs: [97.0, 287.0, 434.5, 17.0],
+    egrDiasReposo: [532.0, 287.0, 42.0, 9.5],
     // P. Profesional Responsable
     respFecha: [21.1, 258.8, 66.5, 7.6],
     respHora: [88.8, 258.8, 50.0, 7.6],
@@ -963,6 +965,10 @@ function leerBaseClinica008(prefix = 'sppat', opts = {}) {
     nacionalidad: up(getVal('nacionalidad') || 'ECUATORIANA'),
     etnia: up(getVal('etnia')),
     nivelEducacion: up(getVal('escolaridad')),
+    estadoNivelEducacion: up(getVal('estado_nivel_educacion')),
+    tipoEmpresaTrabajo: up(getVal('tipo_empresa_trabajo')),
+    grupoPrioritario: up(getVal('grupo_prioritario')),
+    especGrupoPrioritario: up(getVal('especificar_grupo_prioritario')),
     ocupacion: up(getVal('ocupacion')),
     seguroSalud: up(getVal(`${p}seguro`)),
     telefono: getVal('telefono').trim(),
@@ -1001,6 +1007,16 @@ function leerBaseClinica008(prefix = 'sppat', opts = {}) {
     diagnosticoTercero: up(getVal(`${p}diag_3_txt`)),
     cieTercero: up(getVal(`${p}diag_3_cie`)),
     diagTipo3: up(getVal(`${p}diag_tipo_3`) || 'PRE'),
+    dxPresuntivos: [
+      { desc: up(getVal(`${p}diag_principal_txt`)), cie: up(getVal(`${p}diag_principal_cie`)) },
+      { desc: up(getVal(`${p}diag_sec_txt`)), cie: up(getVal(`${p}diag_sec_cie`)) },
+      { desc: up(getVal(`${p}diag_3_txt`)), cie: up(getVal(`${p}diag_3_cie`)) }
+    ].filter(x => x.desc || x.cie),
+    dxDefinitivos: [
+      { desc: up(getVal(`${p}diag_def1_txt`)), cie: up(getVal(`${p}diag_def1_cie`)) },
+      { desc: up(getVal(`${p}diag_def2_txt`)), cie: up(getVal(`${p}diag_def2_cie`)) },
+      { desc: up(getVal(`${p}diag_def3_txt`)), cie: up(getVal(`${p}diag_def3_cie`)) }
+    ].filter(x => x.desc || x.cie),
     egresoVital: up(getVal(`${p}egreso_vital`) || 'VIVO'),
     egresoEstado: up(getVal(`${p}egreso_estado`) || 'ESTABLE'),
     egresoDestino: up(getVal(`${p}egreso_destino`) || 'OBSERVACION'),
@@ -1276,6 +1292,10 @@ export function recopilarDatosSppat() {
     nacionalidad: up(getVal('nacionalidad') || 'ECUATORIANA'),
     etnia: up(getVal('etnia')),
     nivelEducacion: up(getVal('escolaridad')),
+    estadoNivelEducacion: up(getVal('estado_nivel_educacion')),
+    tipoEmpresaTrabajo: up(getVal('tipo_empresa_trabajo')),
+    grupoPrioritario: up(getVal('grupo_prioritario')),
+    especGrupoPrioritario: up(getVal('especificar_grupo_prioritario')),
     ocupacion: up(getVal('ocupacion')),
     seguroSalud: up(getVal('sppat_seguro')),
     telefono: getVal('telefono').trim(),
@@ -1364,7 +1384,7 @@ export function recopilarDatosSppat() {
     tratamiento,
     tratamientoItems,
 
-    // Diagnósticos 1, 2, 3 (por defecto Presuntivo PRE para evitar duplicación innecesaria)
+    // Diagnósticos 008: 3 Presuntivos (L) y 3 Definitivos (M)
     diagnosticoPrincipal: up(getVal('sppat_diag_principal_txt')),
     ciePrincipal: up(getVal('sppat_diag_principal_cie')),
     diagTipo1: up(getVal('sppat_diag_tipo_1') || 'PRE'),
@@ -1374,6 +1394,16 @@ export function recopilarDatosSppat() {
     diagnosticoTercero: up(getVal('sppat_diag_3_txt')),
     cieTercero: up(getVal('sppat_diag_3_cie')),
     diagTipo3: up(getVal('sppat_diag_tipo_3') || 'PRE'),
+    dxPresuntivos: [
+      { desc: up(getVal('sppat_diag_principal_txt')), cie: up(getVal('sppat_diag_principal_cie')) },
+      { desc: up(getVal('sppat_diag_sec_txt')), cie: up(getVal('sppat_diag_sec_cie')) },
+      { desc: up(getVal('sppat_diag_3_txt')), cie: up(getVal('sppat_diag_3_cie')) }
+    ].filter(x => x.desc || x.cie),
+    dxDefinitivos: [
+      { desc: up(getVal('sppat_diag_def1_txt')), cie: up(getVal('sppat_diag_def1_cie')) },
+      { desc: up(getVal('sppat_diag_def2_txt')), cie: up(getVal('sppat_diag_def2_cie')) },
+      { desc: up(getVal('sppat_diag_def3_txt')), cie: up(getVal('sppat_diag_def3_cie')) }
+    ].filter(x => x.desc || x.cie),
 
     // Egreso 008-O
     egresoVital: up(getVal('sppat_egreso_vital') || 'VIVO'),
@@ -1669,10 +1699,11 @@ function estamparReclamacion(page, d, fontBold) {
       drawBoxText(page, fontBold, estadaRecl, B.diasEstada, { fontSize: 7.0 });
     }
 
-    const diag008IngStr = d.diagnosticoPrincipal ? `${d.ciePrincipal ? d.ciePrincipal + ' - ' : ''}${d.diagnosticoPrincipal}` : '';
-    const cEg = d.cieSecundario || d.ciePrincipal;
-    const dEg = d.diagnosticoSecundario || d.diagnosticoPrincipal;
-    const diag008EgStr = dEg ? `${cEg ? cEg + ' - ' : ''}${dEg}` : '';
+    const dxRes = resolverDx008PorTipo(d);
+    const firstIng = dxRes.presuntivos[0] || dxRes.definitivos[0];
+    const firstEg = dxRes.definitivos[0] || dxRes.presuntivos[1] || dxRes.presuntivos[0];
+    const diag008IngStr = firstIng ? `${firstIng.cie ? firstIng.cie + ' - ' : ''}${firstIng.desc || ''}` : '';
+    const diag008EgStr = firstEg ? `${firstEg.cie ? firstEg.cie + ' - ' : ''}${firstEg.desc || ''}` : '';
 
     const diagIngStr = d.reclDiagIngreso || diag008IngStr;
     const diagEgStr = d.reclDiagEgreso || diag008EgStr;
@@ -1720,6 +1751,46 @@ function estamparReclamacion(page, d, fontBold) {
     drawBoxText(page, fontBold, d.reclDeclAutorizado, B.declAutorizado, { fontSize: 7.0, align: 'left' });
     drawBoxText(page, fontBold, d.reclDeclFecha, B.declFecha, { fontSize: 7.0 });
   }
+}
+
+function resolverDx008PorTipo(d = {}) {
+  const tieneNuevos = Array.isArray(d.dxPresuntivos) || Array.isArray(d.dxDefinitivos);
+  if (tieneNuevos) {
+    return {
+      presuntivos: (d.dxPresuntivos || []).filter(dg => dg && (dg.desc || dg.cie)).slice(0, 3),
+      definitivos: (d.dxDefinitivos || []).filter(dg => dg && (dg.desc || dg.cie)).slice(0, 3)
+    };
+  }
+  const diags = [
+    { desc: d.diagnosticoPrincipal, cie: d.ciePrincipal, tipo: up(d.diagTipo1 || 'PRE') },
+    { desc: d.diagnosticoSecundario, cie: d.cieSecundario, tipo: up(d.diagTipo2 || 'PRE') },
+    { desc: d.diagnosticoTercero, cie: d.cieTercero, tipo: up(d.diagTipo3 || 'PRE') }
+  ].filter(dg => dg.desc || dg.cie);
+  return {
+    presuntivos: diags.filter(dg => dg.tipo === 'PRE' || dg.tipo === 'AMBOS').slice(0, 3),
+    definitivos: diags.filter(dg => dg.tipo === 'DEF' || dg.tipo === 'AMBOS').slice(0, 3)
+  };
+}
+
+function resolverDxListPara012a(d = {}) {
+  const tieneNuevos = Array.isArray(d.dxPresuntivos) || Array.isArray(d.dxDefinitivos);
+  if (!tieneNuevos) {
+    return [
+      { desc: d.diagnosticoPrincipal, cie: d.ciePrincipal, tipo: up(d.diagTipo1 || 'PRE') },
+      { desc: d.diagnosticoSecundario, cie: d.cieSecundario, tipo: up(d.diagTipo2 || 'PRE') },
+      { desc: d.diagnosticoTercero, cie: d.cieTercero, tipo: up(d.diagTipo3 || 'PRE') }
+    ].filter(r => r.desc || r.cie);
+  }
+  const mapa = new Map();
+  const clave = r => `${up(r.cie)}|${up(r.desc)}`;
+  (d.dxPresuntivos || []).filter(r => r && (r.desc || r.cie)).forEach(r => {
+    mapa.set(clave(r), { desc: up(r.desc), cie: up(r.cie), tipo: 'PRE' });
+  });
+  (d.dxDefinitivos || []).filter(r => r && (r.desc || r.cie)).forEach(r => {
+    const k = clave(r);
+    mapa.set(k, { desc: up(r.desc), cie: up(r.cie), tipo: mapa.has(k) ? 'AMBOS' : 'DEF' });
+  });
+  return Array.from(mapa.values());
 }
 
 function estamparForm008(page1, page2, d, fontBold) {
@@ -1777,10 +1848,17 @@ function estamparForm008(page1, page2, d, fontBold) {
   drawCheckX(page1, fontBold, B1.chkEdadD, d.condicionEdad === 'D');
   drawCheckX(page1, fontBold, B1.chkEdadM, d.condicionEdad === 'M');
   drawCheckX(page1, fontBold, B1.chkEdadA, d.condicionEdad === 'A');
-  drawCheckX(page1, fontBold, B1.chkGrupoNo, true);
+  const gp = up(d.grupoPrioritario || '');
+  drawCheckX(page1, fontBold, B1.chkGrupoSi, gp === 'SI');
+  drawCheckX(page1, fontBold, B1.chkGrupoNo, gp === 'NO');
+  if (gp === 'SI' && d.especGrupoPrioritario) {
+    drawBoxText(page1, fontBold, d.especGrupoPrioritario, B1.especGrupo, { fontSize: 6.2 });
+  }
 
   drawBoxText(page1, fontBold, d.etnia, B1.etnia, { fontSize: 6.5 });
   drawBoxText(page1, fontBold, d.nivelEducacion, B1.educacion, { fontSize: 6.5 });
+  drawBoxText(page1, fontBold, d.estadoNivelEducacion, B1.estadoEducacion, { fontSize: 6.2 });
+  drawBoxText(page1, fontBold, d.tipoEmpresaTrabajo, B1.tipoEmpresaTrabajo, { fontSize: 6.2 });
   drawBoxText(page1, fontBold, d.ocupacion, B1.ocupacion, { fontSize: 6.5 });
 
   drawCheckX(page1, fontBold, B1.chkSegIessG, esIessG);
@@ -1963,15 +2041,8 @@ function estamparForm008(page1, page2, d, fontBold) {
     }
   }
 
-  // L & M Diagnósticos compactados en orden independiente (desde fila 1 sin huecos)
-  const diags = [
-    { desc: d.diagnosticoPrincipal, cie: d.ciePrincipal, tipo: up(d.diagTipo1 || 'PRE') },
-    { desc: d.diagnosticoSecundario, cie: d.cieSecundario, tipo: up(d.diagTipo2 || 'PRE') },
-    { desc: d.diagnosticoTercero, cie: d.cieTercero, tipo: up(d.diagTipo3 || 'PRE') }
-  ].filter(dg => dg.desc || dg.cie);
-
-  const presuntivos = diags.filter(dg => dg.tipo === 'PRE' || dg.tipo === 'AMBOS').slice(0, 3);
-  const definitivos = diags.filter(dg => dg.tipo === 'DEF' || dg.tipo === 'AMBOS').slice(0, 3);
+  // L & M Diagnósticos (hasta 3 Presuntivos y hasta 3 Definitivos, con retrocompatibilidad)
+  const { presuntivos, definitivos } = resolverDx008PorTipo(d);
 
   const presSlots = [
     { b: B2.dxPres1, c: B2.dxPresCie1 },
@@ -2088,11 +2159,7 @@ function estamparForm012A(page, d, fontBold) {
     multiline: true, align: 'left', fontSize: 7.6, minSize: 4.8, topAlign: true, padY: 2.0
   });
 
-  const dxList = [
-    { desc: d.diagnosticoPrincipal, cie: d.ciePrincipal, tipo: up(d.diagTipo1 || 'PRE') },
-    { desc: d.diagnosticoSecundario, cie: d.cieSecundario, tipo: up(d.diagTipo2 || 'PRE') },
-    { desc: d.diagnosticoTercero, cie: d.cieTercero, tipo: up(d.diagTipo3 || 'PRE') }
-  ].filter(r => r.desc || r.cie);
+  const dxList = resolverDxListPara012a(d);
 
   const dxSlots = [
     { b: B.dx1, c: B.dxCie1, p: B.chkPre1, df: B.chkDef1 },
