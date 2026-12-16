@@ -164,10 +164,14 @@ function crearBotonModoGrinch() {
   const btn = document.createElement('button');
   btn.id = 'btnModoGrinch';
   btn.type = 'button';
-  btn.className = 'btn-grinch-toggle';
+  btn.className = 'btn-grinch-toggle d-none d-md-inline-flex';
 
   const grinchSvg = `<svg width="20" height="20" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="17" r="11" fill="#52b788" stroke="#1b4332" stroke-width="1.4"/><path d="M9 10 C12 4, 21 3, 25 9 Z" fill="#d32f2f"/><rect x="8" y="8.5" width="17" height="3.5" rx="1.7" fill="#ffffff"/><circle cx="25.5" cy="8.5" r="2.2" fill="#ffffff"/><path d="M10 14 L14 15.5 M22 14 L18 15.5" stroke="#1b4332" stroke-width="1.6" stroke-linecap="round"/><circle cx="12.2" cy="16.8" r="1.6" fill="#ffd60a"/><circle cx="19.8" cy="16.8" r="1.6" fill="#ffd60a"/><path d="M11 21.5 Q16 25 21 21.5" fill="none" stroke="#1b4332" stroke-width="1.6" stroke-linecap="round"/></svg>`;
   const treeSvg = `<svg width="20" height="20" viewBox="0 0 32 32" aria-hidden="true"><polygon points="16,3 9,13 13,13 7,21 12,21 6,27 26,27 20,21 25,21 19,13 23,13" fill="#2d6a4f" stroke="#1b4332" stroke-width="1.2" stroke-linejoin="round"/><rect x="14" y="27" width="4" height="3.5" rx="0.8" fill="#7f4f24"/><polygon points="16,1.5 17,3.5 19,3.8 17.5,5.2 17.9,7.2 16,6.2 14.1,7.2 14.5,5.2 13,3.8 15,3.5" fill="#ffd60a"/><circle cx="15" cy="15" r="1.3" fill="#e63946"/><circle cx="19" cy="20" r="1.3" fill="#ffd60a"/><circle cx="12" cy="24" r="1.3" fill="#e63946"/></svg>`;
+
+  const btnMenu = document.getElementById('btnModoGrinchMenu');
+  const iconMenu = document.getElementById('iconGrinchMenu');
+  const txtMenu = document.getElementById('txtGrinchMenu');
 
   const aplicarEstado = (grinchActivo) => {
     document.body.classList.toggle('modo-grinch', grinchActivo);
@@ -177,6 +181,11 @@ function crearBotonModoGrinch() {
       ? 'Modo Grinch activo (vista clásica sin nieve). Clic para reactivar Navidad'
       : 'Modo Grinch: apagar nieve y adornos';
     btn.setAttribute('aria-label', btn.title);
+    if (btnMenu) {
+      btnMenu.classList.toggle('active', grinchActivo);
+      if (iconMenu) iconMenu.innerHTML = grinchActivo ? grinchSvg : treeSvg;
+      if (txtMenu) txtMenu.textContent = grinchActivo ? 'Modo Grinch (Sin nieve)' : 'Modo Navidad (Activo)';
+    }
     try {
       localStorage.setItem('modoGrinch', grinchActivo ? '1' : '0');
     } catch (_) {}
@@ -191,9 +200,11 @@ function crearBotonModoGrinch() {
   } catch (_) {}
   aplicarEstado(inicial);
 
-  btn.addEventListener('click', () => {
+  const toggleGrinch = () => {
     aplicarEstado(!document.body.classList.contains('modo-grinch'));
-  });
+  };
+  btn.addEventListener('click', toggleGrinch);
+  if (btnMenu) btnMenu.addEventListener('click', toggleGrinch);
 
   themeBtn.insertAdjacentElement('afterend', btn);
 }

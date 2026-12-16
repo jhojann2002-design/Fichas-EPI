@@ -14,6 +14,8 @@
   <link rel="stylesheet" href="styles.css?v=4.3">
   <!-- NAVIDAD DICIEMBRE: QUITAR ESTA LÍNEA EN ENERO -->
   <link rel="stylesheet" href="navidad/navidad.css?v=1.0">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="apple-touch-icon" href="icon-192.png">
   <link rel="manifest" href="manifest.json">
   <meta name="theme-color" content="#0071e3">
   
@@ -124,8 +126,8 @@
       <svg id="sunIcon" xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display: none;"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg>
     </button>
 
-    <!-- Mi Nube (Archivos e Impresión entre celular y PC) -->
-    <button type="button" id="btnMiNubeHeader" class="btn-mi-nube d-flex align-items-center gap-1" onclick="window.abrirMiNubeDrive?.()" title="Mi Nube: subir e imprimir archivos entre celular y PC">
+    <!-- Mi Nube (Archivos e Impresión entre celular y PC) - Oculto en barra móvil, disponible en hamburguesa -->
+    <button type="button" id="btnMiNubeHeader" class="btn-mi-nube d-none d-md-flex align-items-center gap-1" onclick="window.abrirMiNubeDrive?.()" title="Mi Nube: subir e imprimir archivos entre celular y PC">
       <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"></path></svg>
       <span class="d-none d-lg-inline">Mi Nube</span>
     </button>
@@ -171,6 +173,12 @@
     <button type="button" id="btnMiNubeMenu" class="btn-apple w-100" style="background-color: var(--apple-input-bg); color: var(--apple-text); border: 1px solid var(--apple-border); display: flex; align-items: center; justify-content: center; gap: 8px; padding: 12px 14px; font-weight: 500; box-shadow: none; white-space: nowrap;" onclick="window.abrirMiNubeDrive?.()">
       <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"></path></svg>
       <span>Mi Nube (Drive)</span>
+    </button>
+
+    <!-- Botón Modo Navidad / Grinch (Solo visible en menú móvil; en PC vive en la barra superior) -->
+    <button type="button" id="btnModoGrinchMenu" class="btn-apple w-100 d-flex d-md-none" style="background-color: var(--apple-input-bg); color: var(--apple-text); border: 1px solid var(--apple-border); align-items: center; justify-content: center; gap: 8px; padding: 12px 14px; font-weight: 500; box-shadow: none; white-space: nowrap;">
+      <span id="iconGrinchMenu" class="d-inline-flex align-items-center"></span>
+      <span id="txtGrinchMenu">Modo Navidad</span>
     </button>
 
     <!-- Botón Instalar App (PWA) -->
@@ -298,40 +306,34 @@
 
   <form id="epiForm">
     <!-- SECCIÓN ESTABLECIMIENTO DE SALUD / UNIDAD NOTIFICADORA -->
-    <div class="card" id="cardEstablecimiento">
-      <div class="card-header-custom d-flex align-items-center justify-content-between flex-wrap gap-2" id="tituloUnidadCard">
+    <div class="card card-establecimiento-compacta" id="cardEstablecimiento">
+      <div class="card-header-custom d-flex align-items-center justify-content-between flex-wrap gap-2 py-2" id="tituloUnidadCard">
         <div class="d-flex align-items-center gap-2">
           <span class="badge bg-primary text-white rounded-circle p-1 badge-seccion-letra" id="badgeSeccionA" style="width: 22px; height: 22px; display: none; align-items: center; justify-content: center; font-size: 0.75rem;">A</span>
-          <svg class="me-1" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"></path><path d="M5 21V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16"></path><path d="M9 21v-4a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v4"></path><path d="M10 9h4"></path><path d="M12 7v4"></path></svg>
-          <span id="txtTituloUnidadCard" class="fw-bold">Unidad Notificadora</span>
+          <svg class="me-1" xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"></path><path d="M5 21V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16"></path><path d="M9 21v-4a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v4"></path><path d="M10 9h4"></path><path d="M12 7v4"></path></svg>
+          <span id="txtTituloUnidadCard" class="fw-bold" style="font-size: 0.98rem;">Unidad Notificadora</span>
         </div>
-        <span class="badge-form-mode badge-epicrisis mostrar-solo-epicrisis" style="font-size: 0.72rem; padding: 4px 10px;">Form. 006 MSP</span>
+        <span class="badge-form-mode badge-epicrisis mostrar-solo-epicrisis" style="font-size: 0.72rem; padding: 3px 10px;">Form. 006 MSP</span>
       </div>
-      <div class="card-body pt-2">
-        <div class="row g-4 align-items-end">
-          <div class="col-md-6">
-            <label>Institución (Seleccione):</label>
-            <select class="form-select save-state" id="institucion">
-              <option value="" selected disabled>Cargando instituciones...</option>
+      <div class="card-body py-2 px-3">
+        <div class="row g-2 align-items-end">
+          <div class="col-4 col-md-3">
+            <label style="font-size: 0.8rem;">Institución:</label>
+            <select class="form-select form-select-sm save-state" id="institucion">
+              <option value="" selected disabled>Cargando...</option>
             </select>
           </div>
-          <div class="col-md-6">
-            <label>Establecimiento de Salud (Seleccione):</label>
-            <select class="form-select save-state" id="establecimiento">
-              <option value="" selected disabled>Seleccione primero una Institución...</option>
+          <div class="col-8 col-md-5">
+            <label style="font-size: 0.8rem;">Establecimiento:</label>
+            <select class="form-select form-select-sm save-state" id="establecimiento">
+              <option value="" selected disabled>Seleccione Institución...</option>
             </select>
           </div>
-          
-          <div class="col-4 col-md-4 ocultar-en-sppat">
-            <label>Provincia Est.:</label>
+
+          <!-- Dirección del establecimiento oculta visualmente en web; se conserva en DOM para PDF/Excel EPI y Epicrisis -->
+          <div class="d-none" aria-hidden="true">
             <input type="text" id="prov_establecimiento" class="form-control" readonly>
-          </div>
-          <div class="col-4 col-md-4 ocultar-en-sppat">
-            <label>Cantón Est.:</label>
             <input type="text" id="canton_establecimiento" class="form-control" readonly>
-          </div>
-          <div class="col-4 col-md-4 ocultar-en-sppat">
-            <label style="white-space: nowrap;">Parroquia Est.:</label>
             <input type="text" id="parroquia_establecimiento" class="form-control" readonly>
           </div>
 
@@ -411,21 +413,33 @@
                 </div>
               </div>
 
-              <div class="col-6 col-md-3">
-                <label>Primer Apellido:</label>
-                <input type="text" id="primer_apellido" class="form-control save-state">
-              </div>
-              <div class="col-6 col-md-3">
-                <label>Segundo Apellido:</label>
-                <input type="text" id="segundo_apellido" class="form-control save-state">
-              </div>
-              <div class="col-6 col-md-3">
-                <label>Primer Nombre:</label>
-                <input type="text" id="primer_nombre" class="form-control save-state">
-              </div>
-              <div class="col-6 col-md-3">
-                <label>Segundo Nombre:</label>
-                <input type="text" id="segundo_nombre" class="form-control save-state">
+              <div class="col-12">
+                <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-1">
+                  <label for="paciente_nombre_completo" class="mb-0">Apellidos y Nombres del Paciente:</label>
+                  <button type="button" id="btnToggleNombreManualPx" class="btn btn-sm btn-outline-secondary py-0 px-2" style="font-size: 0.74rem; border-radius: 999px;" onclick="window.toggleEdicionManualNombre?.('paciente')">
+                    Nombre compuesto / Editar manual
+                  </button>
+                </div>
+                <input type="text" id="paciente_nombre_completo" class="form-control save-state text-uppercase" placeholder="APELLIDOS Y NOMBRES (Ej: DEMERA GARCIA JHOJANN ALBERTO)">
+                <div id="previewDesglosePaciente" class="nombre-desglose-preview mt-1"></div>
+                <div id="panelNombrePacienteManual" class="row g-2 mt-1 p-2 rounded-3" style="display: none; background: var(--apple-subcard-bg); border: 1px solid var(--apple-border);">
+                  <div class="col-6 col-md-3">
+                    <label class="small text-muted mb-1">1er Apellido:</label>
+                    <input type="text" id="primer_apellido" class="form-control form-control-sm save-state">
+                  </div>
+                  <div class="col-6 col-md-3">
+                    <label class="small text-muted mb-1">2do Apellido:</label>
+                    <input type="text" id="segundo_apellido" class="form-control form-control-sm save-state">
+                  </div>
+                  <div class="col-6 col-md-3">
+                    <label class="small text-muted mb-1">1er Nombre:</label>
+                    <input type="text" id="primer_nombre" class="form-control form-control-sm save-state">
+                  </div>
+                  <div class="col-6 col-md-3">
+                    <label class="small text-muted mb-1">2do Nombre:</label>
+                    <input type="text" id="segundo_nombre" class="form-control form-control-sm save-state">
+                  </div>
+                </div>
               </div>
 
               <div class="col-6 col-md-6 ocultar-en-epicrisis">
@@ -521,21 +535,33 @@
                 <input type="text" id="especificar_grupo_prioritario" class="form-control save-state" placeholder="Ej: ADULTO MAYOR / EMBARAZADA...">
               </div>
 
-              <div class="col-6 col-md-3 ocultar-en-sppat">
-                <label>Primer Apellido (Madre/Repr.):</label>
-                <input type="text" id="rep_primer_apellido" class="form-control save-state">
-              </div>
-              <div class="col-6 col-md-3 ocultar-en-sppat">
-                <label>Segundo Apellido (Madre/Repr.):</label>
-                <input type="text" id="rep_segundo_apellido" class="form-control save-state">
-              </div>
-              <div class="col-6 col-md-3 ocultar-en-sppat">
-                <label>Primer Nombre (Madre/Repr.):</label>
-                <input type="text" id="rep_primer_nombre" class="form-control save-state">
-              </div>
-              <div class="col-6 col-md-3 ocultar-en-sppat">
-                <label>Segundo Nombre (Madre/Repr.):</label>
-                <input type="text" id="rep_segundo_nombre" class="form-control save-state">
+              <div class="col-12 ocultar-en-sppat">
+                <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-1">
+                  <label for="rep_nombre_completo" class="mb-0">Apellidos y Nombres (Madre / Representante):</label>
+                  <button type="button" id="btnToggleNombreManualRep" class="btn btn-sm btn-outline-secondary py-0 px-2" style="font-size: 0.74rem; border-radius: 999px;" onclick="window.toggleEdicionManualNombre?.('rep')">
+                    Nombre compuesto / Editar manual
+                  </button>
+                </div>
+                <input type="text" id="rep_nombre_completo" class="form-control save-state text-uppercase" placeholder="APELLIDOS Y NOMBRES (Ej: GARCIA LOPEZ MARIA ELENA)">
+                <div id="previewDesgloseRep" class="nombre-desglose-preview mt-1"></div>
+                <div id="panelNombreRepManual" class="row g-2 mt-1 p-2 rounded-3" style="display: none; background: var(--apple-subcard-bg); border: 1px solid var(--apple-border);">
+                  <div class="col-6 col-md-3">
+                    <label class="small text-muted mb-1">1er Apellido (Repr.):</label>
+                    <input type="text" id="rep_primer_apellido" class="form-control form-control-sm save-state">
+                  </div>
+                  <div class="col-6 col-md-3">
+                    <label class="small text-muted mb-1">2do Apellido (Repr.):</label>
+                    <input type="text" id="rep_segundo_apellido" class="form-control form-control-sm save-state">
+                  </div>
+                  <div class="col-6 col-md-3">
+                    <label class="small text-muted mb-1">1er Nombre (Repr.):</label>
+                    <input type="text" id="rep_primer_nombre" class="form-control form-control-sm save-state">
+                  </div>
+                  <div class="col-6 col-md-3">
+                    <label class="small text-muted mb-1">2do Nombre (Repr.):</label>
+                    <input type="text" id="rep_segundo_nombre" class="form-control form-control-sm save-state">
+                  </div>
+                </div>
               </div>
               <input type="hidden" id="nombre_madre" class="save-state">
               <div class="col-6 col-md-3 ocultar-en-sppat solo-formato-general" id="col_cedula_representante">
@@ -1961,95 +1987,30 @@
                   </div>
                 </div>
 
-                <!-- L & M Diagnósticos CIE-10 008 / 012A (3 Presuntivos + 3 Definitivos) -->
+                <!-- L & M Diagnósticos CIE-10 unificados (Presuntivo / Definitivo) -->
                 <div class="p-3 p-md-4 sppat-subcard mb-4">
-                  <div class="mb-3">
-                    <small class="fw-bold text-uppercase text-primary d-block mb-2" style="font-size: 0.82rem; letter-spacing: 0.04em;">L. Diagnósticos Presuntivos (hasta 3)</small>
-                    <div class="row g-3 mb-2 align-items-end">
-                      <div class="col-12 col-md-9 position-relative">
-                        <label><svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="me-1"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>Presuntivo 1:</label>
-                        <input type="text" id="sppat_diag_principal_txt" class="form-control save-state cie10-search-desc" placeholder="Ej: MOTOCICLISTA LESIONADO POR COLISIÓN..." autocomplete="off">
-                      </div>
-                      <div class="col-12 col-md-3 position-relative">
-                        <label>CIE-10:</label>
-                        <input type="text" id="sppat_diag_principal_cie" class="form-control save-state text-uppercase text-center fw-bold cie10-search-code" placeholder="Ej: V23.4" autocomplete="off">
-                      </div>
-                    </div>
-                    <div class="row g-3 mb-2 align-items-end pt-2 border-top" id="filaSppatDiagPre2" style="display: none; border-color: var(--apple-border) !important;">
-                      <div class="col-12 col-md-8 position-relative">
-                        <label><svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="me-1"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>Presuntivo 2:</label>
-                        <input type="text" id="sppat_diag_sec_txt" class="form-control save-state cie10-search-desc" placeholder="Ej: FRACTURA DEL MALEOLO EXTERNO..." autocomplete="off">
-                      </div>
-                      <div class="col-9 col-md-3 position-relative">
-                        <label>CIE-10:</label>
-                        <input type="text" id="sppat_diag_sec_cie" class="form-control save-state text-uppercase text-center fw-bold cie10-search-code" placeholder="Ej: S82.6" autocomplete="off">
-                      </div>
-                      <div class="col-3 col-md-1 text-end">
-                        <button type="button" class="btn btn-outline-danger w-100" onclick="window.eliminarFilaDx008?.('sppat', 'pre', 2)" title="Quitar presuntivo 2"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></button>
-                      </div>
-                    </div>
-                    <div class="row g-3 mb-2 align-items-end pt-2 border-top" id="filaSppatDiag3" style="display: none; border-color: var(--apple-border) !important;">
-                      <div class="col-12 col-md-8 position-relative">
-                        <label><svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="me-1"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>Presuntivo 3:</label>
-                        <input type="text" id="sppat_diag_3_txt" class="form-control save-state cie10-search-desc" placeholder="Ej: HERIDA DEL CUERO CABELLUDO..." autocomplete="off">
-                      </div>
-                      <div class="col-9 col-md-3 position-relative">
-                        <label>CIE-10:</label>
-                        <input type="text" id="sppat_diag_3_cie" class="form-control save-state text-uppercase text-center fw-bold cie10-search-code" placeholder="Ej: S01.0" autocomplete="off">
-                      </div>
-                      <div class="col-3 col-md-1 text-end">
-                        <button type="button" class="btn btn-outline-danger w-100" onclick="window.eliminarSppatDiag3()" title="Quitar presuntivo 3"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></button>
-                      </div>
-                    </div>
-                    <div class="mt-2" id="contenedorBtnAgregarSppatDiag3">
-                      <button type="button" id="btnAgregarSppatDiag3" class="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-1" onclick="window.agregarSiguienteDx008?.('sppat', 'pre')"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="me-1"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>Agregar Presuntivo</button>
-                    </div>
+                  <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+                    <small class="fw-bold text-uppercase text-primary" style="font-size: 0.82rem; letter-spacing: 0.04em;">L / M. Diagnósticos CIE-10</small>
+                    <button type="button" id="btnAgregarDxSppat" class="btn btn-sm btn-outline-primary py-1 px-2 d-inline-flex align-items-center gap-1" style="font-size: 0.78rem;" onclick="window.agregarFilaDxUnificada?.('sppat')">
+                      <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                      Agregar diagnóstico
+                    </button>
                   </div>
-
-                  <div class="pt-3 border-top" style="border-color: var(--apple-border) !important;">
-                    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
-                      <small class="fw-bold text-uppercase text-primary" style="font-size: 0.82rem; letter-spacing: 0.04em;">M. Diagnósticos Definitivos (hasta 3)</small>
-                      <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" style="font-size: 0.74rem;" onclick="window.copiarPresuntivosADefinitivos?.('sppat')"><svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="me-1"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>Copiar presuntivos</button>
-                    </div>
-                    <div class="row g-3 mb-2 align-items-end">
-                      <div class="col-12 col-md-9 position-relative">
-                        <label><svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="me-1"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>Definitivo 1:</label>
-                        <input type="text" id="sppat_diag_def1_txt" class="form-control save-state cie10-search-desc" placeholder="Opcional: diagnóstico definitivo principal..." autocomplete="off">
-                      </div>
-                      <div class="col-12 col-md-3 position-relative">
-                        <label>CIE-10:</label>
-                        <input type="text" id="sppat_diag_def1_cie" class="form-control save-state text-uppercase text-center fw-bold cie10-search-code" placeholder="Ej: S82.6" autocomplete="off">
-                      </div>
-                    </div>
-                    <div class="row g-3 mb-2 align-items-end pt-2 border-top" id="filaSppatDiagDef2" style="display: none; border-color: var(--apple-border) !important;">
-                      <div class="col-12 col-md-8 position-relative">
-                        <label><svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="me-1"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>Definitivo 2:</label>
-                        <input type="text" id="sppat_diag_def2_txt" class="form-control save-state cie10-search-desc" placeholder="Definitivo 2..." autocomplete="off">
-                      </div>
-                      <div class="col-9 col-md-3 position-relative">
-                        <label>CIE-10:</label>
-                        <input type="text" id="sppat_diag_def2_cie" class="form-control save-state text-uppercase text-center fw-bold cie10-search-code" autocomplete="off">
-                      </div>
-                      <div class="col-3 col-md-1 text-end">
-                        <button type="button" class="btn btn-outline-danger w-100" onclick="window.eliminarFilaDx008?.('sppat', 'def', 2)" title="Quitar definitivo 2"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></button>
-                      </div>
-                    </div>
-                    <div class="row g-3 mb-2 align-items-end pt-2 border-top" id="filaSppatDiagDef3" style="display: none; border-color: var(--apple-border) !important;">
-                      <div class="col-12 col-md-8 position-relative">
-                        <label><svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="me-1"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>Definitivo 3:</label>
-                        <input type="text" id="sppat_diag_def3_txt" class="form-control save-state cie10-search-desc" placeholder="Definitivo 3..." autocomplete="off">
-                      </div>
-                      <div class="col-9 col-md-3 position-relative">
-                        <label>CIE-10:</label>
-                        <input type="text" id="sppat_diag_def3_cie" class="form-control save-state text-uppercase text-center fw-bold cie10-search-code" autocomplete="off">
-                      </div>
-                      <div class="col-3 col-md-1 text-end">
-                        <button type="button" class="btn btn-outline-danger w-100" onclick="window.eliminarFilaDx008?.('sppat', 'def', 3)" title="Quitar definitivo 3"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></button>
-                      </div>
-                    </div>
-                    <div class="mt-2" id="contenedorBtnAgregarSppatDiagDef">
-                      <button type="button" id="btnAgregarSppatDiagDef" class="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-1" onclick="window.agregarSiguienteDx008?.('sppat', 'def')"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="me-1"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>Agregar Definitivo</button>
-                    </div>
+                  <div id="sppat_dx_rows" class="d-flex flex-column gap-2"></div>
+                  <!-- Campos backing ocultos para mantener compatibilidad total con PDF, Epicrisis, Nube y tests -->
+                  <div class="d-none" aria-hidden="true">
+                    <input type="hidden" id="sppat_diag_principal_txt" class="save-state">
+                    <input type="hidden" id="sppat_diag_principal_cie" class="save-state">
+                    <input type="hidden" id="sppat_diag_sec_txt" class="save-state">
+                    <input type="hidden" id="sppat_diag_sec_cie" class="save-state">
+                    <input type="hidden" id="sppat_diag_3_txt" class="save-state">
+                    <input type="hidden" id="sppat_diag_3_cie" class="save-state">
+                    <input type="hidden" id="sppat_diag_def1_txt" class="save-state">
+                    <input type="hidden" id="sppat_diag_def1_cie" class="save-state">
+                    <input type="hidden" id="sppat_diag_def2_txt" class="save-state">
+                    <input type="hidden" id="sppat_diag_def2_cie" class="save-state">
+                    <input type="hidden" id="sppat_diag_def3_txt" class="save-state">
+                    <input type="hidden" id="sppat_diag_def3_cie" class="save-state">
                   </div>
                 </div>
 
@@ -2962,95 +2923,30 @@
             <div id="collapseF008Resolucion" class="accordion-collapse collapse" data-bs-parent="#accordionF008">
               <div class="accordion-body">
 
-                <!-- L & M Diagnósticos CIE-10 (3 Presuntivos + 3 Definitivos) -->
+                <!-- L & M Diagnósticos CIE-10 unificados (Presuntivo / Definitivo) -->
                 <div class="p-3 p-md-4 f008-subcard mb-4">
-                  <div class="mb-3">
-                    <small class="fw-bold text-uppercase text-primary d-block mb-2" style="font-size: 0.82rem; letter-spacing: 0.04em;">L. Diagnósticos Presuntivos (hasta 3)</small>
-                    <div class="row g-3 mb-2 align-items-end">
-                      <div class="col-12 col-md-9 position-relative">
-                        <label><svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="me-1"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>Presuntivo 1:</label>
-                        <input type="text" id="f008_diag_principal_txt" class="form-control save-state cie10-search-desc" placeholder="Buscar diagnóstico o código..." autocomplete="off">
-                      </div>
-                      <div class="col-12 col-md-3 position-relative">
-                        <label>CIE-10:</label>
-                        <input type="text" id="f008_diag_principal_cie" class="form-control save-state text-uppercase text-center fw-bold cie10-search-code" placeholder="Ej: R10.4" autocomplete="off">
-                      </div>
-                    </div>
-                    <div class="row g-3 mb-2 align-items-end pt-2 border-top" id="filaF008DiagPre2" style="display: none; border-color: var(--apple-border) !important;">
-                      <div class="col-12 col-md-8 position-relative">
-                        <label><svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="me-1"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>Presuntivo 2:</label>
-                        <input type="text" id="f008_diag_sec_txt" class="form-control save-state cie10-search-desc" placeholder="Opcional..." autocomplete="off">
-                      </div>
-                      <div class="col-9 col-md-3 position-relative">
-                        <label>CIE-10:</label>
-                        <input type="text" id="f008_diag_sec_cie" class="form-control save-state text-uppercase text-center fw-bold cie10-search-code" autocomplete="off">
-                      </div>
-                      <div class="col-3 col-md-1 text-end">
-                        <button type="button" class="btn btn-outline-danger w-100" onclick="window.eliminarFilaDx008?.('f008', 'pre', 2)" title="Quitar presuntivo 2"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></button>
-                      </div>
-                    </div>
-                    <div class="row g-3 mb-2 align-items-end pt-2 border-top" id="filaF008Diag3" style="display: none; border-color: var(--apple-border) !important;">
-                      <div class="col-12 col-md-8 position-relative">
-                        <label><svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="me-1"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>Presuntivo 3:</label>
-                        <input type="text" id="f008_diag_3_txt" class="form-control save-state cie10-search-desc" placeholder="Diagnóstico adicional..." autocomplete="off">
-                      </div>
-                      <div class="col-9 col-md-3 position-relative">
-                        <label>CIE-10:</label>
-                        <input type="text" id="f008_diag_3_cie" class="form-control save-state text-uppercase text-center fw-bold cie10-search-code" autocomplete="off">
-                      </div>
-                      <div class="col-3 col-md-1 text-end">
-                        <button type="button" class="btn btn-outline-danger w-100" onclick="window.eliminarF008Diag3()" title="Quitar presuntivo 3"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></button>
-                      </div>
-                    </div>
-                    <div class="mt-2" id="contenedorBtnAgregarF008Diag3">
-                      <button type="button" id="btnAgregarF008Diag3" class="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-1" onclick="window.agregarSiguienteDx008?.('f008', 'pre')"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="me-1"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>Agregar Presuntivo</button>
-                    </div>
+                  <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+                    <small class="fw-bold text-uppercase text-primary" style="font-size: 0.82rem; letter-spacing: 0.04em;">L / M. Diagnósticos CIE-10</small>
+                    <button type="button" id="btnAgregarDxF008" class="btn btn-sm btn-outline-primary py-1 px-2 d-inline-flex align-items-center gap-1" style="font-size: 0.78rem;" onclick="window.agregarFilaDxUnificada?.('f008')">
+                      <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                      Agregar diagnóstico
+                    </button>
                   </div>
-
-                  <div class="pt-3 border-top" style="border-color: var(--apple-border) !important;">
-                    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
-                      <small class="fw-bold text-uppercase text-primary" style="font-size: 0.82rem; letter-spacing: 0.04em;">M. Diagnósticos Definitivos (hasta 3)</small>
-                      <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" style="font-size: 0.74rem;" onclick="window.copiarPresuntivosADefinitivos?.('f008')"><svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="me-1"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>Copiar presuntivos</button>
-                    </div>
-                    <div class="row g-3 mb-2 align-items-end">
-                      <div class="col-12 col-md-9 position-relative">
-                        <label><svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="me-1"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>Definitivo 1:</label>
-                        <input type="text" id="f008_diag_def1_txt" class="form-control save-state cie10-search-desc" placeholder="Opcional: diagnóstico definitivo principal..." autocomplete="off">
-                      </div>
-                      <div class="col-12 col-md-3 position-relative">
-                        <label>CIE-10:</label>
-                        <input type="text" id="f008_diag_def1_cie" class="form-control save-state text-uppercase text-center fw-bold cie10-search-code" autocomplete="off">
-                      </div>
-                    </div>
-                    <div class="row g-3 mb-2 align-items-end pt-2 border-top" id="filaF008DiagDef2" style="display: none; border-color: var(--apple-border) !important;">
-                      <div class="col-12 col-md-8 position-relative">
-                        <label><svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="me-1"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>Definitivo 2:</label>
-                        <input type="text" id="f008_diag_def2_txt" class="form-control save-state cie10-search-desc" placeholder="Definitivo 2..." autocomplete="off">
-                      </div>
-                      <div class="col-9 col-md-3 position-relative">
-                        <label>CIE-10:</label>
-                        <input type="text" id="f008_diag_def2_cie" class="form-control save-state text-uppercase text-center fw-bold cie10-search-code" autocomplete="off">
-                      </div>
-                      <div class="col-3 col-md-1 text-end">
-                        <button type="button" class="btn btn-outline-danger w-100" onclick="window.eliminarFilaDx008?.('f008', 'def', 2)" title="Quitar definitivo 2"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></button>
-                      </div>
-                    </div>
-                    <div class="row g-3 mb-2 align-items-end pt-2 border-top" id="filaF008DiagDef3" style="display: none; border-color: var(--apple-border) !important;">
-                      <div class="col-12 col-md-8 position-relative">
-                        <label><svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="me-1"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>Definitivo 3:</label>
-                        <input type="text" id="f008_diag_def3_txt" class="form-control save-state cie10-search-desc" placeholder="Definitivo 3..." autocomplete="off">
-                      </div>
-                      <div class="col-9 col-md-3 position-relative">
-                        <label>CIE-10:</label>
-                        <input type="text" id="f008_diag_def3_cie" class="form-control save-state text-uppercase text-center fw-bold cie10-search-code" autocomplete="off">
-                      </div>
-                      <div class="col-3 col-md-1 text-end">
-                        <button type="button" class="btn btn-outline-danger w-100" onclick="window.eliminarFilaDx008?.('f008', 'def', 3)" title="Quitar definitivo 3"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></button>
-                      </div>
-                    </div>
-                    <div class="mt-2" id="contenedorBtnAgregarF008DiagDef">
-                      <button type="button" id="btnAgregarF008DiagDef" class="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-1" onclick="window.agregarSiguienteDx008?.('f008', 'def')"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="me-1"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>Agregar Definitivo</button>
-                    </div>
+                  <div id="f008_dx_rows" class="d-flex flex-column gap-2"></div>
+                  <!-- Campos backing ocultos para mantener compatibilidad total con PDF, Nube y tests -->
+                  <div class="d-none" aria-hidden="true">
+                    <input type="hidden" id="f008_diag_principal_txt" class="save-state">
+                    <input type="hidden" id="f008_diag_principal_cie" class="save-state">
+                    <input type="hidden" id="f008_diag_sec_txt" class="save-state">
+                    <input type="hidden" id="f008_diag_sec_cie" class="save-state">
+                    <input type="hidden" id="f008_diag_3_txt" class="save-state">
+                    <input type="hidden" id="f008_diag_3_cie" class="save-state">
+                    <input type="hidden" id="f008_diag_def1_txt" class="save-state">
+                    <input type="hidden" id="f008_diag_def1_cie" class="save-state">
+                    <input type="hidden" id="f008_diag_def2_txt" class="save-state">
+                    <input type="hidden" id="f008_diag_def2_cie" class="save-state">
+                    <input type="hidden" id="f008_diag_def3_txt" class="save-state">
+                    <input type="hidden" id="f008_diag_def3_cie" class="save-state">
                   </div>
                 </div>
 
@@ -3523,6 +3419,10 @@
     <button type="button" id="btnGenerarSppatBottom" class="btn-apple action-btn" style="display: none;" onclick="window.descargarExpedienteSppat()">
       <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
       Exportar Expediente SPPAT (PDF)
+    </button>
+    <button type="button" id="btnGenerarSppatEpicrisisBottom" class="btn-apple-excel action-btn" style="display: none;" onclick="window.descargarSoloEpicrisisSppat()">
+      <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="12" y1="18" x2="12" y2="12"></line><line x1="9" y1="15" x2="15" y2="15"></line></svg>
+      Exportar Solo Epicrisis (PDF)
     </button>
     <button type="button" id="btnGenerarF008Bottom" class="btn-apple action-btn" style="display: none;" onclick="window.descargarSolo008()">
       <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>

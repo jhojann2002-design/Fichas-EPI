@@ -115,7 +115,29 @@ async function runTests() {
   assert(cloudJs.includes('window.cambiarCuentaNube = cambiarCuentaNube'), 'cloud.js debe exportar cambiarCuentaNube');
   assert(!mainJs.includes('bienvenida_v2_vista') && !mainJs.includes('¡Nuevas Funciones!'), 'main.js no debe mostrar el modal de bienvenida inicial');
   assert(mainJs.includes('isMobileDevice && !isStandalone'), 'main.js no debe mostrar el banner PWA en PC');
-  assert(!mainJs.includes('listaViasMedSppat') && !mainJs.includes('listaPosologiasSppat'), 'main.js no debe inyectar datalists de vía o posología');
+  assert(fs.existsSync(path.join(root, 'favicon.svg')), 'favicon.svg debe existir');
+  assert(html.includes('href="favicon.svg"'), 'index.html debe enlazar favicon.svg');
+  assert(html.includes('id="paciente_nombre_completo"'), 'index.html debe incluir celda única de paciente');
+  assert(html.includes('id="rep_nombre_completo"'), 'index.html debe incluir celda única de representante');
+  assert(html.includes('id="sppat_dx_rows"') && html.includes('id="f008_dx_rows"'), 'index.html debe incluir diagnósticos unificados');
+  assert(!html.includes('(hasta 3)'), 'index.html no debe mostrar texto redundante "(hasta 3)" en diagnósticos');
+  assert(html.includes('id="btnGenerarSppatEpicrisisBottom"'), 'index.html debe incluir botón Exportar Solo Epicrisis en SPPAT');
+  assert(html.includes('id="btnModoGrinchMenu"'), 'index.html debe incluir botón Modo Grinch en menú móvil');
+  assert(medsMod.VIAS_TRATAMIENTO_GENERAL.includes('IV') && medsMod.POSOLOGIAS_TRATAMIENTO_GENERAL.includes('STAT'), 'medsEmergencia debe exportar catálogos generales de Vía y Posología');
+  assert(medsMod.buscarMedicamentosEmergencia('MEROPENEM').some(m => m.viaFija === 'IV'), 'Fármacos estrictamente IV deben incluir viaFija: IV');
+
+  const epiUtilsMod = await import('../js/epiUtils.js');
+  assert.deepStrictEqual(
+    epiUtilsMod.dividirNombreEnCuatro('DE LA CRUZ GARCIA MARIA DEL CARMEN'),
+    { ape1: 'DE LA CRUZ', ape2: 'GARCIA', nom1: 'MARIA', nom2: 'DEL CARMEN' },
+    'dividirNombreEnCuatro debe agrupar partículas compuestas'
+  );
+  assert.deepStrictEqual(
+    epiUtilsMod.dividirNombreEnCuatro('DE LEON JUAN'),
+    { ape1: 'DE LEON', ape2: '', nom1: 'JUAN', nom2: '' },
+    'dividirNombreEnCuatro debe soportar 1 apellido compuesto y 1 nombre'
+  );
+  assert(mainJs.includes('VIAS_TRATAMIENTO_GENERAL') && mainJs.includes('POSOLOGIAS_TRATAMIENTO_GENERAL'), 'main.js debe usar menús generales de vía y posología');
   console.log('✓ PASS: Contratos HTML, CSS, Medicamentos, PWA, Bienvenida, Storage, Cloud y Main verificados');
 
   // 4. Prueba real con PDF-Lib local generando Form. 008 (2 páginas) en ambos escenarios clínicos

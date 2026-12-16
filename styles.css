@@ -425,6 +425,37 @@ input[readonly], select[disabled], input[disabled] {
   color: var(--apple-text) !important;
 }
 
+.card-establecimiento-compacta {
+  margin-bottom: 14px !important;
+  border-radius: 16px !important;
+}
+.card-establecimiento-compacta .form-control,
+.card-establecimiento-compacta .form-select {
+  padding-top: 6px;
+  padding-bottom: 6px;
+  font-size: 0.88rem;
+}
+
+.nombre-desglose-preview {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-height: 4px;
+}
+.nombre-desglose-chip {
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--apple-subcard-bg);
+  border: 1px solid var(--apple-border);
+  color: var(--apple-text-muted);
+}
+.nombre-desglose-chip b {
+  color: var(--apple-text);
+  font-weight: 600;
+}
+
 label {
   font-size: 0.85rem;
   font-weight: 500;

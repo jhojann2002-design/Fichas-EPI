@@ -193,13 +193,32 @@ export function obtenerZonaDistritoPorUbicacion(provincia, canton) {
   return { zona: ZONAS_POR_PROVINCIA[prov] || '', distrito: '' };
 }
 
+const PARTICULAS_NOMBRE_COMPUESTO = new Set([
+  'DE', 'DEL', 'LA', 'LAS', 'LOS', 'SAN', 'SANTA', 'SANTO',
+  'MC', 'MAC', 'VON', 'VAN', 'DA', 'DAS', 'DO', 'DOS', 'DI', 'EL', 'AL'
+]);
+
 export function dividirNombreEnCuatro(nombreCompleto) {
   const words = String(nombreCompleto || '').trim().toUpperCase().replace(/\s+/g, ' ').split(' ').filter(Boolean);
   if (words.length === 0) return { ape1: '', ape2: '', nom1: '', nom2: '' };
-  if (words.length === 1) return { ape1: words[0], ape2: '', nom1: '', nom2: '' };
-  if (words.length === 2) return { ape1: words[0], ape2: '', nom1: words[1], nom2: '' };
-  if (words.length === 3) return { ape1: words[0], ape2: words[1], nom1: words[2], nom2: '' };
-  return { ape1: words[0], ape2: words[1], nom1: words[2], nom2: words.slice(3).join(' ') };
+
+  const grupos = [];
+  let buf = [];
+  for (let i = 0; i < words.length; i++) {
+    const w = words[i];
+    buf.push(w);
+    if (PARTICULAS_NOMBRE_COMPUESTO.has(w) && i < words.length - 1) {
+      continue;
+    }
+    grupos.push(buf.join(' '));
+    buf = [];
+  }
+  if (buf.length > 0) grupos.push(buf.join(' '));
+
+  if (grupos.length === 1) return { ape1: grupos[0], ape2: '', nom1: '', nom2: '' };
+  if (grupos.length === 2) return { ape1: grupos[0], ape2: '', nom1: grupos[1], nom2: '' };
+  if (grupos.length === 3) return { ape1: grupos[0], ape2: grupos[1], nom1: grupos[2], nom2: '' };
+  return { ape1: grupos[0], ape2: grupos[1], nom1: grupos[2], nom2: grupos.slice(3).join(' ') };
 }
 
 export function resumirVacunasMarcadas(datosObj) {

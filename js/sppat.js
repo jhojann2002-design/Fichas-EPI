@@ -2453,6 +2453,22 @@ export async function generarExpedienteSppatBlob(datosSppat) {
 }
 
 /**
+ * Genera únicamente el PDF oficial de Epicrisis (Form. 006) con los datos cargados dentro de SPPAT.
+ */
+export async function generarSoloEpicrisisDesdeSppatBlob(datosSppat) {
+  const datosEpicrisis = construirDatosEpicrisisDesdeSppat(datosSppat);
+  const epicrisisDoc = await generarEpicrisisPdfDoc(datosEpicrisis);
+  const pdfBytes = await epicrisisDoc.save();
+  const blob = new Blob([pdfBytes], { type: 'application/pdf' });
+  const fileName = `EPICRISIS_SPPAT_${(datosSppat.cedula || 'SN')}_${(datosSppat.primerApellido || 'PACIENTE')}.pdf`;
+  return {
+    blob,
+    fileName,
+    pageCount: epicrisisDoc.getPageCount()
+  };
+}
+
+/**
  * Compone únicamente el Formulario 008 (2 páginas) sobre su plantilla oficial.
  */
 export async function compilarSolo008Doc(PDFDocument, StandardFonts, form008Bytes, d) {

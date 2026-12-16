@@ -43,7 +43,13 @@ export function initData(dataStr) {
   fragInst.appendChild(optBaseInst);
 
   catData.instituciones_lista.forEach(i => {
-    let opt = document.createElement('option'); opt.value = i; opt.text = i; fragInst.appendChild(opt);
+    const opt = document.createElement('option');
+    opt.value = i;
+    const up = String(i || '').toUpperCase();
+    opt.text = up.includes('SEGURIDAD SOCIAL')
+      ? 'IESS'
+      : (up.includes('MINISTERIO DE SALUD') ? 'MSP' : i);
+    fragInst.appendChild(opt);
   });
   instSelect.innerHTML = ""; instSelect.appendChild(fragInst);
 

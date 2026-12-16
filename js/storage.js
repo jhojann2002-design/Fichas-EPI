@@ -110,7 +110,10 @@ export function establecerPredeterminadosHospitalEpicrisis() {
 
 function resetearCamposBaseEnDOM(modo) {
   const form = document.getElementById('epiForm');
-  if (form) form.reset();
+  if (form) {
+    form.reset();
+    form.querySelectorAll('input[type="hidden"].save-state').forEach(h => { h.value = ''; });
+  }
 
   if (window.tomSelectCie10) window.tomSelectCie10.clear(true);
 
@@ -349,6 +352,7 @@ function resetearCamposBaseEnDOM(modo) {
     toggleLugarProbable();
   }
 
+  window.sincronizarNombresUnificadosAlCargar?.();
   window.actualizarBadgeEdad?.();
 }
 
@@ -593,10 +597,14 @@ export function loadFormData(modoExplicito = null, desdeCambioModo = false) {
       if (typeof window.actualizarVisibilidadDiagnosticosSecundarios === 'function') {
         window.actualizarVisibilidadDiagnosticosSecundarios();
       }
-      window.actualizarBadgeEdad?.();
+      window.sincronizarNombresUnificadosAlCargar?.();
+    window.sincronizarNombresUnificadosAlCargar?.();
+  window.actualizarBadgeEdad?.();
     }
 
-    window.actualizarBadgeEdad?.();
+    window.sincronizarNombresUnificadosAlCargar?.();
+    window.sincronizarNombresUnificadosAlCargar?.();
+  window.actualizarBadgeEdad?.();
 
     if (!desdeCambioModo && typeof window.cambiarModoApp === 'function') {
       window.cambiarModoApp(modo, true);

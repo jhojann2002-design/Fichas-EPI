@@ -206,7 +206,7 @@ assert(storageCode.includes("tipoAlta.value = 'NO_APLICA'"), 'storage.js resets 
 console.log('✓ PASS: storage.js resets unicodigo to 13D01 and tipo_alta to NO_APLICA');
 
 // 9. Verify single date at top, hour at top, unicodigo & num_hoja at top, no duplicate date in epicrisis
-const topCardMatch = html.match(/<div class="card-body pt-2">[\s\S]*?id="colFechaAtencion"[\s\S]*?<\/div>\s*<\/div>\s*<\/div>/);
+const topCardMatch = html.match(/id="cardEstablecimiento"[\s\S]*?id="colFechaAtencion"[\s\S]*?id="epicrisis_resp_hora"[\s\S]*?<\/div>/);
 assert(topCardMatch, 'Top card exists');
 const topCardContent = topCardMatch[0];
 assert(topCardContent.includes('id="epicrisis_unicodigo"'), 'Unicodigo is placed in the top card');
