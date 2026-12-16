@@ -262,16 +262,45 @@ document.addEventListener('DOMContentLoaded', () => {
   // Iniciamos Validación de Cédula
   setupValidacionCedula();
 
-  if (!localStorage.getItem('aviso_nube_vista')) {
-    Swal.fire({
-      title: '¡Nuevas Funciones! 🚀',
-      html: '☁️ Ahora puedes <b>acceder usando tu número de cédula</b> para guardar fichas temporalmente en la nube (Ideal para llenar en el celular e imprimir en la computadora).<br><br>🫁 <b>NUEVO:</b> Se ha integrado la <b>Ficha de Tuberculosis</b>. El formulario adicional aparecerá automáticamente cuando selecciones un diagnóstico relacionado a Tuberculosis en la sección de CIE-10.',
-      icon: 'info',
-      confirmButtonText: '¡Genial, Entendido!',
-      confirmButtonColor: 'var(--apple-blue)'
-    }).then(() => {
+  if (!localStorage.getItem('bienvenida_v2_vista')) {
+    const svgIcon = (d) => `<svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+    const cerrarBienvenida = () => {
+      localStorage.setItem('bienvenida_v2_vista', 'true');
       localStorage.setItem('aviso_nube_vista', 'true');
-    });
+    };
+    Swal.fire({
+      title: 'Fichas Clínicas Digitales',
+      html: `
+        <div class="text-start" style="font-size: 0.88rem; color: var(--apple-text);">
+          <p class="mb-2 text-muted">Todo lo que necesitas para llenar y exportar formularios oficiales MSP / IESS desde PC o celular:</p>
+          <div class="bienvenida-resumen-list mb-2">
+            <div class="bienvenida-resumen-item">
+              <span class="bienvenida-resumen-icon">${svgIcon('<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/>')}</span>
+              <div><b>4 Formularios:</b> EPI / Tuberculosis, Expediente SPPAT, Formulario 008 y Epicrisis (PDF y Excel).</div>
+            </div>
+            <div class="bienvenida-resumen-item">
+              <span class="bienvenida-resumen-icon">${svgIcon('<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>')}</span>
+              <div><b>Autollenado inteligente:</b> Buscadores de CIE-10, Imagenología IESS, Fármacos y Médicos por hospital.</div>
+            </div>
+          </div>
+          <details class="bienvenida-detalles p-2 rounded-3" style="background: var(--apple-subcard-bg); border: 1px solid var(--apple-border);">
+            <summary class="d-flex align-items-center justify-content-between">
+              <span>Ver más detalles</span>
+              ${svgIcon('<polyline points="6 9 12 15 18 9"/>')}
+            </summary>
+            <ul class="mt-2 mb-0 ps-3 small text-muted" style="line-height: 1.45;">
+              <li><b>Mi Nube (Drive):</b> Sube e imprime documentos entre celular y PC al instante.</li>
+              <li><b>Nube por Cédula y Borradores:</b> Guarda avances en tu equipo (incluso sin internet) o sincronízalos.</li>
+              <li><b>Modo Guardado Rápido:</b> Limpieza automática de textos copiados desde AS400.</li>
+            </ul>
+          </details>
+        </div>
+      `,
+      width: '480px',
+      showCloseButton: true,
+      confirmButtonText: 'Empezar',
+      confirmButtonColor: 'var(--apple-blue)'
+    }).then(cerrarBienvenida, cerrarBienvenida);
   }
   const expNinguno = document.getElementById('exp_ninguno');
   if(expNinguno) toggleExposicion(expNinguno.checked);
@@ -283,7 +312,7 @@ document.addEventListener('DOMContentLoaded', () => {
       try { initData(dataStr); } catch (err) {
         desbloquearInicializacion();
         ocultarLoader();
-        document.body.innerHTML = `<div class="container mt-5 text-center"><h3 class="text-danger">⚠️ Error de formato</h3><textarea class="form-control" style="height: 300px; font-size: 12px;">${err.toString()}</textarea></div>`;
+        document.body.innerHTML = `<div class="container mt-5 text-center"><h3 class="text-danger">Error de formato</h3><textarea class="form-control" style="height: 300px; font-size: 12px;">${err.toString()}</textarea></div>`;
       }
     })
     .catch(err => {
@@ -332,7 +361,37 @@ document.addEventListener('DOMContentLoaded', () => {
     tablaContactos.addEventListener('mousedown', checkTablaFn); tablaContactos.addEventListener('touchend', checkTablaFn, {passive: false});
   }
 
-  // ACORDEÓN SCROLL (solo cuando el usuario hace clic manual y el encabezado quedó tapado o fuera de vista)
+  // Radios seleccionables desmarcables con un segundo clic (deja el grupo en blanco)
+  const radiosDeseleccionables = 'input[type="radio"].form-check-input, input[type="radio"].tb-mini-radio';
+  const resolverRadioObjetivo = (target) => {
+    if (!target) return null;
+    if (target.matches?.(radiosDeseleccionables)) return target;
+    const lbl = target.closest?.('label[for]');
+    if (lbl) {
+      const ref = document.getElementById(lbl.getAttribute('for'));
+      if (ref && ref.matches?.(radiosDeseleccionables)) return ref;
+    }
+    return null;
+  };
+  document.addEventListener('pointerdown', (e) => {
+    const r = resolverRadioObjetivo(e.target);
+    if (r) r.dataset.wasChecked = r.checked ? '1' : '0';
+  }, true);
+  document.addEventListener('click', (e) => {
+    const r = resolverRadioObjetivo(e.target);
+    if (!r || r.disabled) return;
+    if (r.dataset.wasChecked === '1') {
+      // Solo preventDefault si se hizo clic sobre el <label> (evita doble disparo al input);
+      // si se clicó directo sobre <input type="radio">, NO prevenir default o Chromium revertirá checked=false.
+      if (e.target !== r) e.preventDefault();
+      r.checked = false;
+      r.dataset.wasChecked = '0';
+      r.dispatchEvent(new Event('change', { bubbles: true }));
+      saveFormData(modoAppActual);
+    }
+  });
+
+  // ACORDEÓN SCROLL (layout instantáneo sin tirones + foco suave consistente al encabezado abierto)
   let _ultimoClickAcordeonAt = 0;
   const registrarScrollAcordeon = (id) => {
     const container = document.getElementById(id);
@@ -351,11 +410,7 @@ document.addEventListener('DOMContentLoaded', () => {
       requestAnimationFrame(() => {
         const header = document.querySelector('.glass-header');
         const headerOffset = header ? header.offsetHeight : 0;
-        const rect = headerEl.getBoundingClientRect();
-        const ocultoArriba = rect.top < headerOffset + 8;
-        const muyAbajo = rect.top > window.innerHeight * 0.65;
-        if (!ocultoArriba && !muyAbajo) return;
-        const targetY = Math.max(0, window.scrollY + rect.top - headerOffset - 12);
+        const targetY = Math.max(0, window.scrollY + headerEl.getBoundingClientRect().top - headerOffset - 12);
         window.scrollTo({ top: targetY, behavior: 'smooth' });
       });
     });
@@ -384,15 +439,19 @@ document.addEventListener('DOMContentLoaded', () => {
 
   document.querySelectorAll('input[name="rad_procedencia"]').forEach(r => {
     r.addEventListener('change', (e) => {
-      const inpOtro = document.getElementById('procedencia_agua_otro'); toggleElementos([inpOtro], e.target.value === 'Otro');
-      if (e.target.value === 'Otro') inpOtro.focus(); else inpOtro.value = '';
+      const inpOtro = document.getElementById('procedencia_agua_otro');
+      const esOtro = Boolean(e.target.checked && e.target.value === 'Otro');
+      toggleElementos([inpOtro], esOtro);
+      if (esOtro) inpOtro.focus(); else inpOtro.value = '';
     });
   });
 
   document.querySelectorAll('input[name="rad_tipo_exp"]').forEach(r => {
     r.addEventListener('change', (e) => {
-      const inpOtro = document.getElementById('tipo_exposicion_otro'); toggleElementos([inpOtro], e.target.value === 'Otras');
-      if (e.target.value === 'Otras') inpOtro.focus(); else inpOtro.value = '';
+      const inpOtro = document.getElementById('tipo_exposicion_otro');
+      const esOtras = Boolean(e.target.checked && e.target.value === 'Otras');
+      toggleElementos([inpOtro], esOtras);
+      if (esOtras) inpOtro.focus(); else inpOtro.value = '';
     });
   });
 
@@ -432,8 +491,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
   document.querySelectorAll('input[name="cond_egreso"]').forEach(r => {
     r.addEventListener('change', e => {
-      toggleElementos([document.getElementById('fecha_fallecimiento')], e.target.value === 'FALLECIDO');
-      if (e.target.value !== 'FALLECIDO') document.getElementById('fecha_fallecimiento').value = '';
+      const esFallecido = Boolean(e.target.checked && e.target.value === 'FALLECIDO');
+      toggleElementos([document.getElementById('fecha_fallecimiento')], esFallecido);
+      if (!esFallecido) document.getElementById('fecha_fallecimiento').value = '';
     });
   });
 
@@ -615,15 +675,16 @@ if ('serviceWorker' in navigator) {
 // ==========================================
 let deferredPWAInstallPrompt = null;
 const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+const isMobileDevice = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
 
 window.addEventListener('beforeinstallprompt', (e) => {
   e.preventDefault();
   deferredPWAInstallPrompt = e;
 
-  // Si no ha sido descartado recientemente ni está ya instalada, mostrar el banner tras unos segundos
+  // Mostrar banner inferior únicamente en dispositivos móviles (nunca en PC)
   const dismissedUntil = localStorage.getItem('pwaDismissedUntil');
   const now = Date.now();
-  if (!isStandalone && (!dismissedUntil || now > parseInt(dismissedUntil, 10))) {
+  if (isMobileDevice && !isStandalone && (!dismissedUntil || now > parseInt(dismissedUntil, 10))) {
     setTimeout(() => {
       const banner = document.getElementById('pwaInstallBanner');
       if (banner) banner.classList.add('show');
@@ -635,8 +696,8 @@ window.addEventListener('appinstalled', () => {
   deferredPWAInstallPrompt = null;
   const banner = document.getElementById('pwaInstallBanner');
   if (banner) banner.classList.remove('show');
-  const txtInstall = document.getElementById('txtBtnInstallApp');
-  if (txtInstall) txtInstall.innerText = '✓ App Instalada (Modo Offline)';
+  const btnMenu = document.getElementById('btnInstallAppMenu');
+  if (btnMenu) btnMenu.style.display = 'none';
 });
 
 export function cerrarBannerPWA(recordarDespues = false) {
@@ -673,8 +734,8 @@ export async function instalarAppPWA() {
     const { outcome } = await deferredPWAInstallPrompt.userChoice;
     if (outcome === 'accepted') {
       deferredPWAInstallPrompt = null;
-      const txtInstall = document.getElementById('txtBtnInstallApp');
-      if (txtInstall) txtInstall.innerText = '✓ App Instalada';
+      const btnMenu = document.getElementById('btnInstallAppMenu');
+      if (btnMenu) btnMenu.style.display = 'none';
     }
     return;
   }
@@ -729,11 +790,11 @@ function actualizarEstadoRed() {
 
   if (!navigator.onLine) {
     badge.classList.remove('d-none', 'online');
-    if (badgeText) badgeText.innerText = '⚡ Modo Offline';
+    if (badgeText) badgeText.innerText = 'Modo Offline';
   } else {
     badge.classList.remove('d-none');
     badge.classList.add('online');
-    if (badgeText) badgeText.innerText = '🟢 En línea';
+    if (badgeText) badgeText.innerText = 'En línea';
     setTimeout(() => {
       if (navigator.onLine) badge.classList.add('d-none');
     }, 2800);
@@ -743,7 +804,7 @@ function actualizarEstadoRed() {
 export function mostrarInfoModoOffline() {
   Swal.fire({
     icon: 'info',
-    title: navigator.onLine ? 'Conexión Activa' : '⚡ Modo Offline Activo',
+    title: navigator.onLine ? 'Conexión Activa' : 'Modo Offline Activo',
     html: navigator.onLine
       ? 'Tienes conexión a internet activa. Tus fichas se pueden sincronizar con la nube y generar en PDF o Excel.'
       : '<b>Estás trabajando 100% sin conexión a internet.</b><br><br>Puedes llenar cualquier ficha, calcular edades y semanas epidemiológicas, y generar los PDFs oficiales con total normalidad.<br><br>Tus fichas se guardan en tus <b>Borradores Locales</b> en este dispositivo hasta que recuperes señal.',
@@ -763,10 +824,10 @@ if (!navigator.onLine) {
   actualizarEstadoRed();
 }
 
-// Si ya está instalada, actualizar el texto del botón del menú
+// Si ya está instalada (modo app standalone), ocultar por completo el botón del menú hamburguesa
 if (isStandalone) {
-  const txtInstall = document.getElementById('txtBtnInstallApp');
-  if (txtInstall) txtInstall.innerText = '✓ App Instalada (Offline)';
+  const btnMenu = document.getElementById('btnInstallAppMenu');
+  if (btnMenu) btnMenu.style.display = 'none';
 }
 
 // ==========================================
@@ -1365,9 +1426,8 @@ function configurarBuscadorImagenologia({
 
       if (item.personalizado) {
         const badgeCloud = document.createElement('span');
-        badgeCloud.className = 'text-muted';
-        badgeCloud.style.fontSize = '0.72rem';
-        badgeCloud.textContent = '★';
+        badgeCloud.className = 'text-muted d-inline-flex align-items-center';
+        badgeCloud.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.5"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>';
         badgeCloud.title = 'Guardado en catálogo personal/nube';
         div.appendChild(badgeCloud);
       }
@@ -1385,10 +1445,15 @@ function configurarBuscadorImagenologia({
     });
 
     const addRow = document.createElement('div');
-    addRow.className = currentMatches.length === 0 ? 'cie10-autocomplete-item fw-semibold text-primary' : 'cie10-autocomplete-item border-top text-primary';
-    addRow.textContent = currentMatches.length === 0
-      ? `➕ No aparece "${(q || '').trim().toUpperCase()}". Añadir estudio manual...`
-      : '➕ ¿No encuentras el estudio? Añadir manualmente a la nube...';
+    addRow.className = currentMatches.length === 0 ? 'cie10-autocomplete-item fw-semibold text-primary d-flex align-items-center gap-1' : 'cie10-autocomplete-item border-top text-primary d-flex align-items-center gap-1';
+    const plusSvg = '<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>';
+    const txtAdd = currentMatches.length === 0
+      ? `No aparece "${(q || '').trim().toUpperCase()}". Añadir estudio manual...`
+      : '¿No encuentras el estudio? Añadir manualmente a la nube...';
+    const spanAdd = document.createElement('span');
+    spanAdd.textContent = txtAdd;
+    addRow.innerHTML = plusSvg;
+    addRow.appendChild(spanAdd);
     addRow.addEventListener('mousedown', (e) => {
       e.preventDefault();
       abrirManualConQuery(q);
@@ -2078,20 +2143,6 @@ function renderizarListaFilasTratamiento(items, opts = {}) {
   const cont = document.getElementById(containerId);
   if (!cont) return;
 
-  // Asegurar datalists compartidos de Vías y Posologías
-  if (!document.getElementById('listaViasMedSppat')) {
-    const dlV = document.createElement('datalist');
-    dlV.id = 'listaViasMedSppat';
-    dlV.innerHTML = ['IV', 'VO', 'IM', 'SC', 'TOPICA', 'INHAL'].map(v => `<option value="${v}">`).join('');
-    document.body.appendChild(dlV);
-  }
-  if (!document.getElementById('listaPosologiasSppat')) {
-    const dlP = document.createElement('datalist');
-    dlP.id = 'listaPosologiasSppat';
-    dlP.innerHTML = ['STAT', 'C/8H', 'C/12H', 'C/6H', 'C/24H', 'PRN'].map(p => `<option value="${p}">`).join('');
-    document.body.appendChild(dlP);
-  }
-
   const rowsData = (Array.isArray(items) && items.length > 0 ? items : [{}]).slice(0, 7);
   if (containerId === 'sppat_tratamiento_rows') _sppatTtRowsData = rowsData;
   cont.innerHTML = '';
@@ -2110,20 +2161,12 @@ function configurarAutocompletadoMedRow(row, modoSave) {
 
   const aplicarMed = (item) => {
     inpMed.value = item.med;
-    const setIfEmpty = (sel, val) => {
-      const el = row.querySelector(sel);
-      if (el && !el.value.trim() && val) el.value = val;
-    };
-    setIfEmpty('.tt-via', item.via);
-    setIfEmpty('.tt-dosis', item.dosis);
-    setIfEmpty('.tt-pos', item.pos);
-    setIfEmpty('.tt-dias', item.dias);
     cerrar();
     saveFormData(modoSave);
   };
 
   const render = () => {
-    const lista = buscarMedicamentosEmergencia(inpMed.value, 14);
+    const lista = buscarMedicamentosEmergencia(inpMed.value, 16);
     if (!lista.length) {
       cerrar();
       return;
@@ -2136,9 +2179,8 @@ function configurarAutocompletadoMedRow(row, modoSave) {
       div.innerHTML = `
         <div class="d-flex justify-content-between align-items-center gap-2">
           <span class="fw-bold" style="font-size: 0.84rem;">${item.med}</span>
-          <span class="badge rounded-pill" style="font-size: 0.68rem; background: var(--apple-blue-tint); color: var(--apple-blue);">${item.via} · ${item.pos}</span>
+          <span class="text-muted" style="font-size: 0.7rem;">${item.cat}</span>
         </div>
-        <div class="text-muted" style="font-size: 0.72rem;">${item.cat} — Sugerido: ${item.dosis} ${item.via} ${item.pos} x ${item.dias}d</div>
       `;
       div.addEventListener('mousedown', (e) => {
         e.preventDefault();
@@ -2183,17 +2225,17 @@ function configurarAutocompletadoMedRow(row, modoSave) {
     row.innerHTML = `
       <div class="row g-1 align-items-center">
         <div class="col-12 col-md-5 position-relative">
-          <input type="text" class="form-control form-control-sm tt-med" value="${(it.med || '').replace(/"/g, '&quot;')}" placeholder="${idx + 1}. Medicamento (Ej: KETOROLACO 30MG)" autocomplete="off">
+          <input type="text" class="form-control form-control-sm tt-med" value="${(it.med || '').replace(/"/g, '&quot;')}" placeholder="${idx + 1}. Medicamento (Ej: KETOROLACO)" autocomplete="off">
           <div class="cie10-autocomplete-menu tt-med-autocomplete-menu shadow-lg"></div>
         </div>
         <div class="col-4 col-md-1">
-          <input type="text" class="form-control form-control-sm tt-via text-center" list="listaViasMedSppat" value="${(it.via || '').replace(/"/g, '&quot;')}" placeholder="Vía">
+          <input type="text" class="form-control form-control-sm tt-via text-center" value="${(it.via || '').replace(/"/g, '&quot;')}" placeholder="Vía">
         </div>
         <div class="col-4 col-md-2">
           <input type="text" class="form-control form-control-sm tt-dosis text-center" value="${(it.dosis || '').replace(/"/g, '&quot;')}" placeholder="Dosis">
         </div>
         <div class="col-4 col-md-2">
-          <input type="text" class="form-control form-control-sm tt-pos text-center" list="listaPosologiasSppat" value="${(it.pos || '').replace(/"/g, '&quot;')}" placeholder="Posología">
+          <input type="text" class="form-control form-control-sm tt-pos text-center" value="${(it.pos || '').replace(/"/g, '&quot;')}" placeholder="Posología">
         </div>
         <div class="col-9 col-md-1">
           <input type="text" class="form-control form-control-sm tt-dias text-center" value="${(it.dias || '').replace(/"/g, '&quot;')}" placeholder="Días">

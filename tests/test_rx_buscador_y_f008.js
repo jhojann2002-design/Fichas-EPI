@@ -90,13 +90,18 @@ async function runTests() {
   assert(!html.includes('id="f008_chips_rx"'), 'No debe mostrar pastillas frecuentes en Form 008 Sec K');
 
   const medsMod = await import('../js/medsEmergencia.js');
-  assert(medsMod.MEDICAMENTOS_EMERGENCIA.length >= 25, 'Debe tener >= 25 fármacos frecuentes en emergencias');
+  assert(medsMod.MEDICAMENTOS_EMERGENCIA.length >= 100, 'Debe tener >= 100 fármacos genéricos de emergencias');
   const medMatch = medsMod.buscarMedicamentosEmergencia('KETOROL');
-  assert(medMatch.some(m => m.med.includes('KETOROLACO') && m.via), 'Buscador de fármacos debe sugerir KETOROLACO con vía y dosis');
+  assert(
+    medMatch.some(m => m.med === 'KETOROLACO' && m.via === undefined && m.dosis === undefined),
+    'Buscador de fármacos debe sugerir solo el nombre genérico limpio (KETOROLACO) sin vía ni dosis'
+  );
 
   assert(css.includes('body[data-modo="f008"]'), 'styles.css debe incluir paleta para modo f008');
   assert(css.includes('.badge-form-mode.badge-f008'), 'styles.css debe incluir badge-f008');
   assert(css.includes('.form-switch.form-switch-sm'), 'styles.css debe soportar interruptores pequeños sin desfase');
+  assert(css.includes('min-width: 20px !important; height: 20px !important'), 'styles.css debe mantener los radios circulares');
+  assert(css.includes('.accordion .collapsing'), 'styles.css debe evitar saltos de altura al desplegar acordeones');
   assert(css.includes('#accordionF008 .accordion-button.collapsed'), 'styles.css debe redondear desplegables colapsados del 008');
   assert(storageJs.includes("'f008FormData'"), 'storage.js debe usar f008FormData independiente');
   assert(storageJs.includes("startsWith('f008_')"), 'storage.js debe aislar campos f008_');
@@ -104,7 +109,10 @@ async function runTests() {
   assert(mainJs.includes('export async function descargarSolo008'), 'main.js debe exportar descargarSolo008');
   assert(mainJs.includes('split(/\\s+\\/\\s+|\\n+/)'), 'main.js no debe cortar descripciones CPT con comas');
   assert(mainJs.includes('e.preventDefault()'), 'main.js debe bloquear apertura de Epicrisis SPPAT cuando switch está apagado');
-  console.log('✓ PASS: Contratos HTML, CSS, Medicamentos, Storage, Cloud y Main verificados');
+  assert(mainJs.includes('bienvenida_v2_vista') && !mainJs.includes('¡Nuevas Funciones!'), 'main.js debe usar el resumen de bienvenida compacto único');
+  assert(mainJs.includes('isMobileDevice && !isStandalone'), 'main.js no debe mostrar el banner PWA en PC');
+  assert(!mainJs.includes('listaViasMedSppat') && !mainJs.includes('listaPosologiasSppat'), 'main.js no debe inyectar datalists de vía o posología');
+  console.log('✓ PASS: Contratos HTML, CSS, Medicamentos, PWA, Bienvenida, Storage, Cloud y Main verificados');
 
   // 4. Prueba real con PDF-Lib local generando Form. 008 (2 páginas) en ambos escenarios clínicos
   const { PDFDocument, StandardFonts } = require(path.join(root, 'vendor/pdf-lib.min.js'));

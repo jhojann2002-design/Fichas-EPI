@@ -59,6 +59,11 @@ body {
   transition: height 0.35s cubic-bezier(0.25, 0.8, 0.25, 1);
 }
 
+.accordion .collapsing {
+  transition: none !important;
+  height: auto !important;
+}
+
 .glass-header {
   position: sticky;
   top: 0;
@@ -538,7 +543,7 @@ select option,
 
 .form-check { display: flex; align-items: center; padding-left: 0; margin-bottom: 12px; }
 
-.form-check-input,
+.form-check-input:not([type="radio"]),
 .form-switch .form-check-input {
   appearance: none !important; -webkit-appearance: none !important;
   width: 44px; min-width: 44px; height: 24px;
@@ -550,22 +555,22 @@ select option,
   margin-top: 0; margin-right: 12px; margin-left: 0 !important;
   flex-shrink: 0; background-image: none !important;
 }
-.form-check-input::after,
+.form-check-input:not([type="radio"])::after,
 .form-switch .form-check-input::after {
   content: ''; position: absolute; top: 2px; left: 2px;
   width: 20px; height: 20px; background-color: white;
   border-radius: 50% !important; box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
   transition: transform 0.3s cubic-bezier(0.2, 0.85, 0.32, 1.2);
 }
-.form-check-input:checked,
+.form-check-input:not([type="radio"]):checked,
 .form-switch .form-check-input:checked {
   background-color: var(--apple-switch-checked);
   border-color: var(--apple-switch-checked);
 }
-.form-check-input:checked::after,
+.form-check-input:not([type="radio"]):checked::after,
 .form-switch .form-check-input:checked::after { transform: translateX(20px); }
 .form-switch.form-switch-sm .form-check-input {
-  width: 36px !important; min-width: 36px; height: 20px;
+  width: 36px !important; min-width: 36px !important; height: 20px;
 }
 .form-switch.form-switch-sm .form-check-input::after {
   width: 16px; height: 16px;
@@ -576,8 +581,14 @@ select option,
 .form-check-input:disabled { opacity: 0.5; cursor: not-allowed; }
 
 input[type="radio"].form-check-input {
-  width: 20px; height: 20px; background-color: transparent;
+  appearance: none !important; -webkit-appearance: none !important;
+  width: 20px !important; min-width: 20px !important; height: 20px !important;
+  background-color: transparent; background-image: none !important;
   border: 1px solid var(--apple-text-muted); border-radius: 50% !important;
+  position: relative; cursor: pointer; outline: none;
+  margin-top: 0; margin-right: 10px; margin-left: 0 !important;
+  flex-shrink: 0; padding: 0;
+  transition: border-color 0.2s ease, border-width 0.15s ease;
 }
 input[type="radio"].form-check-input::after { display: none; }
 input[type="radio"].form-check-input:checked {
@@ -2336,4 +2347,54 @@ body[data-modo="epicrisis"] #optSwitchEpiMobile .icon-wrap-switch {
   align-items: center;
   justify-content: center;
   font-size: 1.3rem;
+}
+
+.btn-limpiar-as400,
+.icon-label-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.bienvenida-resumen-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  text-align: left;
+  font-size: 0.86rem;
+}
+
+.bienvenida-resumen-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--apple-subcard-bg);
+  border: 1px solid var(--apple-border);
+}
+
+.bienvenida-resumen-icon {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  background: var(--apple-blue-tint);
+  color: var(--apple-blue);
+}
+
+.bienvenida-detalles summary {
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 0.84rem;
+  color: var(--apple-blue);
+  user-select: none;
+  list-style: none;
+}
+
+.bienvenida-detalles summary::-webkit-details-marker {
+  display: none;
 }

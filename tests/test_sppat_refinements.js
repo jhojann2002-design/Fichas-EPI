@@ -131,7 +131,7 @@ async function runSppatTests() {
   ].forEach(id => {
     assert(
       html.includes(`limpiarTextoAS400EnTextarea('${id}')`),
-      `HTML debe tener botón 🧹 Limpiar AS400 para #${id}`
+      `HTML debe tener botón Limpiar AS400 para #${id}`
     );
   });
 

@@ -1209,7 +1209,7 @@ export function abrirGestionMedicos(opciones = {}) {
           return;
         }
         if (ciOk && nomRes.valido) {
-          if (statusCi) statusCi.innerHTML = '<span class="text-success fw-semibold">✓ C.I. y nombre válidos · Se guardará en nube del establecimiento y local.</span>';
+          if (statusCi) statusCi.innerHTML = '<span class="text-success fw-semibold d-inline-flex align-items-center gap-1"><svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg> C.I. y nombre válidos · Se guardará en nube del establecimiento y local.</span>';
         } else if (!ciOk) {
           if (statusCi) statusCi.innerHTML = `<span class="text-warning-emphasis">${ced ? 'Cédula inválida' : 'Sin cédula'}: se guardará solo en este dispositivo (no sube a la nube).</span>`;
         } else {
@@ -1308,7 +1308,7 @@ export function abrirGestionMedicos(opciones = {}) {
               </div>
               <div class="d-flex align-items-center gap-1 flex-shrink-0">
                 ${btnUsar}
-                <button type="button" class="btn btn-sm ${fav ? 'btn-warning' : 'btn-outline-secondary'} py-0 px-2 d-inline-flex align-items-center btn-fav-medico" data-id="${escapeHtml(m.id)}" title="Favorito" style="font-size:0.74rem;">★</button>
+                <button type="button" class="btn btn-sm ${fav ? 'btn-warning' : 'btn-outline-secondary'} py-0 px-2 d-inline-flex align-items-center btn-fav-medico" data-id="${escapeHtml(m.id)}" title="Favorito" style="font-size:0.74rem;">${svgStar}</button>
                 <button type="button" class="btn btn-sm btn-outline-primary py-0 px-2 d-inline-flex align-items-center btn-editar-medico" data-id="${escapeHtml(m.id)}" title="Editar médico">${svgEdit}</button>
                 <button type="button" class="btn btn-sm btn-outline-danger py-0 px-2 d-inline-flex align-items-center btn-borrar-medico" data-id="${escapeHtml(m.id)}" title="Ocultar / Eliminar">${svgTrash}</button>
               </div>

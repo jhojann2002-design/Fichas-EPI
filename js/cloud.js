@@ -330,7 +330,7 @@ export async function cargarFichaNube() {
 
     let htmlContent = `
       <div class="mb-3">
-        <input type="text" id="filtroFichasNube" class="form-control" placeholder="🔍 Buscar por cédula o nombre..." style="border-radius: 8px;">
+        <input type="text" id="filtroFichasNube" class="form-control" placeholder="Buscar por cédula o nombre..." style="border-radius: 8px;">
       </div>
       <div id="listaFichasNubeCont" class="list-group text-start" style="max-height: 400px; overflow-y: auto;">
     `;

@@ -360,7 +360,7 @@ function renderizarListaEstablecimientos(porEstDetalle, porEstConteo) {
     return `
       <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; padding: 7px 10px; border-bottom: 1px solid var(--apple-border); font-size: 0.82rem;">
         <div style="min-width: 0; flex: 1;">
-          <div style="color: var(--apple-text); text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" title="${safeNombre}">🏥 ${safeNombre}</div>
+          <div class="d-flex align-items-center gap-1" style="color: var(--apple-text); text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" title="${safeNombre}"><svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="var(--apple-blue)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><path d="M12 6v4"/><path d="M14 14h-4"/><path d="M14 18h-4"/><path d="M14 8h-4"/><path d="M18 12h2a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2h2"/><path d="M18 22V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v18"/></svg> ${safeNombre}</div>
           ${subHtml}
         </div>
         <span style="font-weight: 700; color: var(--apple-blue); white-space: nowrap;">${Number(info.total || 0).toLocaleString()}</span>
@@ -434,7 +434,7 @@ export function mostrarModalEstadisticas() {
 
   const bannerPendientes = numPendientes > 0
     ? `<div style="background: rgba(255, 149, 0, 0.1); border: 1px solid rgba(255, 149, 0, 0.3); border-radius: 8px; padding: 6px 12px; margin-bottom: 12px; font-size: 0.8rem; color: #d97706; display: flex; justify-content: space-between; align-items: center;">
-         <span>🔄 Hay <b>${numPendientes}</b> ficha(s) pendientes de sincronizar con Google Sheets.</span>
+         <span class="d-inline-flex align-items-center gap-1"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg> Hay <b>${numPendientes}</b> ficha(s) pendientes de sincronizar con Google Sheets.</span>
          <button type="button" class="btn btn-sm btn-outline-warning py-0 px-2" style="font-size: 0.72rem;" onclick="window.sincronizarFichasPendientes().then(() => Swal.close())">Sincronizar</button>
        </div>`
     : '';
@@ -479,23 +479,23 @@ export function mostrarModalEstadisticas() {
         <div style="background: var(--apple-subcard-bg); border: 1px solid var(--apple-border); border-radius: 10px; padding: 10px 12px;">
           <div style="font-size: 0.75rem; font-weight: 700; color: var(--apple-text-muted); text-transform: uppercase; margin-bottom: 6px;">Por Formulario (Local)</div>
           <div style="display: flex; justify-content: space-between; font-size: 0.82rem; margin-bottom: 3px;">
-            <span>🩺 Fichas EPI Individual:</span>
+            <span class="d-inline-flex align-items-center gap-1"><svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="var(--apple-blue)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg> Fichas EPI Individual:</span>
             <b style="color: var(--apple-blue);">${epiIndCount}</b>
           </div>
           <div style="display: flex; justify-content: space-between; font-size: 0.82rem; margin-bottom: 3px;">
-            <span>🫁 Tuberculosis (TB):</span>
+            <span class="d-inline-flex align-items-center gap-1"><svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#0ea5e9" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg> Tuberculosis (TB):</span>
             <b style="color: #0ea5e9;">${tbCount}</b>
           </div>
           <div style="display: flex; justify-content: space-between; font-size: 0.82rem; margin-bottom: 3px;">
-            <span>🚗 Expediente SPPAT:</span>
+            <span class="d-inline-flex align-items-center gap-1"><svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#ff3b30" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="4"/></svg> Expediente SPPAT:</span>
             <b style="color: #ff3b30;">${stats.porModo.sppat}</b>
           </div>
           <div style="display: flex; justify-content: space-between; font-size: 0.82rem; margin-bottom: 3px;">
-            <span>🚑 Formulario 008:</span>
+            <span class="d-inline-flex align-items-center gap-1"><svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#6f42c1" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg> Formulario 008:</span>
             <b style="color: #6f42c1;">${stats.porModo.f008 || 0}</b>
           </div>
           <div style="display: flex; justify-content: space-between; font-size: 0.82rem;">
-            <span>📋 Epicrisis (006):</span>
+            <span class="d-inline-flex align-items-center gap-1"><svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#34c759" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="2" width="8" height="4" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></svg> Epicrisis (006):</span>
             <b style="color: #34c759;">${stats.porModo.epicrisis}</b>
           </div>
         </div>
@@ -504,15 +504,15 @@ export function mostrarModalEstadisticas() {
           <div style="font-size: 0.75rem; font-weight: 700; color: var(--apple-text-muted); text-transform: uppercase; margin-bottom: 6px;">Por Institución y Formato</div>
           ${instHtml}
           <div style="border-top: 1px dashed var(--apple-border); margin-top: 6px; padding-top: 5px; display: flex; justify-content: space-between; font-size: 0.78rem; color: var(--apple-text-muted);">
-            <span>📄 PDF: <b style="color: var(--apple-text);">${stats.porFormato.pdf}</b></span>
-            <span>📊 Excel: <b style="color: var(--apple-text);">${stats.porFormato.excel}</b></span>
+            <span class="d-inline-flex align-items-center gap-1"><svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg> PDF: <b style="color: var(--apple-text);">${stats.porFormato.pdf}</b></span>
+            <span class="d-inline-flex align-items-center gap-1"><svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg> Excel: <b style="color: var(--apple-text);">${stats.porFormato.excel}</b></span>
           </div>
         </div>
       </div>
 
       <!-- DESGLOSE GLOBAL DE LA NUBE (TODAS LAS UNIDADES) -->
       <div style="margin-bottom: 14px;">
-        <div style="font-size: 0.78rem; font-weight: 700; color: #af52de; text-transform: uppercase; margin-bottom: 6px; letter-spacing: 0.5px;">🌐 Desglose Global (Hospitales e Instituciones)</div>
+        <div class="d-flex align-items-center gap-1" style="font-size: 0.78rem; font-weight: 700; color: #af52de; text-transform: uppercase; margin-bottom: 6px; letter-spacing: 0.5px;"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg> Desglose Global (Hospitales e Instituciones)</div>
         <div id="statsGlobalPanel" style="max-height: 170px; overflow-y: auto; background: var(--apple-subcard-bg); border-radius: 10px; border: 1px solid var(--apple-border); padding: 8px 10px;">
           <div style="font-size: 0.8rem; color: var(--apple-text-muted); text-align: center; padding: 6px;">
             ${estaOnline ? 'Consultando datos globales de Google Sheets...' : 'Conéctate a internet para ver el desglose global de todas las unidades.'}
@@ -547,7 +547,7 @@ export function mostrarModalEstadisticas() {
 
   if (typeof Swal !== 'undefined') {
     Swal.fire({
-      title: '📊 Estadísticas de Fichas',
+      title: 'Estadísticas de Fichas',
       html: modalHtml,
       width: '660px',
       showCloseButton: true,

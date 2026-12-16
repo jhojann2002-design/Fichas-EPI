@@ -743,7 +743,7 @@ export function abrirModalBorradores() {
 
   let htmlContent = `
     <div class="d-flex gap-2 align-items-center mb-3">
-      <input type="text" id="filtroBorradores" class="form-control" placeholder="🔍 Buscar por cédula o nombre..." style="border-radius: 8px;">
+      <input type="text" id="filtroBorradores" class="form-control" placeholder="Buscar por cédula o nombre..." style="border-radius: 8px;">
       <button type="button" class="btn btn-sm btn-apple text-nowrap d-flex align-items-center gap-1" style="font-size: 0.8rem; padding: 8px 12px;" onclick="sincronizarBorradoresNube()" title="Subir todos los borradores a la nube">
         <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 16.9A5 5 0 0 0 18 7h-1.26a8 8 0 1 0-11.62 9"></path><polyline points="16 12 12 8 8 12"></polyline><line x1="12" y1="8" x2="12" y2="21"></line></svg>
         Sincronizar Nube

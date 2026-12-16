@@ -1717,11 +1717,11 @@
             <div class="d-inline-flex p-1 sppat-subcard rounded-pill">
               <div class="form-check form-check-inline m-0 me-1">
                 <input class="btn-check save-state" type="radio" name="sppat_quien_firma" id="sppat_firma_px" value="PACIENTE" checked onchange="window.alternarQuienFirmaSppat('PACIENTE')">
-                <label class="btn btn-sm rounded-pill px-3 py-2" for="sppat_firma_px" style="font-size: 0.84rem; font-weight: 600;">👤 Paciente Firma</label>
+                <label class="btn btn-sm rounded-pill px-3 py-2" for="sppat_firma_px" style="font-size: 0.84rem; font-weight: 600;"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="me-1"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>Paciente Firma</label>
               </div>
               <div class="form-check form-check-inline m-0">
                 <input class="btn-check save-state" type="radio" name="sppat_quien_firma" id="sppat_firma_rep" value="REPRESENTANTE" onchange="window.alternarQuienFirmaSppat('REPRESENTANTE')">
-                <label class="btn btn-sm rounded-pill px-3 py-2" for="sppat_firma_rep" style="font-size: 0.84rem; font-weight: 600;">👥 Familiar / Representante</label>
+                <label class="btn btn-sm rounded-pill px-3 py-2" for="sppat_firma_rep" style="font-size: 0.84rem; font-weight: 600;"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="me-1"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>Familiar / Representante</label>
               </div>
             </div>
           </div>
@@ -1837,7 +1837,7 @@
                 <div class="mb-4">
                   <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
                     <label for="sppat_relato_accidente" class="mb-0">F. Enfermedad Actual / Relato Clínico:</label>
-                    <button type="button" class="btn btn-sm btn-outline-secondary btn-limpiar-as400" onclick="window.limpiarTextoAS400EnTextarea('sppat_relato_accidente')" title="Eliminar saltos de línea copiados del AS400">🧹 Limpiar AS400</button>
+                    <button type="button" class="btn btn-sm btn-outline-secondary btn-limpiar-as400" onclick="window.limpiarTextoAS400EnTextarea('sppat_relato_accidente')" title="Eliminar saltos de línea copiados del AS400"><svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/></svg> Limpiar AS400</button>
                   </div>
                   <textarea id="sppat_relato_accidente" class="form-control save-state" rows="3" placeholder="Ej: MIENTRAS CONDUCIA MOTOCICLETA, FUE IMPACTADO POR AUTOMOVIL, PRESENTANDO TRAUMA EN EXTREMIDAD INFERIOR..."></textarea>
                 </div>
@@ -1899,7 +1899,7 @@
                       <div class="mt-3">
                         <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
                           <label for="sppat_antecedentes" class="mb-0">Categorías y descripción:</label>
-                          <button type="button" class="btn btn-sm btn-outline-secondary btn-limpiar-as400" onclick="window.limpiarTextoAS400EnTextarea('sppat_antecedentes')">🧹 Limpiar AS400</button>
+                          <button type="button" class="btn btn-sm btn-outline-secondary btn-limpiar-as400" onclick="window.limpiarTextoAS400EnTextarea('sppat_antecedentes')"><svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/></svg> Limpiar AS400</button>
                         </div>
                         <div class="d-flex flex-wrap gap-3 mb-3 p-3 sppat-subcard">
                           <div class="form-check form-check-inline m-0"><input class="form-check-input save-state" type="checkbox" id="sppat_app_1"><label class="form-check-label" for="sppat_app_1">1. Alérgicos</label></div>
@@ -1942,14 +1942,14 @@
                   <div class="col-12 col-md-6">
                     <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
                       <label for="sppat_examen_fisico" class="mb-0">Examen Físico Regional:</label>
-                      <button type="button" class="btn btn-sm btn-outline-secondary btn-limpiar-as400" onclick="window.limpiarTextoAS400EnTextarea('sppat_examen_fisico')">🧹 Limpiar AS400</button>
+                      <button type="button" class="btn btn-sm btn-outline-secondary btn-limpiar-as400" onclick="window.limpiarTextoAS400EnTextarea('sppat_examen_fisico')"><svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/></svg> Limpiar AS400</button>
                     </div>
                     <textarea id="sppat_examen_fisico" class="form-control save-state" rows="3" placeholder="Ej: Herida o laceraciones en extremidad..."></textarea>
                   </div>
                   <div class="col-12 col-md-6">
                     <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
                       <label for="sppat_examen_trauma" class="mb-0">Examen Físico de Trauma / Crítico:</label>
-                      <button type="button" class="btn btn-sm btn-outline-secondary btn-limpiar-as400" onclick="window.limpiarTextoAS400EnTextarea('sppat_examen_trauma')">🧹 Limpiar AS400</button>
+                      <button type="button" class="btn btn-sm btn-outline-secondary btn-limpiar-as400" onclick="window.limpiarTextoAS400EnTextarea('sppat_examen_trauma')"><svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/></svg> Limpiar AS400</button>
                     </div>
                     <textarea id="sppat_examen_trauma" class="form-control save-state" rows="3" placeholder="Ej: Deformidad ósea, movilidad patológica, pulsos distales..."></textarea>
                   </div>
@@ -1961,7 +1961,7 @@
                     <small class="fw-bold text-uppercase text-primary d-block mb-2" style="font-size: 0.82rem; letter-spacing: 0.04em;">L. Diagnósticos Presuntivos (hasta 3)</small>
                     <div class="row g-3 mb-2 align-items-end">
                       <div class="col-12 col-md-9 position-relative">
-                        <label>🔍 Presuntivo 1:</label>
+                        <label><svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="me-1"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>Presuntivo 1:</label>
                         <input type="text" id="sppat_diag_principal_txt" class="form-control save-state cie10-search-desc" placeholder="Ej: MOTOCICLISTA LESIONADO POR COLISIÓN..." autocomplete="off">
                       </div>
                       <div class="col-12 col-md-3 position-relative">
@@ -1971,7 +1971,7 @@
                     </div>
                     <div class="row g-3 mb-2 align-items-end pt-2 border-top" id="filaSppatDiagPre2" style="display: none; border-color: var(--apple-border) !important;">
                       <div class="col-12 col-md-8 position-relative">
-                        <label>🔍 Presuntivo 2:</label>
+                        <label><svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="me-1"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>Presuntivo 2:</label>
                         <input type="text" id="sppat_diag_sec_txt" class="form-control save-state cie10-search-desc" placeholder="Ej: FRACTURA DEL MALEOLO EXTERNO..." autocomplete="off">
                       </div>
                       <div class="col-9 col-md-3 position-relative">
@@ -1979,12 +1979,12 @@
                         <input type="text" id="sppat_diag_sec_cie" class="form-control save-state text-uppercase text-center fw-bold cie10-search-code" placeholder="Ej: S82.6" autocomplete="off">
                       </div>
                       <div class="col-3 col-md-1 text-end">
-                        <button type="button" class="btn btn-outline-danger w-100" onclick="window.eliminarFilaDx008?.('sppat', 'pre', 2)" title="Quitar presuntivo 2">🗑️</button>
+                        <button type="button" class="btn btn-outline-danger w-100" onclick="window.eliminarFilaDx008?.('sppat', 'pre', 2)" title="Quitar presuntivo 2"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></button>
                       </div>
                     </div>
                     <div class="row g-3 mb-2 align-items-end pt-2 border-top" id="filaSppatDiag3" style="display: none; border-color: var(--apple-border) !important;">
                       <div class="col-12 col-md-8 position-relative">
-                        <label>🔍 Presuntivo 3:</label>
+                        <label><svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="me-1"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>Presuntivo 3:</label>
                         <input type="text" id="sppat_diag_3_txt" class="form-control save-state cie10-search-desc" placeholder="Ej: HERIDA DEL CUERO CABELLUDO..." autocomplete="off">
                       </div>
                       <div class="col-9 col-md-3 position-relative">
@@ -1992,22 +1992,22 @@
                         <input type="text" id="sppat_diag_3_cie" class="form-control save-state text-uppercase text-center fw-bold cie10-search-code" placeholder="Ej: S01.0" autocomplete="off">
                       </div>
                       <div class="col-3 col-md-1 text-end">
-                        <button type="button" class="btn btn-outline-danger w-100" onclick="window.eliminarSppatDiag3()" title="Quitar presuntivo 3">🗑️</button>
+                        <button type="button" class="btn btn-outline-danger w-100" onclick="window.eliminarSppatDiag3()" title="Quitar presuntivo 3"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></button>
                       </div>
                     </div>
                     <div class="mt-2" id="contenedorBtnAgregarSppatDiag3">
-                      <button type="button" id="btnAgregarSppatDiag3" class="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-1" onclick="window.agregarSiguienteDx008?.('sppat', 'pre')">➕ Agregar Presuntivo</button>
+                      <button type="button" id="btnAgregarSppatDiag3" class="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-1" onclick="window.agregarSiguienteDx008?.('sppat', 'pre')"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="me-1"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>Agregar Presuntivo</button>
                     </div>
                   </div>
 
                   <div class="pt-3 border-top" style="border-color: var(--apple-border) !important;">
                     <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
                       <small class="fw-bold text-uppercase text-primary" style="font-size: 0.82rem; letter-spacing: 0.04em;">M. Diagnósticos Definitivos (hasta 3)</small>
-                      <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" style="font-size: 0.74rem;" onclick="window.copiarPresuntivosADefinitivos?.('sppat')">📋 Copiar presuntivos</button>
+                      <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" style="font-size: 0.74rem;" onclick="window.copiarPresuntivosADefinitivos?.('sppat')"><svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="me-1"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>Copiar presuntivos</button>
                     </div>
                     <div class="row g-3 mb-2 align-items-end">
                       <div class="col-12 col-md-9 position-relative">
-                        <label>🔍 Definitivo 1:</label>
+                        <label><svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="me-1"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>Definitivo 1:</label>
                         <input type="text" id="sppat_diag_def1_txt" class="form-control save-state cie10-search-desc" placeholder="Opcional: diagnóstico definitivo principal..." autocomplete="off">
                       </div>
                       <div class="col-12 col-md-3 position-relative">
@@ -2017,7 +2017,7 @@
                     </div>
                     <div class="row g-3 mb-2 align-items-end pt-2 border-top" id="filaSppatDiagDef2" style="display: none; border-color: var(--apple-border) !important;">
                       <div class="col-12 col-md-8 position-relative">
-                        <label>🔍 Definitivo 2:</label>
+                        <label><svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="me-1"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>Definitivo 2:</label>
                         <input type="text" id="sppat_diag_def2_txt" class="form-control save-state cie10-search-desc" placeholder="Definitivo 2..." autocomplete="off">
                       </div>
                       <div class="col-9 col-md-3 position-relative">
@@ -2025,12 +2025,12 @@
                         <input type="text" id="sppat_diag_def2_cie" class="form-control save-state text-uppercase text-center fw-bold cie10-search-code" autocomplete="off">
                       </div>
                       <div class="col-3 col-md-1 text-end">
-                        <button type="button" class="btn btn-outline-danger w-100" onclick="window.eliminarFilaDx008?.('sppat', 'def', 2)" title="Quitar definitivo 2">🗑️</button>
+                        <button type="button" class="btn btn-outline-danger w-100" onclick="window.eliminarFilaDx008?.('sppat', 'def', 2)" title="Quitar definitivo 2"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></button>
                       </div>
                     </div>
                     <div class="row g-3 mb-2 align-items-end pt-2 border-top" id="filaSppatDiagDef3" style="display: none; border-color: var(--apple-border) !important;">
                       <div class="col-12 col-md-8 position-relative">
-                        <label>🔍 Definitivo 3:</label>
+                        <label><svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="me-1"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>Definitivo 3:</label>
                         <input type="text" id="sppat_diag_def3_txt" class="form-control save-state cie10-search-desc" placeholder="Definitivo 3..." autocomplete="off">
                       </div>
                       <div class="col-9 col-md-3 position-relative">
@@ -2038,11 +2038,11 @@
                         <input type="text" id="sppat_diag_def3_cie" class="form-control save-state text-uppercase text-center fw-bold cie10-search-code" autocomplete="off">
                       </div>
                       <div class="col-3 col-md-1 text-end">
-                        <button type="button" class="btn btn-outline-danger w-100" onclick="window.eliminarFilaDx008?.('sppat', 'def', 3)" title="Quitar definitivo 3">🗑️</button>
+                        <button type="button" class="btn btn-outline-danger w-100" onclick="window.eliminarFilaDx008?.('sppat', 'def', 3)" title="Quitar definitivo 3"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></button>
                       </div>
                     </div>
                     <div class="mt-2" id="contenedorBtnAgregarSppatDiagDef">
-                      <button type="button" id="btnAgregarSppatDiagDef" class="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-1" onclick="window.agregarSiguienteDx008?.('sppat', 'def')">➕ Agregar Definitivo</button>
+                      <button type="button" id="btnAgregarSppatDiagDef" class="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-1" onclick="window.agregarSiguienteDx008?.('sppat', 'def')"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="me-1"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>Agregar Definitivo</button>
                     </div>
                   </div>
                 </div>
@@ -2051,17 +2051,17 @@
                 <div class="p-3 p-md-4 sppat-subcard mb-4">
                   <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
                     <small class="fw-bold text-uppercase text-primary" style="font-size: 0.82rem; letter-spacing: 0.04em;">N. Plan de Tratamiento</small>
-                    <button type="button" class="btn btn-sm btn-outline-primary py-1 px-3" style="font-size: 0.78rem;" onclick="window.agregarFilaTratamientoSppat?.()">➕ Agregar fila</button>
+                    <button type="button" class="btn btn-sm btn-outline-primary py-1 px-3" style="font-size: 0.78rem;" onclick="window.agregarFilaTratamientoSppat?.()"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="me-1"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>Agregar fila</button>
                   </div>
                   <div id="sppat_tratamiento_rows" class="d-flex flex-column gap-2 mb-3"></div>
                   <details class="mt-2">
-                    <summary class="text-muted small fw-semibold" style="font-size: 0.8rem; cursor: pointer;">📋 Pegar tratamiento desde AS400</summary>
+                    <summary class="text-muted small fw-semibold" style="font-size: 0.8rem; cursor: pointer;"><svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="me-1"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>Pegar tratamiento desde AS400</summary>
                     <div class="mt-2">
                       <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
                         <small class="text-muted">Ej: 1. KETOROLACO 60MG IV STAT</small>
                         <div class="d-flex gap-2">
-                          <button type="button" class="btn btn-sm btn-outline-primary py-0 px-2" style="font-size: 0.76rem;" onclick="window.convertirTratamientoLibreAFilasSppat?.()">🔄 Pasar a filas</button>
-                          <button type="button" class="btn btn-sm btn-outline-secondary btn-limpiar-as400" onclick="window.limpiarTextoAS400EnTextarea('sppat_tratamiento')">🧹 Limpiar AS400</button>
+                          <button type="button" class="btn btn-sm btn-outline-primary py-0 px-2" style="font-size: 0.76rem;" onclick="window.convertirTratamientoLibreAFilasSppat?.()"><svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="me-1"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>Pasar a filas</button>
+                          <button type="button" class="btn btn-sm btn-outline-secondary btn-limpiar-as400" onclick="window.limpiarTextoAS400EnTextarea('sppat_tratamiento')"><svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/></svg> Limpiar AS400</button>
                         </div>
                       </div>
                       <textarea id="sppat_tratamiento" class="form-control save-state" rows="2" placeholder="1. CEFTRIAXONA 1G IV C/12H&#10;2. KETOROLACO 60MG IV STAT"></textarea>
@@ -2148,7 +2148,7 @@
                 <div class="mb-4">
                   <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
                     <label for="sppat_relato_reclamacion" class="mb-0">2.1 Informe del Accidente:</label>
-                    <button type="button" class="btn btn-sm btn-outline-primary py-1 px-3" style="font-size: 0.78rem;" onclick="window.resumirRelatoParaReclamacionSppat?.()">📋 Resumir del 008</button>
+                    <button type="button" class="btn btn-sm btn-outline-primary py-1 px-3" style="font-size: 0.78rem;" onclick="window.resumirRelatoParaReclamacionSppat?.()"><svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="me-1"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>Resumir del 008</button>
                   </div>
                   <input type="text" id="sppat_relato_reclamacion" class="form-control save-state" maxlength="165" placeholder="Ej: PACIENTE SUFRE ACCIDENTE DE TRANSITO EN MOTOCICLETA CON TRAUMA EN TOBILLO DERECHO">
                 </div>
@@ -2178,7 +2178,7 @@
                       <input class="form-check-input save-state" type="checkbox" role="switch" id="sppat_recl_incluir_p3_5" style="width: 44px; min-width: 44px; margin-right: 6px;" onchange="window.alternarReclamacionPuntos3a5Sppat?.(this.checked)">
                       <label class="form-check-label fw-bold text-primary mb-0" for="sppat_recl_incluir_p3_5" style="cursor: pointer;">Llenar Puntos 3 al 5</label>
                     </div>
-                    <button type="button" id="btnPrecargarRecl008" class="btn btn-sm btn-outline-primary py-1 px-3" style="font-size: 0.78rem; display: none;" onclick="window.precargarReclamacionPuntos3a5Desde008?.()">📋 Precargar desde 008</button>
+                    <button type="button" id="btnPrecargarRecl008" class="btn btn-sm btn-outline-primary py-1 px-3" style="font-size: 0.78rem; display: none;" onclick="window.precargarReclamacionPuntos3a5Desde008?.()"><svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="me-1"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>Precargar desde 008</button>
                   </div>
 
                   <div id="bloqueReclPuntos3a5" class="mt-4" style="display: none;">
@@ -2277,7 +2277,7 @@
 
                 <!-- Buscador Inteligente de Imagenología (Tarifario IESS + Nube) -->
                 <div class="mb-3 position-relative">
-                  <label for="sppat_rx_buscador">🔍 Buscar RX, Tomografía o Ecografía (código o nombre):</label>
+                  <label for="sppat_rx_buscador"><svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="me-1"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>Buscar RX, Tomografía o Ecografía (código o nombre):</label>
                   <input type="text" id="sppat_rx_buscador" class="form-control" placeholder="Ej: 73600, 710015, TOBILLO, TAC CRANEO, ECO ABDOMEN..." autocomplete="off">
                   <div id="sppat_rx_buscador_menu" class="cie10-autocomplete-menu rx-search-dropdown shadow-lg"></div>
                 </div>
@@ -2287,7 +2287,7 @@
 
                 <!-- Alta rápida manual colapsable -->
                 <details class="p-3 sppat-subcard mb-4" id="detallesNuevoRxSppat">
-                  <summary class="fw-semibold text-primary" style="font-size: 0.84rem; cursor: pointer;">➕ ¿No está en la lista? Añadir estudio manual y guardar en la nube</summary>
+                  <summary class="fw-semibold text-primary" style="font-size: 0.84rem; cursor: pointer;"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="me-1"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>¿No está en la lista? Añadir estudio manual y guardar en la nube</summary>
                   <div class="row g-3 align-items-end mt-2">
                     <div class="col-12 col-md-6">
                       <label for="nuevo_rx_estudio">Nombre del estudio:</label>
@@ -2298,7 +2298,7 @@
                       <input type="text" id="nuevo_rx_codigo" class="form-control" placeholder="Ej: 73030">
                     </div>
                     <div class="col-5 col-md-3">
-                      <button type="button" id="btnGuardarNuevoRx" class="btn btn-outline-primary w-100" onclick="window.guardarNuevoEstudioRxSppat?.()">💾 Guardar y seleccionar</button>
+                      <button type="button" id="btnGuardarNuevoRx" class="btn btn-outline-primary w-100" onclick="window.guardarNuevoEstudioRxSppat?.()"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="me-1"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>Guardar y seleccionar</button>
                     </div>
                   </div>
                 </details>
@@ -2321,7 +2321,7 @@
                 <div>
                   <div class="d-flex justify-content-between align-items-center mb-2">
                     <label for="sppat_rx_resumen" class="mb-0">Resumen Clínico:</label>
-                    <button type="button" class="btn btn-sm btn-outline-primary py-1 px-3" style="font-size: 0.78rem;" onclick="window.copiarResumen008A012aSppat?.()">📋 Copiar del 008</button>
+                    <button type="button" class="btn btn-sm btn-outline-primary py-1 px-3" style="font-size: 0.78rem;" onclick="window.copiarResumen008A012aSppat?.()"><svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="me-1"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>Copiar del 008</button>
                   </div>
                   <textarea id="sppat_rx_resumen" class="form-control save-state" rows="3" placeholder="Vacío = usa resumen automático del 008..."></textarea>
                 </div>
@@ -2353,8 +2353,8 @@
                       <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
                         <label for="sppat_epi_cuadro_custom" class="mb-0">B. Cuadro Clínico:</label>
                         <div class="d-flex gap-1">
-                          <button type="button" class="btn btn-sm btn-outline-primary py-0 px-2" style="font-size: 0.74rem;" onclick="window.copiarClinica008AEpicrisisSppat?.('cuadro')">📋 Copiar del 008</button>
-                          <button type="button" class="btn btn-sm btn-outline-secondary btn-limpiar-as400" onclick="window.limpiarTextoAS400EnTextarea('sppat_epi_cuadro_custom')">🧹</button>
+                          <button type="button" class="btn btn-sm btn-outline-primary py-0 px-2" style="font-size: 0.74rem;" onclick="window.copiarClinica008AEpicrisisSppat?.('cuadro')"><svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="me-1"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>Copiar del 008</button>
+                          <button type="button" class="btn btn-sm btn-outline-secondary btn-limpiar-as400" onclick="window.limpiarTextoAS400EnTextarea('sppat_epi_cuadro_custom')"><svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/></svg></button>
                         </div>
                       </div>
                       <textarea id="sppat_epi_cuadro_custom" class="form-control save-state" rows="3" placeholder="Redacte el cuadro clínico de Epicrisis..."></textarea>
@@ -2364,8 +2364,8 @@
                       <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
                         <label for="sppat_epi_evolucion" class="mb-0">C. Evolución:</label>
                         <div class="d-flex gap-1">
-                          <button type="button" class="btn btn-sm btn-outline-primary py-0 px-2" style="font-size: 0.74rem;" onclick="window.copiarCuadroAEvolucionSppat()">📋 Copiar de Cuadro</button>
-                          <button type="button" class="btn btn-sm btn-outline-secondary btn-limpiar-as400" onclick="window.limpiarTextoAS400EnTextarea('sppat_epi_evolucion')">🧹</button>
+                          <button type="button" class="btn btn-sm btn-outline-primary py-0 px-2" style="font-size: 0.74rem;" onclick="window.copiarCuadroAEvolucionSppat()"><svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="me-1"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>Copiar de Cuadro</button>
+                          <button type="button" class="btn btn-sm btn-outline-secondary btn-limpiar-as400" onclick="window.limpiarTextoAS400EnTextarea('sppat_epi_evolucion')"><svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/></svg></button>
                         </div>
                       </div>
                       <textarea id="sppat_epi_evolucion" class="form-control save-state" rows="3" placeholder="Redacte la evolución..."></textarea>
@@ -2374,7 +2374,7 @@
                     <div class="col-12 col-md-6">
                       <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
                         <label for="sppat_epi_hallazgos" class="mb-0">D. Hallazgos Relevantes:</label>
-                        <button type="button" class="btn btn-sm btn-outline-secondary btn-limpiar-as400" onclick="window.limpiarTextoAS400EnTextarea('sppat_epi_hallazgos')">🧹</button>
+                        <button type="button" class="btn btn-sm btn-outline-secondary btn-limpiar-as400" onclick="window.limpiarTextoAS400EnTextarea('sppat_epi_hallazgos')"><svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/></svg></button>
                       </div>
                       <textarea id="sppat_epi_hallazgos" class="form-control save-state" rows="3" placeholder="Ej: RX DE TOBILLO SIN EVIDENCIA DE FRACTURA..."></textarea>
                     </div>
@@ -2383,8 +2383,8 @@
                       <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
                         <label for="sppat_epi_tratamiento_custom" class="mb-0">E. Tratamiento:</label>
                         <div class="d-flex gap-1">
-                          <button type="button" class="btn btn-sm btn-outline-primary py-0 px-2" style="font-size: 0.74rem;" onclick="window.copiarClinica008AEpicrisisSppat?.('tratamiento')">📋 Copiar del 008</button>
-                          <button type="button" class="btn btn-sm btn-outline-secondary btn-limpiar-as400" onclick="window.limpiarTextoAS400EnTextarea('sppat_epi_tratamiento_custom')">🧹</button>
+                          <button type="button" class="btn btn-sm btn-outline-primary py-0 px-2" style="font-size: 0.74rem;" onclick="window.copiarClinica008AEpicrisisSppat?.('tratamiento')"><svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="me-1"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>Copiar del 008</button>
+                          <button type="button" class="btn btn-sm btn-outline-secondary btn-limpiar-as400" onclick="window.limpiarTextoAS400EnTextarea('sppat_epi_tratamiento_custom')"><svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/></svg></button>
                         </div>
                       </div>
                       <textarea id="sppat_epi_tratamiento_custom" class="form-control save-state" rows="3" placeholder="Redacte el tratamiento de Epicrisis..."></textarea>
@@ -2407,7 +2407,7 @@
                   <div class="p-3 p-md-4 sppat-subcard mb-4">
                     <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
                       <small class="fw-bold text-primary" style="font-size: 0.85rem;">G. Diagnósticos de Alta</small>
-                      <button type="button" class="btn btn-sm btn-outline-primary py-1 px-3" style="font-size: 0.76rem;" onclick="window.copiarDx008AEpicrisisSppat?.()">📋 Copiar del 008</button>
+                      <button type="button" class="btn btn-sm btn-outline-primary py-1 px-3" style="font-size: 0.76rem;" onclick="window.copiarDx008AEpicrisisSppat?.()"><svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="me-1"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>Copiar del 008</button>
                     </div>
                     <div class="row g-3">
                       <div class="col-8 col-md-9 position-relative">
@@ -2467,7 +2467,7 @@
 
                     <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2 pt-3 border-top" style="border-color: var(--apple-border) !important;">
                       <small class="fw-bold text-primary" style="font-size: 0.85rem;">I/J. Médico de Epicrisis</small>
-                      <button type="button" class="btn btn-sm btn-outline-primary py-1 px-3" style="font-size: 0.76rem;" onclick="window.copiarMedico008AEpicrisisSppat?.()">📋 Copiar Médico del 008</button>
+                      <button type="button" class="btn btn-sm btn-outline-primary py-1 px-3" style="font-size: 0.76rem;" onclick="window.copiarMedico008AEpicrisisSppat?.()"><svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="me-1"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>Copiar Médico del 008</button>
                     </div>
                     <div id="sppat_epi_medicos_sugeridos" class="medicos-sugeridos-bar mb-3"></div>
                     <div class="row g-3 mb-3">
@@ -2754,7 +2754,7 @@
                 <div class="mb-4">
                   <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
                     <label for="f008_enf_actual" class="mb-0">F. Enfermedad o Problema Actual:</label>
-                    <button type="button" class="btn btn-sm btn-outline-secondary btn-limpiar-as400" onclick="window.limpiarTextoAS400EnTextarea('f008_enf_actual')">🧹 Limpiar AS400</button>
+                    <button type="button" class="btn btn-sm btn-outline-secondary btn-limpiar-as400" onclick="window.limpiarTextoAS400EnTextarea('f008_enf_actual')"><svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/></svg> Limpiar AS400</button>
                   </div>
                   <textarea id="f008_enf_actual" class="form-control save-state" rows="3" placeholder="Cronología, localización, características, intensidad, frecuencia, factores agravantes..."></textarea>
                 </div>
@@ -2786,7 +2786,7 @@
                       <div class="mt-3">
                         <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
                           <label for="f008_antecedentes" class="mb-0">Categorías y descripción:</label>
-                          <button type="button" class="btn btn-sm btn-outline-secondary btn-limpiar-as400" onclick="window.limpiarTextoAS400EnTextarea('f008_antecedentes')">🧹 Limpiar AS400</button>
+                          <button type="button" class="btn btn-sm btn-outline-secondary btn-limpiar-as400" onclick="window.limpiarTextoAS400EnTextarea('f008_antecedentes')"><svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/></svg> Limpiar AS400</button>
                         </div>
                         <div class="d-flex flex-wrap gap-3 mb-3 p-3 f008-subcard">
                           <div class="form-check form-check-inline m-0"><input class="form-check-input save-state" type="checkbox" id="f008_app_1"><label class="form-check-label" for="f008_app_1">1. Alérgicos</label></div>
@@ -2829,14 +2829,14 @@
                   <div class="col-12 col-md-6">
                     <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
                       <label for="f008_examen_fisico" class="mb-0">I. Examen Físico Regional:</label>
-                      <button type="button" class="btn btn-sm btn-outline-secondary btn-limpiar-as400" onclick="window.limpiarTextoAS400EnTextarea('f008_examen_fisico')">🧹 Limpiar AS400</button>
+                      <button type="button" class="btn btn-sm btn-outline-secondary btn-limpiar-as400" onclick="window.limpiarTextoAS400EnTextarea('f008_examen_fisico')"><svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/></svg> Limpiar AS400</button>
                     </div>
                     <textarea id="f008_examen_fisico" class="form-control save-state" rows="3" placeholder="Hallazgos por sistemas / regiones..."></textarea>
                   </div>
                   <div class="col-12 col-md-6">
                     <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
                       <label for="f008_examen_trauma" class="mb-0">Examen Físico de Trauma / Crítico:</label>
-                      <button type="button" class="btn btn-sm btn-outline-secondary btn-limpiar-as400" onclick="window.limpiarTextoAS400EnTextarea('f008_examen_trauma')">🧹 Limpiar AS400</button>
+                      <button type="button" class="btn btn-sm btn-outline-secondary btn-limpiar-as400" onclick="window.limpiarTextoAS400EnTextarea('f008_examen_trauma')"><svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/></svg> Limpiar AS400</button>
                     </div>
                     <textarea id="f008_examen_trauma" class="form-control save-state" rows="3" placeholder="Opcional: lesiones, heridas, examen neurológico focal..."></textarea>
                   </div>
@@ -2914,14 +2914,14 @@
 
                 <!-- Buscador de Imagenología (RX, TAC, Eco) compartido -->
                 <div class="mb-3 position-relative">
-                  <label for="f008_rx_buscador">🔍 Buscar RX, Tomografía o Ecografía (código o nombre):</label>
+                  <label for="f008_rx_buscador"><svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="me-1"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>Buscar RX, Tomografía o Ecografía (código o nombre):</label>
                   <input type="text" id="f008_rx_buscador" class="form-control" placeholder="Ej: 73600, 710015, TORAX, TAC CRANEO, ECO ABDOMEN..." autocomplete="off">
                   <div id="f008_rx_buscador_menu" class="cie10-autocomplete-menu rx-search-dropdown shadow-lg"></div>
                 </div>
                 <div id="f008_rx_seleccionados" class="d-flex flex-wrap gap-2 mb-3"></div>
 
                 <details class="p-3 f008-subcard mb-3" id="detallesNuevoRxF008">
-                  <summary class="fw-semibold text-primary" style="font-size: 0.84rem; cursor: pointer;">➕ ¿No está en la lista? Añadir estudio manual y guardar en la nube</summary>
+                  <summary class="fw-semibold text-primary" style="font-size: 0.84rem; cursor: pointer;"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="me-1"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>¿No está en la lista? Añadir estudio manual y guardar en la nube</summary>
                   <div class="row g-3 align-items-end mt-2">
                     <div class="col-12 col-md-6">
                       <label for="f008_nuevo_rx_estudio">Nombre del estudio:</label>
@@ -2932,7 +2932,7 @@
                       <input type="text" id="f008_nuevo_rx_codigo" class="form-control" placeholder="Ej: 76705">
                     </div>
                     <div class="col-5 col-md-3">
-                      <button type="button" class="btn btn-outline-primary w-100" onclick="window.guardarNuevoEstudioRxSppat?.({ manualNameId: 'f008_nuevo_rx_estudio', manualCodeId: 'f008_nuevo_rx_codigo', targetInputId: 'f008_rx_estudio', detailsId: 'detallesNuevoRxF008' })">💾 Guardar y seleccionar</button>
+                      <button type="button" class="btn btn-outline-primary w-100" onclick="window.guardarNuevoEstudioRxSppat?.({ manualNameId: 'f008_nuevo_rx_estudio', manualCodeId: 'f008_nuevo_rx_codigo', targetInputId: 'f008_rx_estudio', detailsId: 'detallesNuevoRxF008' })"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="me-1"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>Guardar y seleccionar</button>
                     </div>
                   </div>
                 </details>
@@ -2962,7 +2962,7 @@
                     <small class="fw-bold text-uppercase text-primary d-block mb-2" style="font-size: 0.82rem; letter-spacing: 0.04em;">L. Diagnósticos Presuntivos (hasta 3)</small>
                     <div class="row g-3 mb-2 align-items-end">
                       <div class="col-12 col-md-9 position-relative">
-                        <label>🔍 Presuntivo 1:</label>
+                        <label><svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="me-1"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>Presuntivo 1:</label>
                         <input type="text" id="f008_diag_principal_txt" class="form-control save-state cie10-search-desc" placeholder="Buscar diagnóstico o código..." autocomplete="off">
                       </div>
                       <div class="col-12 col-md-3 position-relative">
@@ -2972,7 +2972,7 @@
                     </div>
                     <div class="row g-3 mb-2 align-items-end pt-2 border-top" id="filaF008DiagPre2" style="display: none; border-color: var(--apple-border) !important;">
                       <div class="col-12 col-md-8 position-relative">
-                        <label>🔍 Presuntivo 2:</label>
+                        <label><svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="me-1"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>Presuntivo 2:</label>
                         <input type="text" id="f008_diag_sec_txt" class="form-control save-state cie10-search-desc" placeholder="Opcional..." autocomplete="off">
                       </div>
                       <div class="col-9 col-md-3 position-relative">
@@ -2980,12 +2980,12 @@
                         <input type="text" id="f008_diag_sec_cie" class="form-control save-state text-uppercase text-center fw-bold cie10-search-code" autocomplete="off">
                       </div>
                       <div class="col-3 col-md-1 text-end">
-                        <button type="button" class="btn btn-outline-danger w-100" onclick="window.eliminarFilaDx008?.('f008', 'pre', 2)" title="Quitar presuntivo 2">🗑️</button>
+                        <button type="button" class="btn btn-outline-danger w-100" onclick="window.eliminarFilaDx008?.('f008', 'pre', 2)" title="Quitar presuntivo 2"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></button>
                       </div>
                     </div>
                     <div class="row g-3 mb-2 align-items-end pt-2 border-top" id="filaF008Diag3" style="display: none; border-color: var(--apple-border) !important;">
                       <div class="col-12 col-md-8 position-relative">
-                        <label>🔍 Presuntivo 3:</label>
+                        <label><svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="me-1"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>Presuntivo 3:</label>
                         <input type="text" id="f008_diag_3_txt" class="form-control save-state cie10-search-desc" placeholder="Diagnóstico adicional..." autocomplete="off">
                       </div>
                       <div class="col-9 col-md-3 position-relative">
@@ -2993,22 +2993,22 @@
                         <input type="text" id="f008_diag_3_cie" class="form-control save-state text-uppercase text-center fw-bold cie10-search-code" autocomplete="off">
                       </div>
                       <div class="col-3 col-md-1 text-end">
-                        <button type="button" class="btn btn-outline-danger w-100" onclick="window.eliminarF008Diag3()" title="Quitar presuntivo 3">🗑️</button>
+                        <button type="button" class="btn btn-outline-danger w-100" onclick="window.eliminarF008Diag3()" title="Quitar presuntivo 3"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></button>
                       </div>
                     </div>
                     <div class="mt-2" id="contenedorBtnAgregarF008Diag3">
-                      <button type="button" id="btnAgregarF008Diag3" class="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-1" onclick="window.agregarSiguienteDx008?.('f008', 'pre')">➕ Agregar Presuntivo</button>
+                      <button type="button" id="btnAgregarF008Diag3" class="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-1" onclick="window.agregarSiguienteDx008?.('f008', 'pre')"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="me-1"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>Agregar Presuntivo</button>
                     </div>
                   </div>
 
                   <div class="pt-3 border-top" style="border-color: var(--apple-border) !important;">
                     <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
                       <small class="fw-bold text-uppercase text-primary" style="font-size: 0.82rem; letter-spacing: 0.04em;">M. Diagnósticos Definitivos (hasta 3)</small>
-                      <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" style="font-size: 0.74rem;" onclick="window.copiarPresuntivosADefinitivos?.('f008')">📋 Copiar presuntivos</button>
+                      <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" style="font-size: 0.74rem;" onclick="window.copiarPresuntivosADefinitivos?.('f008')"><svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="me-1"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>Copiar presuntivos</button>
                     </div>
                     <div class="row g-3 mb-2 align-items-end">
                       <div class="col-12 col-md-9 position-relative">
-                        <label>🔍 Definitivo 1:</label>
+                        <label><svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="me-1"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>Definitivo 1:</label>
                         <input type="text" id="f008_diag_def1_txt" class="form-control save-state cie10-search-desc" placeholder="Opcional: diagnóstico definitivo principal..." autocomplete="off">
                       </div>
                       <div class="col-12 col-md-3 position-relative">
@@ -3018,7 +3018,7 @@
                     </div>
                     <div class="row g-3 mb-2 align-items-end pt-2 border-top" id="filaF008DiagDef2" style="display: none; border-color: var(--apple-border) !important;">
                       <div class="col-12 col-md-8 position-relative">
-                        <label>🔍 Definitivo 2:</label>
+                        <label><svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="me-1"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>Definitivo 2:</label>
                         <input type="text" id="f008_diag_def2_txt" class="form-control save-state cie10-search-desc" placeholder="Definitivo 2..." autocomplete="off">
                       </div>
                       <div class="col-9 col-md-3 position-relative">
@@ -3026,12 +3026,12 @@
                         <input type="text" id="f008_diag_def2_cie" class="form-control save-state text-uppercase text-center fw-bold cie10-search-code" autocomplete="off">
                       </div>
                       <div class="col-3 col-md-1 text-end">
-                        <button type="button" class="btn btn-outline-danger w-100" onclick="window.eliminarFilaDx008?.('f008', 'def', 2)" title="Quitar definitivo 2">🗑️</button>
+                        <button type="button" class="btn btn-outline-danger w-100" onclick="window.eliminarFilaDx008?.('f008', 'def', 2)" title="Quitar definitivo 2"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></button>
                       </div>
                     </div>
                     <div class="row g-3 mb-2 align-items-end pt-2 border-top" id="filaF008DiagDef3" style="display: none; border-color: var(--apple-border) !important;">
                       <div class="col-12 col-md-8 position-relative">
-                        <label>🔍 Definitivo 3:</label>
+                        <label><svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="me-1"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>Definitivo 3:</label>
                         <input type="text" id="f008_diag_def3_txt" class="form-control save-state cie10-search-desc" placeholder="Definitivo 3..." autocomplete="off">
                       </div>
                       <div class="col-9 col-md-3 position-relative">
@@ -3039,11 +3039,11 @@
                         <input type="text" id="f008_diag_def3_cie" class="form-control save-state text-uppercase text-center fw-bold cie10-search-code" autocomplete="off">
                       </div>
                       <div class="col-3 col-md-1 text-end">
-                        <button type="button" class="btn btn-outline-danger w-100" onclick="window.eliminarFilaDx008?.('f008', 'def', 3)" title="Quitar definitivo 3">🗑️</button>
+                        <button type="button" class="btn btn-outline-danger w-100" onclick="window.eliminarFilaDx008?.('f008', 'def', 3)" title="Quitar definitivo 3"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></button>
                       </div>
                     </div>
                     <div class="mt-2" id="contenedorBtnAgregarF008DiagDef">
-                      <button type="button" id="btnAgregarF008DiagDef" class="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-1" onclick="window.agregarSiguienteDx008?.('f008', 'def')">➕ Agregar Definitivo</button>
+                      <button type="button" id="btnAgregarF008DiagDef" class="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-1" onclick="window.agregarSiguienteDx008?.('f008', 'def')"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="me-1"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>Agregar Definitivo</button>
                     </div>
                   </div>
                 </div>
@@ -3052,17 +3052,17 @@
                 <div class="p-3 p-md-4 f008-subcard mb-4">
                   <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
                     <small class="fw-bold text-uppercase text-primary" style="font-size: 0.82rem; letter-spacing: 0.04em;">N. Plan de Tratamiento</small>
-                    <button type="button" class="btn btn-sm btn-outline-primary py-1 px-3" style="font-size: 0.78rem;" onclick="window.agregarFilaTratamientoF008?.()">➕ Agregar fila</button>
+                    <button type="button" class="btn btn-sm btn-outline-primary py-1 px-3" style="font-size: 0.78rem;" onclick="window.agregarFilaTratamientoF008?.()"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="me-1"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>Agregar fila</button>
                   </div>
                   <div id="f008_tratamiento_rows" class="d-flex flex-column gap-2 mb-3"></div>
                   <details class="mt-2">
-                    <summary class="text-muted small fw-semibold" style="font-size: 0.8rem; cursor: pointer;">📋 Pegar tratamiento desde AS400</summary>
+                    <summary class="text-muted small fw-semibold" style="font-size: 0.8rem; cursor: pointer;"><svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="me-1"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>Pegar tratamiento desde AS400</summary>
                     <div class="mt-2">
                       <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
                         <small class="text-muted">Ej: 1. PARACETAMOL 1G IV STAT</small>
                         <div class="d-flex gap-2">
-                          <button type="button" class="btn btn-sm btn-outline-primary py-0 px-2" style="font-size: 0.76rem;" onclick="window.convertirTratamientoLibreAFilasF008?.()">🔄 Pasar a filas</button>
-                          <button type="button" class="btn btn-sm btn-outline-secondary btn-limpiar-as400" onclick="window.limpiarTextoAS400EnTextarea('f008_tratamiento')">🧹 Limpiar AS400</button>
+                          <button type="button" class="btn btn-sm btn-outline-primary py-0 px-2" style="font-size: 0.76rem;" onclick="window.convertirTratamientoLibreAFilasF008?.()"><svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="me-1"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>Pasar a filas</button>
+                          <button type="button" class="btn btn-sm btn-outline-secondary btn-limpiar-as400" onclick="window.limpiarTextoAS400EnTextarea('f008_tratamiento')"><svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/></svg> Limpiar AS400</button>
                         </div>
                       </div>
                       <textarea id="f008_tratamiento" class="form-control save-state" rows="2" placeholder="1. LACTATO DE RINGER 1000ML IV&#10;2. OMEPRAZOL 40MG IV C/24H"></textarea>
@@ -3139,7 +3139,7 @@
                 Resumen del Cuadro Clínico
               </h5>
               <div class="d-flex align-items-center gap-2">
-                <button type="button" class="btn btn-sm btn-outline-secondary btn-limpiar-as400" onclick="window.limpiarTextoAS400EnTextarea('epicrisis_cuadro_clinico')" title="Eliminar saltos de línea copiados del AS400">🧹 Limpiar AS400</button>
+                <button type="button" class="btn btn-sm btn-outline-secondary btn-limpiar-as400" onclick="window.limpiarTextoAS400EnTextarea('epicrisis_cuadro_clinico')" title="Eliminar saltos de línea copiados del AS400"><svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/></svg> Limpiar AS400</button>
                 <small class="text-muted" style="font-size: 0.78rem;">Se replica en C (Evolución)</small>
               </div>
             </div>
@@ -3153,7 +3153,7 @@
                 Resumen de Evolución y Complicaciones
               </h5>
               <div class="d-flex align-items-center gap-2">
-                <button type="button" class="btn btn-sm btn-outline-secondary btn-limpiar-as400" onclick="window.limpiarTextoAS400EnTextarea('epicrisis_evolucion')" title="Eliminar saltos de línea copiados del AS400">🧹 Limpiar AS400</button>
+                <button type="button" class="btn btn-sm btn-outline-secondary btn-limpiar-as400" onclick="window.limpiarTextoAS400EnTextarea('epicrisis_evolucion')" title="Eliminar saltos de línea copiados del AS400"><svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/></svg> Limpiar AS400</button>
                 <small class="text-success" style="font-size: 0.78rem;">Editable de forma independiente</small>
               </div>
             </div>
@@ -3166,7 +3166,7 @@
                 <span class="badge bg-primary text-white rounded-circle p-1" style="width: 22px; height: 22px; display: inline-flex; align-items: center; justify-content: center; font-size: 0.75rem;">D</span>
                 Hallazgos Relevantes de Exámenes y Procedimientos Diagnósticos
               </h5>
-              <button type="button" class="btn btn-sm btn-outline-secondary btn-limpiar-as400" onclick="window.limpiarTextoAS400EnTextarea('epicrisis_hallazgos')" title="Eliminar saltos de línea copiados del AS400">🧹 Limpiar AS400</button>
+              <button type="button" class="btn btn-sm btn-outline-secondary btn-limpiar-as400" onclick="window.limpiarTextoAS400EnTextarea('epicrisis_hallazgos')" title="Eliminar saltos de línea copiados del AS400"><svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/></svg> Limpiar AS400</button>
             </div>
             <textarea id="epicrisis_hallazgos" class="form-control save-state" rows="8" placeholder="Laboratorios, ecografías, tomografías, radiografías y hallazgos diagnósticos significativos..." style="border-radius: 12px; font-size: 0.9rem; line-height: 1.4; min-height: 180px;"></textarea>
           </div>
@@ -3180,7 +3180,7 @@
                 <span class="badge bg-primary text-white rounded-circle p-1" style="width: 22px; height: 22px; display: inline-flex; align-items: center; justify-content: center; font-size: 0.75rem;">E</span>
                 Resumen de Tratamiento y Procedimientos Terapéuticos
               </h5>
-              <button type="button" class="btn btn-sm btn-outline-secondary btn-limpiar-as400" onclick="window.limpiarTextoAS400EnTextarea('epicrisis_tratamiento')" title="Eliminar saltos de línea copiados del AS400">🧹 Limpiar AS400</button>
+              <button type="button" class="btn btn-sm btn-outline-secondary btn-limpiar-as400" onclick="window.limpiarTextoAS400EnTextarea('epicrisis_tratamiento')" title="Eliminar saltos de línea copiados del AS400"><svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/></svg> Limpiar AS400</button>
             </div>
             <textarea id="epicrisis_tratamiento" class="form-control save-state" rows="8" placeholder="Medicación administrada, cirugías, esquemas terapéuticos aplicados..." style="border-radius: 12px; font-size: 0.9rem; line-height: 1.4; min-height: 180px;"></textarea>
           </div>
@@ -3191,7 +3191,7 @@
                 <span class="badge bg-primary text-white rounded-circle p-1" style="width: 22px; height: 22px; display: inline-flex; align-items: center; justify-content: center; font-size: 0.75rem;">F</span>
                 Indicaciones de Alta / Egreso
               </h5>
-              <button type="button" class="btn btn-sm btn-outline-secondary btn-limpiar-as400" onclick="window.limpiarTextoAS400EnTextarea('epicrisis_indicaciones_alta')" title="Eliminar saltos de línea copiados del AS400">🧹 Limpiar AS400</button>
+              <button type="button" class="btn btn-sm btn-outline-secondary btn-limpiar-as400" onclick="window.limpiarTextoAS400EnTextarea('epicrisis_indicaciones_alta')" title="Eliminar saltos de línea copiados del AS400"><svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/></svg> Limpiar AS400</button>
             </div>
             <textarea id="epicrisis_indicaciones_alta" class="form-control save-state text-center" rows="3" placeholder="Recomendaciones farmacológicas al egreso, dieta, cuidados en domicilio, signos de alarma..." style="border-radius: 8px; font-size: 0.9rem; line-height: 1.4; min-height: 75px; text-align: center;">PACIENTE HEMODINAMICAMENTE INESTABLE</textarea>
           </div>
@@ -3369,7 +3369,7 @@
               Médico Tratante y Profesional Responsable
             </h5>
             <button class="btn btn-sm btn-outline-primary d-flex align-items-center gap-1" type="button" id="btnAgregarMedico" onclick="window.agregarMedicoAdicional()" style="font-size: 0.8rem;">
-              <span>➕ Agregar médico tratante adicional</span>
+              <span><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="me-1"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>Agregar médico tratante adicional</span>
             </button>
           </div>
 
@@ -3433,7 +3433,7 @@
             <div id="bloqueMedico2" class="p-3 mb-3 rounded-3" style="display: none; background: var(--apple-subcard-bg); border: 1px dashed var(--apple-border);">
               <div class="d-flex align-items-center justify-content-between mb-2">
                 <span class="fw-bold epicrisis-label" style="font-size: 0.85rem;">Médico Tratante 2:</span>
-                <button type="button" class="btn btn-sm btn-outline-danger py-0 px-2" onclick="window.eliminarMedicoAdicional(2)" style="font-size: 0.75rem;">🗑️ Quitar Médico 2</button>
+                <button type="button" class="btn btn-sm btn-outline-danger py-0 px-2" onclick="window.eliminarMedicoAdicional(2)" style="font-size: 0.75rem;"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg> Quitar Médico 2</button>
               </div>
               <div class="row g-2 mb-2">
                 <div class="col-12 col-md-4">
@@ -3455,7 +3455,7 @@
             <div id="bloqueMedico3" class="p-3 mb-3 rounded-3" style="display: none; background: var(--apple-subcard-bg); border: 1px dashed var(--apple-border);">
               <div class="d-flex align-items-center justify-content-between mb-2">
                 <span class="fw-bold epicrisis-label" style="font-size: 0.85rem;">Médico Tratante 3:</span>
-                <button type="button" class="btn btn-sm btn-outline-danger py-0 px-2" onclick="window.eliminarMedicoAdicional(3)" style="font-size: 0.75rem;">🗑️ Quitar Médico 3</button>
+                <button type="button" class="btn btn-sm btn-outline-danger py-0 px-2" onclick="window.eliminarMedicoAdicional(3)" style="font-size: 0.75rem;"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg> Quitar Médico 3</button>
               </div>
               <div class="row g-2 mb-2">
                 <div class="col-12 col-md-4">
@@ -3477,7 +3477,7 @@
             <div id="bloqueMedico4" class="p-3 mb-2 rounded-3" style="display: none; background: var(--apple-subcard-bg); border: 1px dashed var(--apple-border);">
               <div class="d-flex align-items-center justify-content-between mb-2">
                 <span class="fw-bold epicrisis-label" style="font-size: 0.85rem;">Médico Tratante 4:</span>
-                <button type="button" class="btn btn-sm btn-outline-danger py-0 px-2" onclick="window.eliminarMedicoAdicional(4)" style="font-size: 0.75rem;">🗑️ Quitar Médico 4</button>
+                <button type="button" class="btn btn-sm btn-outline-danger py-0 px-2" onclick="window.eliminarMedicoAdicional(4)" style="font-size: 0.75rem;"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg> Quitar Médico 4</button>
               </div>
               <div class="row g-2">
                 <div class="col-12 col-md-4">
