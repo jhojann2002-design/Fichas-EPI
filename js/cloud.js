@@ -287,6 +287,41 @@ export async function guardarPacienteEnCache() {
   return true;
 }
 
+function normalizarPayloadDesdeDatosFicha(cedula, d = {}) {
+  const c = String(cedula || d.cedula || '').trim();
+  if (!/^\d{10}$/.test(c) || !d) return null;
+
+  const primer_apellido = String(d.primer_apellido || '').trim().toUpperCase();
+  const segundo_apellido = String(d.segundo_apellido || '').trim().toUpperCase();
+  const primer_nombre = String(d.primer_nombre || '').trim().toUpperCase();
+  const segundo_nombre = String(d.segundo_nombre || '').trim().toUpperCase();
+  const paciente_nombre_completo = String(
+    d.paciente_nombre_completo ||
+    [primer_apellido, segundo_apellido, primer_nombre, segundo_nombre].filter(Boolean).join(' ')
+  ).trim().toUpperCase();
+
+  if (!paciente_nombre_completo && !primer_apellido) return null;
+
+  return {
+    cedula: c,
+    historia_clinica: String(d.historia_clinica || '').trim(),
+    paciente_nombre_completo,
+    primer_apellido,
+    segundo_apellido,
+    primer_nombre,
+    segundo_nombre,
+    fecha_nacimiento: String(d.fecha_nacimiento || '').trim(),
+    sexo: String(d.sexo || '').trim().toUpperCase(),
+    telefono: String(d.telefono || '').trim(),
+    nacionalidad: String(d.nacionalidad || 'ECUATORIANA').trim().toUpperCase(),
+    prov_residencia: String(d.prov_residencia || '').trim().toUpperCase(),
+    canton_residencia: String(d.canton_residencia || '').trim().toUpperCase(),
+    parroquia_residencia: String(d.parroquia_residencia || '').trim().toUpperCase(),
+    direccion: String(d.direccion || '').trim().toUpperCase(),
+    actualizadoEn: d.fecha_sincronizacion || d.actualizadoEn || new Date().toISOString()
+  };
+}
+
 export async function buscarPacientePorCedulaCache(cedula) {
   const c = String(cedula || '').trim();
   if (!/^\d{10}$/.test(c)) return null;
@@ -297,26 +332,8 @@ export async function buscarPacientePorCedulaCache(cedula) {
   try {
     const borradores = JSON.parse(localStorage.getItem('epiBorradoresLocales') || '[]');
     const b = borradores.find(item => String(item?.cedula || '').trim() === c && item?.data);
-    if (b?.data) {
-      const d = b.data;
-      return {
-        cedula: c,
-        historia_clinica: d.historia_clinica || '',
-        paciente_nombre_completo: d.paciente_nombre_completo || [d.primer_apellido, d.segundo_apellido, d.primer_nombre, d.segundo_nombre].filter(Boolean).join(' '),
-        primer_apellido: d.primer_apellido || '',
-        segundo_apellido: d.segundo_apellido || '',
-        primer_nombre: d.primer_nombre || '',
-        segundo_nombre: d.segundo_nombre || '',
-        fecha_nacimiento: d.fecha_nacimiento || '',
-        sexo: d.sexo || '',
-        telefono: d.telefono || '',
-        nacionalidad: d.nacionalidad || 'ECUATORIANA',
-        prov_residencia: d.prov_residencia || '',
-        canton_residencia: d.canton_residencia || '',
-        parroquia_residencia: d.parroquia_residencia || '',
-        direccion: d.direccion || ''
-      };
-    }
+    const normB = b?.data ? normalizarPayloadDesdeDatosFicha(c, b.data) : null;
+    if (normB) return normB;
   } catch (_) {}
 
   if (typeof navigator !== 'undefined' && navigator.onLine) {
@@ -329,6 +346,35 @@ export async function buscarPacientePorCedulaCache(cedula) {
         return remote;
       }
     } catch (_) {}
+
+    // Fallback a fichas ya guardadas anteriormente en la cuenta del usuario (usuarios/<uid>/fichas)
+    if (currentUser?.uid) {
+      try {
+        const idsPosibles = [`epi_${c}`, `sppat_${c}`, `f008_${c}`, `epicrisis_${c}`, c];
+        const snaps = await Promise.all(
+          idsPosibles.map(id => getDoc(doc(db, `usuarios/${currentUser.uid}/fichas/${id}`)).catch(() => null))
+        );
+        const docsValidos = snaps
+          .filter(s => s && s.exists())
+          .map(s => normalizarPayloadDesdeDatosFicha(c, s.data()))
+          .filter(Boolean);
+
+        if (docsValidos.length > 0) {
+          // Combinar campos disponibles priorizando registros con más información demográfica
+          docsValidos.sort((a, b) => (a.actualizadoEn || '').localeCompare(b.actualizadoEn || ''));
+          const combinado = { cedula: c };
+          docsValidos.forEach(item => {
+            Object.entries(item).forEach(([k, v]) => {
+              if (v) combinado[k] = v;
+            });
+          });
+          mapa[c] = combinado;
+          guardarMapaPacientesLocal(mapa);
+          setDoc(doc(db, 'pacientes_cache', c), combinado, { merge: true }).catch(() => {});
+          return combinado;
+        }
+      } catch (_) {}
+    }
   }
   return null;
 }
@@ -372,6 +418,7 @@ export async function guardarFichaNube() {
     const docId = `${modo}_${cedula}`;
     const docRef = doc(db, `usuarios/${currentUser.uid}/fichas/${docId}`);
     await setDoc(docRef, datosObj);
+    guardarPacienteEnCache().catch(() => {});
 
     ocultarLoader();
     Swal.fire('¡Guardado!', `Los datos de la ficha se guardaron al instante.`, 'success');
@@ -454,9 +501,19 @@ export async function cargarFichaNube() {
     }
 
     const fichasArray = [];
+    const mapaLocal = leerMapaPacientesLocal();
+    let cacheActualizado = false;
     querySnapshot.forEach((docData) => {
-      fichasArray.push({ id: docData.id, ...docData.data() });
+      const d = docData.data();
+      fichasArray.push({ id: docData.id, ...d });
+      const cedDoc = String(d?.cedula || docData.id.replace(/^(epi|sppat|f008|epicrisis)_/, '')).trim();
+      const norm = normalizarPayloadDesdeDatosFicha(cedDoc, d);
+      if (norm && !mapaLocal[norm.cedula]) {
+        mapaLocal[norm.cedula] = norm;
+        cacheActualizado = true;
+      }
     });
+    if (cacheActualizado) guardarMapaPacientesLocal(mapaLocal);
 
     fichasArray.sort((a, b) => new Date(b.fecha_sincronizacion || 0) - new Date(a.fecha_sincronizacion || 0));
 
