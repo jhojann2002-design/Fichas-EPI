@@ -276,6 +276,18 @@ export function parsearBloquePacienteAS400(textoRaw = '') {
     horaAtencion = mAt[4] || '';
   }
 
+  let edad = '';
+  let condicionEdad = '';
+  const mEdad = txt.match(/Edad\s*:\s*(\d+)\s*(años?|a\b|mes(?:es)?|m\b|d[ií]as?|d\b|horas?|h\b)?/i);
+  if (mEdad) {
+    edad = mEdad[1];
+    const u = (mEdad[2] || 'A').toUpperCase();
+    if (u.startsWith('H')) condicionEdad = 'H';
+    else if (u.startsWith('D')) condicionEdad = 'D';
+    else if (u.startsWith('M')) condicionEdad = 'M';
+    else condicionEdad = 'A';
+  }
+
   const partes = dividirNombreEnCuatro(nombreCompleto);
   if (!cedula && !historiaClinica && !nombreCompleto && !fechaNacimiento && !sexo) {
     return null;
@@ -292,7 +304,9 @@ export function parsearBloquePacienteAS400(textoRaw = '') {
     sexo,
     fechaNacimiento,
     fechaAtencion,
-    horaAtencion
+    horaAtencion,
+    edad,
+    condicionEdad
   };
 }
 

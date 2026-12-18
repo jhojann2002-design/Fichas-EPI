@@ -385,6 +385,19 @@ async function aplicarDatosPacienteAutocompletado(datos, origen = 'AS400') {
   if (datos.tipo_empresa_trabajo) setIfVal('tipo_empresa_trabajo', String(datos.tipo_empresa_trabajo).trim().toUpperCase());
   if (datos.ocupacion) setIfVal('ocupacion', String(datos.ocupacion).trim().toUpperCase());
   setIfVal('fecha_nacimiento', fNac);
+  if ((datos.edad || datos.condicionEdad || datos.condicion_edad) && (!fNac || datos.condicionEdad === 'H' || datos.condicion_edad === 'H')) {
+    const elEdadEp = document.getElementById('edad_epicrisis');
+    const elCondEp = document.getElementById('condicion_edad_epicrisis');
+    if (elEdadEp && datos.edad) {
+      elEdadEp.value = String(datos.edad).trim();
+      elEdadEp.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+    const condRaw = (datos.condicionEdad || datos.condicion_edad || '').toUpperCase();
+    if (elCondEp && ['A', 'M', 'D', 'H'].includes(condRaw)) {
+      elCondEp.value = condRaw;
+      elCondEp.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+  }
   if (tel) setIfVal('telefono', tel);
   if (nac) setIfVal('nacionalidad', nac);
   if (prov) {
@@ -914,13 +927,35 @@ export function actualizarBadgeEdad() {
   }
 
   let texto = '';
+  let edadValor = '';
+  let edadCondicion = 'A';
   if (anos > 0) {
     texto = `${anos} año${anos > 1 ? 's' : ''}${meses > 0 ? `, ${meses} m` : ''}`;
+    edadValor = String(anos);
+    edadCondicion = 'A';
   } else if (meses > 0) {
     texto = `${meses} mes${meses > 1 ? 'es' : ''}${dias > 0 ? `, ${dias} d` : ''}`;
+    edadValor = String(meses);
+    edadCondicion = 'M';
   } else {
-    texto = `${Math.max(0, dias)} día${dias !== 1 ? 's' : ''}`;
+    const dClamped = Math.max(0, dias);
+    texto = `${dClamped} día${dClamped !== 1 ? 's' : ''}`;
+    edadValor = String(Math.max(1, dClamped));
+    edadCondicion = 'D';
   }
+
+  // Sincronizar automáticamente Edad y Condición de Edad en Epicrisis (respetando horas manuales si la F.Nac no cambió)
+  const elEdadEp = document.getElementById('edad_epicrisis');
+  const elCondEp = document.getElementById('condicion_edad_epicrisis');
+  const fNacInput = document.getElementById('fecha_nacimiento');
+  const cambioFnac = fNacInput && fNacInput.dataset.lastEdadFnac !== `${fNacVal}|${fAteVal || ''}`;
+  if (elEdadEp && (!elEdadEp.value || cambioFnac) && edadValor) {
+    elEdadEp.value = edadValor;
+    if (elCondEp) elCondEp.value = edadCondicion;
+  } else if (elCondEp && cambioFnac) {
+    elCondEp.value = edadCondicion;
+  }
+  if (fNacInput) fNacInput.dataset.lastEdadFnac = `${fNacVal}|${fAteVal || ''}`;
 
   badge.style.display = 'inline-flex';
   badge.style.background = 'var(--apple-blue-tint)';

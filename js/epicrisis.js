@@ -47,6 +47,7 @@ export async function asegurarPdfLib() {
 import { mostrarLoader, ocultarLoader, enfocarElementoSeguro } from './ui.js';
 import { registrarFichaGenerada } from './counter.js';
 import { registrarMedicoAlExportar } from './medicos.js';
+import { calcularEdadExacta } from './epiUtils.js';
 
 function getVal(id) {
   if (typeof document === 'undefined') return '';
@@ -983,8 +984,26 @@ export function recopilarDatosEpicrisis() {
   d.primer_nombre = getVal('primer_nombre').toUpperCase();
   d.segundo_nombre = getVal('segundo_nombre').toUpperCase();
   d.sexo = getVal('sexo').toUpperCase();
-  d.edad = (getVal('edad_epicrisis') || getVal('edad')).toUpperCase();
-  d.condicion_edad = (getVal('condicion_edad_epicrisis') || getVal('condicion_edad') || 'A').toUpperCase();
+  let edadEp = (getVal('edad_epicrisis') || getVal('edad')).toUpperCase();
+  let condEdadEp = (getVal('condicion_edad_epicrisis') || getVal('condicion_edad')).toUpperCase();
+  if (!edadEp) {
+    const fnStr = getVal('fecha_nacimiento');
+    if (fnStr) {
+      const { anos, meses, dias } = calcularEdadExacta(fnStr, getVal('fecha_atencion'));
+      if (Number(anos) > 0) {
+        edadEp = String(anos);
+        condEdadEp = condEdadEp || 'A';
+      } else if (Number(meses) > 0) {
+        edadEp = String(meses);
+        condEdadEp = condEdadEp || 'M';
+      } else if (dias !== '' && !isNaN(Number(dias))) {
+        edadEp = String(Math.max(1, Number(dias)));
+        condEdadEp = condEdadEp || 'D';
+      }
+    }
+  }
+  d.edad = edadEp;
+  d.condicion_edad = (condEdadEp || 'A').toUpperCase();
 
   // 2. Secciones Clínicas Hoja 1
   d.cuadro_clinico = getVal('epicrisis_cuadro_clinico').toUpperCase();

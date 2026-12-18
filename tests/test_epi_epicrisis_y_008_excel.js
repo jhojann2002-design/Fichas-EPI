@@ -230,6 +230,19 @@ with zipfile.ZipFile('plantilla_epicrisis.xlsx', 'r') as z:
     cmap = {c.get('r'): c.get('s') for c in s2.findall('.//s:c', ns)}
     assert cmap['A25'] == '106', f'A25 should default to s=106, got {cmap.get("A25")}'
     assert cmap['AD54'] == '121' and cmap['AD57'] == '122'
+    wb_raw = z.read('xl/workbook.xml').decode('utf-8')
+    assert '_xlnm.Print_Area' in wb_raw and "'2'!" + "$A" + "$1:$BO" + "$66" in wb_raw
+    for sn in ['sheet1.xml', 'sheet2.xml']:
+        sh = ET.fromstring(z.read('xl/worksheets/' + sn))
+        ps = sh.find('s:pageSetup', ns)
+        assert ps.get('fitToWidth') == '1' and ps.get('fitToHeight') == '1', f'{sn} falta fitToWidth/fitToHeight=1'
+
+# Check 008.xlsx sin fuentes rojas indexed='10' y con Print_Area
+with zipfile.ZipFile('008.xlsx', 'r') as z:
+    st008 = z.read('xl/styles.xml').decode('utf-8')
+    assert 'indexed="10"' not in st008, '008.xlsx no debe conservar fuentes rojas'
+    wb008 = z.read('xl/workbook.xml').decode('utf-8')
+    assert '_xlnm.Print_Area' in wb008 and "$A" + "$1:$BM" + "$67" in wb008
 print('TEMPLATES_OK')
 `], { cwd: ROOT, encoding: 'utf8' });
   assert.strictEqual(pyTemplates.trim(), 'TEMPLATES_OK', 'Plantillas EPI y Epicrisis válidas');
@@ -357,10 +370,10 @@ print('EPICRISIS_OUT_OK')
     canton: 'PORTOVIEJO',
     parroquia: '18 DE OCTUBRE',
     barrio: 'CENTRO',
-    direccion: 'AV. REALES TAMARINDOS',
+    direccion: 'SAN JACINTO AV LOS DELFINES Y CALLE COSTA DEL SOL. DIAGONAL A LA IGLESIA CATOLICA CASA ROJA',
     acomNombre: 'SOLORZANO MARIA',
     acomParentesco: 'MADRE',
-    acomTelefono: '0997654321',
+    acomTelefono: '',
     modoLlegada: 'AMBULANCIA',
     condicionLlegada: 'ESTABLE',
     motivoAtencion: 'TRAUMA EN RODILLA DERECHA',
@@ -427,6 +440,11 @@ with zipfile.ZipFile('${tmp008Xlsx}', 'r') as z:
     assert get_val(s1, 'A3') == 'IESS'
     assert get_val(s1, 'A10') == 'MENDOZA'
     assert get_val(s1, 'A13') == 'X' and get_val(s1, 'C13') == '', 'SOL marcado y C13 residual limpiado'
+    assert get_val(s1, 'T13') == '' and get_val(s1, 'AF13') == '0991234567', 'Celular solo en AF13 sin duplicarse en T13'
+    assert get_val(s1, 'G25') == 'SAN JACINTO AV LOS DELFINES'
+    assert get_val(s1, 'Z25') == 'CALLE COSTA DEL SOL'
+    assert get_val(s1, 'AS25') == 'DIAGONAL A LA IGLESIA CATOLICA CASA ROJA'
+    assert get_val(s1, 'AE27') == '' and get_val(s1, 'BB27') == '' and get_val(s1, 'BC29') == '', 'No asumir direccion/telefono del px en contacto de emergencia ni entrega'
     assert get_val(s1, 'O38') == 'X', 'Caida marcado en O38'
     assert get_val(s1, 'J50') == 'X' and get_val(s1, 'A52') == 'ALERGIA A PENICILINA'
     assert 'CONTUSION EN RODILLA' in get_val(s1, 'A43')
@@ -442,7 +460,19 @@ with zipfile.ZipFile('${tmp008Xlsx}', 'r') as z:
 print('F008_OUT_OK')
 `], { cwd: ROOT, encoding: 'utf8' });
   assert.strictEqual(check008Out.trim(), 'F008_OUT_OK');
-  console.log('  ✓ PASS: Formulario 008 Excel (008.xlsx) mapea secciones A-P y limpia marcas residuales C13/BC34/BG47');
+  console.log('  ✓ PASS: Formulario 008 Excel (008.xlsx) mapea secciones A-P, separa calles/referencia y evita duplicación de teléfono/dirección');
+
+  // 6. AS400 Edad y Condición de Edad para Epicrisis
+  const epiUtilsMod = await import(pathToFileURL(path.join(ROOT, 'js/epiUtils.js')).href);
+  const pAs400Anos = epiUtilsMod.parsearBloquePacienteAS400('Paciente.: C 1352848624 RODRIGUEZ PALMA AILANY ZAMARA H.C.: 986269\nGénero: F MUJER F.Nac 2018/04/17 Edad: 8 años 7 meses 2 D');
+  assert.strictEqual(pAs400Anos.edad, '8');
+  assert.strictEqual(pAs400Anos.condicionEdad, 'A');
+  const pAs400Horas = epiUtilsMod.parsearBloquePacienteAS400('Paciente.: C 1352848699 NEONATO PRUEBA H.C.: 111222\nF.Nac 2026/12/18 Edad: 14 horas');
+  assert.strictEqual(pAs400Horas.edad, '14');
+  assert.strictEqual(pAs400Horas.condicionEdad, 'H');
+  const mainCode = fs.readFileSync(path.join(ROOT, 'js/main.js'), 'utf8');
+  assert(mainCode.includes("getElementById('edad_epicrisis')") && mainCode.includes("getElementById('condicion_edad_epicrisis')"), 'main.js sincroniza edad y condicion en Epicrisis');
+  console.log('  ✓ PASS: AS400 extrae y sincroniza Edad y Condición de Edad (A/M/D/H) en Epicrisis');
 
   console.log('\n✔ ALL EPI / EPICRISIS / FORM 008 EXCEL INTEGRATION TESTS PASSED!');
 }

@@ -16,15 +16,62 @@ import {
 
 const up = (v) => String(v === undefined || v === null ? '' : v).trim().toUpperCase();
 
-function aplicarEstiloCelda(doc, ref, styleIdx) {
-  const NS = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
-  const cells = doc.getElementsByTagNameNS(NS, 'c');
-  for (let i = 0; i < cells.length; i++) {
-    if (cells[i].getAttribute('r') === ref) {
-      cells[i].setAttribute('s', String(styleIdx));
-      return;
+function clasificarTelefonos008(d) {
+  const fijoExplicit = String(d.telefonoFijo || '').trim();
+  const celExplicit = String(d.telefonoCelular || '').trim();
+  if (fijoExplicit || celExplicit) {
+    return { telFijo: fijoExplicit, telCelular: celExplicit };
+  }
+  const tel = String(d.telefono || '').trim();
+  if (!tel) return { telFijo: '', telCelular: '' };
+  const dig = tel.replace(/\D/g, '');
+  const esFijo = /^0[2-7]\d{7}$/.test(dig) || dig.length === 7;
+  return esFijo ? { telFijo: tel, telCelular: '' } : { telFijo: '', telCelular: tel };
+}
+
+export function dividirDireccion008(dirRaw) {
+  const txt = up(dirRaw).replace(/\s+/g, ' ').trim();
+  if (!txt) return { principal: '', secundaria: '', referencia: '' };
+
+  let resto = txt;
+  let referencia = '';
+
+  const mRef = resto.match(/(?:^|[.,;\s])\s*((?:REF(?:ERENCIA)?\.?\s*[:\-]?\s*|(?:DIAGONAL|FRENTE|ATR[ÁA]S|DETR[ÁA]S|JUNTO|AL\s+LADO|CERCA|A\s+LA\s+ALTURA|CASA|EDIFICIO|SECTOR|BARRIO)\b)[\s\S]*)$/);
+  if (mRef) {
+    const idx = resto.lastIndexOf(mRef[1]);
+    if (idx > 0) {
+      referencia = mRef[1].replace(/^REF(?:ERENCIA)?\.?\s*[:\-]?\s*/i, '').trim();
+      resto = resto.slice(0, idx).replace(/[.,;\-\s]+$/, '').trim();
+    }
+  } else {
+    const dotIdx = resto.indexOf('. ');
+    if (dotIdx > 6 && dotIdx < resto.length - 3) {
+      referencia = resto.slice(dotIdx + 2).trim();
+      resto = resto.slice(0, dotIdx).trim();
     }
   }
+
+  let principal = resto;
+  let secundaria = '';
+
+  const splitSep = resto.match(/^(.+?)\s+(?:Y|E)\s+(.+)$/) || resto.match(/^(.+?)\s*[\/;]\s*(.+)$/);
+  if (splitSep) {
+    principal = splitSep[1].trim();
+    secundaria = splitSep[2].trim();
+  } else {
+    const parts = resto.split(/\s*,\s*/).filter(Boolean);
+    if (parts.length >= 2) {
+      principal = parts[0];
+      if (!referencia && parts.length >= 3) {
+        secundaria = parts[1];
+        referencia = parts.slice(2).join(', ');
+      } else {
+        secundaria = parts.slice(1).join(', ');
+      }
+    }
+  }
+
+  return { principal, secundaria, referencia };
 }
 
 function ajustarAltoFila(doc, rowNum, ht) {
@@ -80,8 +127,9 @@ function estamparHoja1Form008(doc, d, setCellValue) {
   setCellValue(doc, 'K13', ec.includes('U-H') ? 'X' : '');
 
   setCellValue(doc, 'O13', up(d.sexo ? d.sexo.slice(0, 1) : ''));
-  setCellValue(doc, 'T13', d.telefono || '');
-  setCellValue(doc, 'AF13', d.telefono || '');
+  const { telFijo, telCelular } = clasificarTelefonos008(d);
+  setCellValue(doc, 'T13', telFijo);
+  setCellValue(doc, 'AF13', telCelular);
   setCellValue(doc, 'AU13', d.fechaNacimiento || '');
 
   const gp = up(d.grupoPrioritario || '');
@@ -115,12 +163,20 @@ function estamparHoja1Form008(doc, d, setCellValue) {
   setCellValue(doc, 'W23', up(d.canton));
   setCellValue(doc, 'AI23', up(d.parroquia));
   setCellValue(doc, 'AT23', up(d.barrio));
-  setCellValue(doc, 'G25', up(d.direccion));
+  const dirDiv = dividirDireccion008(d.direccion);
+  const callePrin = up(d.callePrincipal || dirDiv.principal);
+  const calleSec = up(d.calleSecundaria || dirDiv.secundaria);
+  const dirRef = up(d.referenciaDireccion || dirDiv.referencia);
+  setCellValue(doc, 'G25', callePrin);
+  setCellValue(doc, 'Z25', calleSec);
+  setCellValue(doc, 'AS25', dirRef);
+  const maxDirLen = Math.max(callePrin.length, calleSec.length, dirRef.length);
+  if (maxDirLen > 32) ajustarAltoFila(doc, 25, maxDirLen > 56 ? 34 : 28);
 
   setCellValue(doc, 'A27', up(d.acomNombre));
   setCellValue(doc, 'V27', up(d.acomNombre ? (d.acomParentesco || 'FAMILIAR') : ''));
-  setCellValue(doc, 'AE27', up(d.acomNombre ? d.direccion : ''));
-  setCellValue(doc, 'BB27', d.acomNombre ? (d.acomTelefono || d.telefono || '') : '');
+  setCellValue(doc, 'AE27', up(d.acomNombre ? (d.acomDireccion || '') : ''));
+  setCellValue(doc, 'BB27', d.acomNombre ? (d.acomTelefono || '') : '');
 
   const modoLlegada = up(d.modoLlegada || '');
   setCellValue(doc, 'G29', modoLlegada === 'AMBULATORIO' ? 'X' : '');
@@ -128,9 +184,12 @@ function estamparHoja1Form008(doc, d, setCellValue) {
   setCellValue(doc, 'V29', modoLlegada === 'OTRO' ? 'X' : '');
   const fuente = up(d.fuenteInfoManual || (d.esRepresentante ? (d.acomParentesco || 'FAMILIAR') : (d.nombreCompleto ? 'PACIENTE' : '')));
   const entrega = up(modoLlegada === 'AMBULANCIA' ? 'AMBULANCIA 911' : (d.acomNombre || 'PACIENTE'));
+  const telEntrega = modoLlegada === 'AMBULANCIA'
+    ? (d.acomTelefono || '')
+    : (d.acomNombre ? (d.acomTelefono || '') : (d.telefono || ''));
   setCellValue(doc, 'X29', fuente);
   setCellValue(doc, 'AK29', entrega);
-  setCellValue(doc, 'BC29', d.acomTelefono || d.telefono || '');
+  setCellValue(doc, 'BC29', telEntrega);
 
   // C. Inicio de Atención
   setCellValue(doc, 'H32', d.fechaAtencion || '');
@@ -178,7 +237,6 @@ function estamparHoja1Form008(doc, d, setCellValue) {
 
     const obsD = up(d.obsPuntoD !== undefined ? d.obsPuntoD : d.relatoAccidente);
     setCellValue(doc, 'A43', obsD);
-    aplicarEstiloCelda(doc, 'A43', 77);
     setCellValue(doc, 'BL47', d.alientoAlcoholico ? 'X' : '');
   }
 
@@ -200,7 +258,6 @@ function estamparHoja1Form008(doc, d, setCellValue) {
   // F. Enfermedad o Problema Actual
   const enfTxt = up(d.enfermedadActual || d.relatoAccidente);
   setCellValue(doc, 'A58', enfTxt);
-  aplicarEstiloCelda(doc, 'A58', 77);
 }
 
 function estamparHoja2Form008(doc, d, setCellValue) {
@@ -250,7 +307,6 @@ function estamparHoja2Form008(doc, d, setCellValue) {
   // I. Examen Físico de Trauma / Crítico (H + I)
   const traumaTxt = [up(d.examenFisicoDetalle), up(d.examenTraumaDetalle)].filter(Boolean).join('\n');
   setCellValue(doc, 'A17', traumaTxt);
-  aplicarEstiloCelda(doc, 'A17', 77);
 
   // J. Embarazo - Parto
   if (d.aplicaEmbarazo && d.emb) {
