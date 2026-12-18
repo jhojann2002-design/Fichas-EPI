@@ -1811,7 +1811,7 @@ function estamparReclamacion(page, d, fontBold) {
   }
 }
 
-function resolverDx008PorTipo(d = {}) {
+export function resolverDx008PorTipo(d = {}) {
   const tieneNuevos = Array.isArray(d.dxPresuntivos) || Array.isArray(d.dxDefinitivos);
   if (tieneNuevos) {
     return {
@@ -1828,6 +1828,29 @@ function resolverDx008PorTipo(d = {}) {
     presuntivos: diags.filter(dg => dg.tipo === 'PRE' || dg.tipo === 'AMBOS').slice(0, 3),
     definitivos: diags.filter(dg => dg.tipo === 'DEF' || dg.tipo === 'AMBOS').slice(0, 3)
   };
+}
+
+export function resolverCompChecksConImagen(d = {}) {
+  const estImg = up(d.estudioImagenSolicitado || '');
+  const compSet = new Set(Array.isArray(d.compChecks) ? d.compChecks.map(Number) : []);
+  if (estImg) {
+    const hasTorax = estImg.includes('TORAX');
+    const hasAbdomenRx = estImg.includes('ABDOMEN') && /\bRX\b/.test(estImg);
+    const hasTomo = estImg.includes('TOMO') || /\bTAC\b/.test(estImg) || estImg.includes('ANGIOTAC');
+    const hasEcoPelv = (estImg.includes('ECO') || estImg.includes('ULTRASON')) && estImg.includes('PELV');
+    const hasEcoAbd = (estImg.includes('ECO') || estImg.includes('ULTRASON') || estImg.includes('DOPPLER')) && !hasEcoPelv;
+    const hasReso = estImg.includes('RESO') || estImg.includes('RMN');
+    const hasOsea = estImg.includes('OSEA') || (/\bRX\b/.test(estImg) && (!hasTorax && !hasAbdomenRx || /(PIE|TOBILLO|TIBIA|PERONE|FEMUR|RODILLA|PELVIS|ANTEBRAZO|MANO|CRANEO|HUMERO|CLAVICULA|COLUMNA|HOMBRO|CODO|MUNECA|CADERA)/.test(estImg)));
+    if (hasTorax) compSet.add(8);
+    if (hasAbdomenRx) compSet.add(9);
+    if (hasOsea) compSet.add(10);
+    if (hasEcoAbd) compSet.add(11);
+    if (hasEcoPelv) compSet.add(12);
+    if (hasTomo) compSet.add(13);
+    if (hasReso) compSet.add(14);
+  }
+  const hayComp = compSet.size > 0 || Boolean(estImg) || Boolean(d.compDetalleExtra);
+  return { estImg, compSet, hayComp };
 }
 
 function resolverDxListPara012a(d = {}) {
@@ -2064,26 +2087,7 @@ function estamparForm008(page1, page2, d, fontBold) {
   }
 
   // K. Exámenes Complementarios
-  const estImg = d.estudioImagenSolicitado || '';
-  const compSet = new Set(Array.isArray(d.compChecks) ? d.compChecks.map(Number) : []);
-  if (estImg) {
-    const hasTorax = estImg.includes('TORAX');
-    const hasAbdomenRx = estImg.includes('ABDOMEN') && /\bRX\b/.test(estImg);
-    const hasTomo = estImg.includes('TOMO') || /\bTAC\b/.test(estImg) || estImg.includes('ANGIOTAC');
-    const hasEcoPelv = (estImg.includes('ECO') || estImg.includes('ULTRASON')) && estImg.includes('PELV');
-    const hasEcoAbd = (estImg.includes('ECO') || estImg.includes('ULTRASON') || estImg.includes('DOPPLER')) && !hasEcoPelv;
-    const hasReso = estImg.includes('RESO') || estImg.includes('RMN');
-    const hasOsea = estImg.includes('OSEA') || (/\bRX\b/.test(estImg) && (!hasTorax && !hasAbdomenRx || /(PIE|TOBILLO|TIBIA|PERONE|FEMUR|RODILLA|PELVIS|ANTEBRAZO|MANO|CRANEO|HUMERO|CLAVICULA|COLUMNA|HOMBRO|CODO|MUNECA|CADERA)/.test(estImg)));
-    if (hasTorax) compSet.add(8);
-    if (hasAbdomenRx) compSet.add(9);
-    if (hasOsea) compSet.add(10);
-    if (hasEcoAbd) compSet.add(11);
-    if (hasEcoPelv) compSet.add(12);
-    if (hasTomo) compSet.add(13);
-    if (hasReso) compSet.add(14);
-  }
-
-  const hayComp = compSet.size > 0 || Boolean(estImg) || Boolean(d.compDetalleExtra);
+  const { estImg, compSet, hayComp } = resolverCompChecksConImagen(d);
   if (!hayComp || d.compNoAplica) {
     drawCheckX(page2, fontBold, B2.chkCompNoAplica, true);
   } else {

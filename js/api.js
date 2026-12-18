@@ -9,6 +9,7 @@ import { registrarMedicoAlExportar } from './medicos.js';
 import { calcularSemanaEpidemiologica, splitDireccion, esFormatoRodriguezZambrano } from './epiUtils.js';
 import { aplanarFormularioSeguro, generarPdfFichaEpi } from './epiPdf.js';
 import { procesarFichaEpiExcelLocalmente } from './epiExcel.js';
+import { cargarCatalogoCie10Local, buscarCie10 } from './epicrisis.js';
 
 export { calcularSemanaEpidemiologica, splitDireccion, aplanarFormularioSeguro };
 
@@ -101,23 +102,34 @@ export function initData(dataStr) {
     document.querySelectorAll('.c-dir').forEach(inp => { if (!inp.value) inp.value = e.target.value; });
   });
 
+  const topCIE = [
+    "A90 - DENGUE CLASICO", "A91 - DENGUE HEMORRAGICO", "A90 - DENGUE CON SIGNOS DE ALARMA",
+    "A90 - DENGUE SIN SIGNOS DE ALARMA", "A91 - DENGUE GRAVE", "A279 - LEPTOSPIROSIS NO ESPECIFICADA"
+  ];
+  const baseCieList = [...topCIE];
+  if (catData.cie10 && Array.isArray(catData.cie10)) {
+    const seenBase = new Set(topCIE.map(c => c.toUpperCase()));
+    const cieFiltrado = catData.cie10.filter(c => {
+      const cUp = c.toUpperCase();
+      return !seenBase.has(cUp) && !cUp.includes('DENGUE') && !cUp.includes('LEPTOSPIROSIS');
+    }).sort();
+    baseCieList.push(...cieFiltrado);
+  }
+
   const cieSelect = document.getElementById('diagnostico_cie10');
   const fragCie = document.createDocumentFragment();
-  let optCieVacio = document.createElement('option'); optCieVacio.value = ""; optCieVacio.text = "Buscar diagnóstico..."; fragCie.appendChild(optCieVacio);
-
-  if (catData.cie10 && Array.isArray(catData.cie10)) {
-    const topCIE = [
-      "A90 - DENGUE CLASICO", "A91 - DENGUE HEMORRAGICO", "A90 - DENGUE CON SIGNOS DE ALARMA",
-      "A90 - DENGUE SIN SIGNOS DE ALARMA", "A91 - DENGUE GRAVE", "A279 - LEPTOSPIROSIS NO ESPECIFICADA"
-    ];
-    topCIE.forEach(c => { let opt = document.createElement('option'); opt.value = c; opt.text = c; fragCie.appendChild(opt); });
-
-    let cieFiltrado = catData.cie10.filter(c => {
-      let cUp = c.toUpperCase(); return !cUp.includes('DENGUE') && !cUp.includes('LEPTOSPIROSIS'); 
-    }).sort();
-    cieFiltrado.forEach(c => { let opt = document.createElement('option'); opt.value = c; opt.text = c; fragCie.appendChild(opt); });
-  }
-  cieSelect.innerHTML = ""; cieSelect.appendChild(fragCie);
+  const optCieVacio = document.createElement('option');
+  optCieVacio.value = "";
+  optCieVacio.text = "Buscar diagnóstico...";
+  fragCie.appendChild(optCieVacio);
+  baseCieList.forEach(c => {
+    const opt = document.createElement('option');
+    opt.value = c;
+    opt.text = c;
+    fragCie.appendChild(opt);
+  });
+  cieSelect.innerHTML = "";
+  cieSelect.appendChild(fragCie);
 
   const lugSelect = document.getElementById('lugar_tratamiento');
   const fragLug = document.createDocumentFragment();
@@ -127,10 +139,56 @@ export function initData(dataStr) {
   }
   lugSelect.innerHTML = ""; lugSelect.appendChild(fragLug);
 
-  // En SPPAT, el buscador CIE-10 usa el catálogo local completo (cie10.json) mediante epicrisis.js + main.js.
-  window.tomSelectCie10 = new TomSelect("#diagnostico_cie10", { 
-    create: false, maxOptions: null, dropdownParent: 'body',
+  const normTextoCie = (s) => String(s || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim();
+
+  // Buscador CIE-10 EPI: mantiene topCIE (Dengue / Leptospirosis) al principio y consulta todo cie10.json (>14,000 códigos) al escribir
+  window.tomSelectCie10 = new TomSelect("#diagnostico_cie10", {
+    create: false,
+    maxOptions: 100,
+    dropdownParent: 'body',
+    loadThrottle: 90,
+    shouldLoad: (query) => normTextoCie(query).length >= 1,
+    load: async (query, callback) => {
+      try {
+        await cargarCatalogoCie10Local();
+        const encontrados = buscarCie10(query, 80) || [];
+        const baseSeen = new Set(baseCieList.map(x => x.toUpperCase()));
+        const extras = [];
+        for (const item of encontrados) {
+          const code = (item.cFmt || item.c || '').toUpperCase();
+          const desc = (item.d || '').toUpperCase();
+          const label = code && desc ? `${code} - ${desc}` : (code || desc);
+          if (!label) continue;
+          const key = label.toUpperCase();
+          if (baseSeen.has(key)) continue;
+          baseSeen.add(key);
+          extras.push({ value: label, text: label });
+        }
+        callback(extras);
+      } catch (err) {
+        console.warn('Error buscando en catálogo CIE-10 completo:', err);
+        callback([]);
+      }
+    },
+    score: (search) => {
+      const q = normTextoCie(search);
+      const qNoDot = q.replace(/\./g, '').replace(/\s+/g, '');
+      return (item) => {
+        if (!q) return 1;
+        const txt = normTextoCie(item.text || item.value);
+        const txtNoDot = txt.replace(/\./g, '');
+        if (!txt.includes(q) && (!qNoDot || !txtNoDot.includes(qNoDot))) return 0;
+        const isTop = topCIE.some(t => t.toUpperCase() === String(item.value || '').toUpperCase());
+        if (txt.startsWith(q)) return isTop ? 120 : 100;
+        return isTop ? 95 : 70;
+      };
+    },
     onDropdownOpen: function() {
+      cargarCatalogoCie10Local().catch(() => {});
       if (window.innerWidth <= 768) {
         setTimeout(() => { this.control.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 250);
       }

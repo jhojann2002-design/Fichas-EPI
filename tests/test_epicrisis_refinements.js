@@ -93,10 +93,10 @@ assert(epicrisisCode.includes("setTextField('PRIMER NOMBRE medico', (d.resp_prim
 assert(epicrisisCode.includes("setCellValue(xmlDoc, 'O61', (d.resp_primer_nombre || d.resp_nombre || '').toUpperCase())"), 'Sets only primer nombre in Excel');
 console.log('✓ PASS: Medico responsable uses strictly first name in field');
 
-// Checks that Point F is centered
-assert(epicrisisCode.includes("indicaciones de alta/egreso") && epicrisisCode.includes("TextAlignment.Center"), 'Point F is centered in PDF');
-assert(html.includes('id="epicrisis_indicaciones_alta"') && html.includes('text-align: center;'), 'Point F is centered in HTML');
-console.log('✓ PASS: Point F is centered in PDF and HTML');
+// Checks that Point F is left-aligned with consistent size
+assert(epicrisisCode.includes("indicaciones de alta/egreso") && epicrisisCode.includes("align: TextAlignment.Left") && !epicrisisCode.includes("? TextAlignment.Center : TextAlignment.Left"), 'Point F is always left-aligned in PDF');
+assert(html.includes('id="epicrisis_indicaciones_alta" class="form-control save-state"') && html.includes('text-align: left;'), 'Point F is left-aligned in HTML');
+console.log('✓ PASS: Point F is left-aligned in PDF and HTML with same clinical font size');
 
 // Checks that periodo de responsabilidad defaults to date and supports range
 assert(html.includes('id="epicrisis_med1_periodo_desde"'), '#epicrisis_med1_periodo_desde must exist');
@@ -255,8 +255,8 @@ assert(
   'Excel writes complete multiline text into merged cell A25'
 );
 assert(
-  epicrisisCode.includes("cellA25.setAttribute('s', '106')") && epicrisisCode.includes("cellA25.setAttribute('s', '120')"),
-  'Excel applies top-align wrapText style 106 for multiline and style 120 for hemodinamico'
+  epicrisisCode.includes("cellA25.setAttribute('s', '106')") && !epicrisisCode.includes("cellA25.setAttribute('s', '120')"),
+  'Excel always applies left-aligned top-wrap style 106 for Point F without centering hemodinamico'
 );
 assert(
   epicrisisCode.includes("for (let r = 26; r <= 36; r++)") && epicrisisCode.includes("setCellValue(xmlDoc, `A${r}`, '')"),

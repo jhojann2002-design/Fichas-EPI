@@ -422,6 +422,9 @@ export function loadFormData(modoExplicito = null, desdeCambioModo = false) {
     }
 
     if (modo === 'epi' && data.diagnostico_cie10 && window.tomSelectCie10) {
+      if (!window.tomSelectCie10.options || !window.tomSelectCie10.options[data.diagnostico_cie10]) {
+        window.tomSelectCie10.addOption({ value: data.diagnostico_cie10, text: data.diagnostico_cie10 });
+      }
       window.tomSelectCie10.setValue(data.diagnostico_cie10, true);
     }
     if (modo === 'sppat') {

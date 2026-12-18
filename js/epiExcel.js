@@ -54,7 +54,7 @@ async function deflateRawBytes(rawBytes) {
   }
 }
 
-async function leerEntriesZip(arrayBuffer) {
+export async function leerEntriesZip(arrayBuffer) {
   const u8 = new Uint8Array(arrayBuffer);
   const dv = new DataView(arrayBuffer);
   let eocdOffset = -1;
@@ -97,7 +97,7 @@ async function leerEntriesZip(arrayBuffer) {
   return entries;
 }
 
-async function construirZipDesdeEntries(entries) {
+export async function construirZipDesdeEntries(entries) {
   const encoder = new TextEncoder();
   const fileEntries = entries.filter(entry => !entry.name.endsWith('/'));
 
@@ -189,7 +189,7 @@ async function construirZipDesdeEntries(entries) {
   });
 }
 
-function crearContextoXmlExcel() {
+export function crearContextoXmlExcel() {
   const decoder = new TextDecoder('utf-8');
   const encoder = new TextEncoder();
   const parser = new DOMParser();
@@ -324,7 +324,7 @@ function crearContextoXmlExcel() {
       c.setAttribute('t', 'inlineStr');
       const isEl = doc.createElementNS(NS, 'is');
       const tEl = doc.createElementNS(NS, 't');
-      if (strVal.startsWith(' ') || strVal.endsWith(' ')) {
+      if (strVal.includes('\n') || strVal.startsWith(' ') || strVal.endsWith(' ')) {
         tEl.setAttribute('xml:space', 'preserve');
       }
       tEl.textContent = strVal;

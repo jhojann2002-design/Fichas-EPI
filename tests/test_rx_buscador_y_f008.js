@@ -80,7 +80,7 @@ async function runTests() {
     'f008_aplica_embarazo', 'bloqueF008Embarazo',
     'f008_rx_buscador', 'f008_rx_seleccionados',
     'sppat_rx_buscador', 'sppat_rx_seleccionados',
-    'f008_tratamiento_rows', 'btnGenerarF008Bottom',
+    'f008_tratamiento_rows', 'btnGenerarF008Bottom', 'btnGenerarF008ExcelBottom',
     'f008_medicos_sugeridos', 'f008_diag_principal_txt',
     'f008_diag_def1_txt', 'f008_diag_def2_txt', 'f008_diag_def3_txt'
   ].forEach(id => {

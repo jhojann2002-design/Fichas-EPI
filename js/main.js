@@ -48,6 +48,7 @@ import {
   generarPdfSolo008Blob,
   parseTratamientoLineas
 } from './sppat.js';
+import { generarExcelSolo008Blob } from './form008Excel.js';
 import { descargarFichaSegura } from './api.js';
 import {
   descargarEpicrisisSegura,
@@ -1217,6 +1218,7 @@ export function cambiarModoApp(modo, esCargaInicial = false) {
   const btnGenExcelBottom = document.getElementById('btnGenerarExcelBottom');
   const btnGenSppatBottom = document.getElementById('btnGenerarSppatBottom');
   const btnGenSppatEpicrisisBottom = document.getElementById('btnGenerarSppatEpicrisisBottom');
+  const btnGenF008ExcelBottom = document.getElementById('btnGenerarF008ExcelBottom');
   const btnGenF008Bottom = document.getElementById('btnGenerarF008Bottom');
   const btnGenEpicrisisExcelBottom = document.getElementById('btnGenerarEpicrisisExcelBottom');
   const btnGenEpicrisisPdfBottom = document.getElementById('btnGenerarEpicrisisPdfBottom');
@@ -1277,6 +1279,7 @@ export function cambiarModoApp(modo, esCargaInicial = false) {
     if (btnGenSppatBottom) btnGenSppatBottom.style.display = 'flex';
     const sppatEpiOn = Boolean(document.getElementById('sppat_incluir_epicrisis')?.checked);
     if (btnGenSppatEpicrisisBottom) btnGenSppatEpicrisisBottom.style.display = sppatEpiOn ? 'flex' : 'none';
+    if (btnGenF008ExcelBottom) btnGenF008ExcelBottom.style.display = 'none';
     if (btnGenF008Bottom) btnGenF008Bottom.style.display = 'none';
     if (btnGenEpicrisisExcelBottom) btnGenEpicrisisExcelBottom.style.display = 'none';
     if (btnGenEpicrisisPdfBottom) btnGenEpicrisisPdfBottom.style.display = 'none';
@@ -1324,6 +1327,7 @@ export function cambiarModoApp(modo, esCargaInicial = false) {
     if (btnGenExcelBottom) btnGenExcelBottom.style.display = 'none';
     if (btnGenSppatBottom) btnGenSppatBottom.style.display = 'none';
     if (btnGenSppatEpicrisisBottom) btnGenSppatEpicrisisBottom.style.display = 'none';
+    if (btnGenF008ExcelBottom) btnGenF008ExcelBottom.style.display = 'flex';
     if (btnGenF008Bottom) btnGenF008Bottom.style.display = 'flex';
     if (btnGenEpicrisisExcelBottom) btnGenEpicrisisExcelBottom.style.display = 'none';
     if (btnGenEpicrisisPdfBottom) btnGenEpicrisisPdfBottom.style.display = 'none';
@@ -1375,6 +1379,7 @@ export function cambiarModoApp(modo, esCargaInicial = false) {
     if (btnGenExcelBottom) btnGenExcelBottom.style.display = 'none';
     if (btnGenSppatBottom) btnGenSppatBottom.style.display = 'none';
     if (btnGenSppatEpicrisisBottom) btnGenSppatEpicrisisBottom.style.display = 'none';
+    if (btnGenF008ExcelBottom) btnGenF008ExcelBottom.style.display = 'none';
     if (btnGenF008Bottom) btnGenF008Bottom.style.display = 'none';
     if (btnGenEpicrisisExcelBottom) btnGenEpicrisisExcelBottom.style.display = 'flex';
     if (btnGenEpicrisisPdfBottom) btnGenEpicrisisPdfBottom.style.display = 'flex';
@@ -1424,6 +1429,7 @@ export function cambiarModoApp(modo, esCargaInicial = false) {
     if (btnGenExcelBottom) btnGenExcelBottom.style.display = 'flex';
     if (btnGenSppatBottom) btnGenSppatBottom.style.display = 'none';
     if (btnGenSppatEpicrisisBottom) btnGenSppatEpicrisisBottom.style.display = 'none';
+    if (btnGenF008ExcelBottom) btnGenF008ExcelBottom.style.display = 'none';
     if (btnGenF008Bottom) btnGenF008Bottom.style.display = 'none';
     if (btnGenEpicrisisExcelBottom) btnGenEpicrisisExcelBottom.style.display = 'none';
     if (btnGenEpicrisisPdfBottom) btnGenEpicrisisPdfBottom.style.display = 'none';
@@ -2090,7 +2096,7 @@ export function sincronizarMedicoSppatABloques() {
   sincronizarMedicoPorPrefijoABloques('sppat');
 }
 
-export async function descargarSolo008() {
+async function exportarDocumentoSolo008(formato = 'pdf') {
   const cedula = (document.getElementById('cedula')?.value || '').trim();
   const apellido = (document.getElementById('primer_apellido')?.value || '').trim();
   const nombre = (document.getElementById('primer_nombre')?.value || '').trim();
@@ -2105,10 +2111,13 @@ export async function descargarSolo008() {
     return;
   }
 
+  const esExcel = formato === 'excel';
   try {
     const datos = recopilarDatosF008();
-    mostrarLoader('Generando Formulario 008 Oficial (2 páginas)...');
-    const { blob, fileName } = await generarPdfSolo008Blob(datos);
+    mostrarLoader(esExcel ? 'Generando Formulario 008 Oficial (Excel)...' : 'Generando Formulario 008 Oficial (2 páginas)...');
+    const { blob, fileName } = esExcel
+      ? await generarExcelSolo008Blob(datos)
+      : await generarPdfSolo008Blob(datos);
     ocultarLoader();
 
     const url = URL.createObjectURL(blob);
@@ -2125,7 +2134,7 @@ export async function descargarSolo008() {
     try {
       registrarFichaGenerada({
         modo: 'f008',
-        formato: 'pdf',
+        formato: esExcel ? 'excel' : 'pdf',
         paciente: `${apellido} ${nombre}`.trim(),
         primer_apellido: apellido,
         primer_nombre: nombre,
@@ -2159,8 +2168,8 @@ export async function descargarSolo008() {
 
     Swal.fire({
       icon: 'success',
-      title: '¡Formulario 008 Generado!',
-      text: `Se descargó ${fileName} (2 páginas).`,
+      title: esExcel ? '¡Formulario 008 Excel Generado!' : '¡Formulario 008 Generado!',
+      text: `Se descargó ${fileName}${esExcel ? '' : ' (2 páginas)'}.`,
       timer: 2200,
       showConfirmButton: false
     });
@@ -2174,6 +2183,14 @@ export async function descargarSolo008() {
       confirmButtonColor: 'var(--apple-blue)'
     });
   }
+}
+
+export async function descargarSolo008() {
+  return exportarDocumentoSolo008('pdf');
+}
+
+export async function descargarExcelSolo008() {
+  return exportarDocumentoSolo008('excel');
 }
 
 export function alternarPuntoDF008(activo) {
@@ -3220,6 +3237,7 @@ window.solicitarCambioModo = abrirModalCambiarFormulario;
 window.descargarExpedienteSppat = descargarExpedienteSppat;
 window.descargarSoloEpicrisisSppat = descargarSoloEpicrisisSppat;
 window.descargarSolo008 = descargarSolo008;
+window.descargarExcelSolo008 = descargarExcelSolo008;
 window.alternarPuntoDF008 = alternarPuntoDF008;
 window.alternarEmbarazoF008 = alternarEmbarazoF008;
 window.agregarF008Diag3 = agregarF008Diag3;

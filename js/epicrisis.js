@@ -1207,10 +1207,28 @@ export async function procesarEpicrisisExcelLocalmente(d) {
     }
   };
 
+  const serializarHojaSegura = (doc, rawXmlOriginal) => {
+    let xmlOut = serializer.serializeToString(doc);
+    const matchOrigOpen = rawXmlOriginal.match(/^[\s\S]*?<worksheet\b[^>]*>/);
+    const matchNewOpen = xmlOut.match(/^[\s\S]*?<worksheet\b[^>]*>/);
+    if (matchOrigOpen && matchNewOpen) {
+      xmlOut = matchOrigOpen[0] + xmlOut.slice(matchNewOpen[0].length);
+    } else if (!xmlOut.startsWith('<?xml')) {
+      xmlOut = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\r\n' + xmlOut;
+    }
+    const matchExtOrig = rawXmlOriginal.match(/<extLst>[\s\S]*?<\/extLst>/);
+    const matchExtNew = xmlOut.match(/<extLst>[\s\S]*?<\/extLst>/);
+    if (matchExtOrig && matchExtNew) {
+      xmlOut = xmlOut.replace(/<extLst>[\s\S]*?<\/extLst>/, matchExtOrig[0]);
+    }
+    return encoder.encode(xmlOut);
+  };
+
   for (const entry of entries) {
     if (entry.name === 'xl/worksheets/sheet1.xml') {
       const xmlBytes = entry.method === 8 ? await inflateRawBytes(entry.compData) : entry.compData;
-      const xmlDoc = parser.parseFromString(decoder.decode(xmlBytes), 'application/xml');
+      const rawXmlOriginal = decoder.decode(xmlBytes);
+      const xmlDoc = parser.parseFromString(rawXmlOriginal, 'application/xml');
 
       // A. DATOS DEL ESTABLECIMIENTO Y USUARIO / PACIENTE
       setCellValue(xmlDoc, 'A3', (d.institucion || 'IESS').toUpperCase());
@@ -1239,12 +1257,12 @@ export async function procesarEpicrisisExcelLocalmente(d) {
       setCellValue(xmlDoc, 'A29', (d.evolucion || d.cuadro_clinico || '').toUpperCase());
       setCellValue(xmlDoc, 'A47', (d.hallazgos || '').toUpperCase());
 
-      const modifiedXml = serializer.serializeToString(xmlDoc);
-      entry.rawBytes = encoder.encode(modifiedXml);
+      entry.rawBytes = serializarHojaSegura(xmlDoc, rawXmlOriginal);
 
     } else if (entry.name === 'xl/worksheets/sheet2.xml') {
       const xmlBytes = entry.method === 8 ? await inflateRawBytes(entry.compData) : entry.compData;
-      const xmlDoc = parser.parseFromString(decoder.decode(xmlBytes), 'application/xml');
+      const rawXmlOriginal = decoder.decode(xmlBytes);
+      const xmlDoc = parser.parseFromString(rawXmlOriginal, 'application/xml');
 
       // Encabezado Hoja 2
       setCellValue(xmlDoc, 'A3', (d.primer_apellido || '').toUpperCase());
@@ -1256,23 +1274,15 @@ export async function procesarEpicrisisExcelLocalmente(d) {
       // E y F
       setCellValue(xmlDoc, 'A6', (d.tratamiento || '').toUpperCase());
       
-      // F. Indicaciones de alta / egreso (la celda combinada A25:BO25 tiene altura 180)
+      // F. Indicaciones de alta / egreso (celda combinada A25:BO25 altura 180; siempre alineada a la izquierda con la misma fuente Arial 11pt que B-E)
       const rawInd = (d.indicaciones_alta || 'PACIENTE HEMODINAMICAMENTE INESTABLE').toUpperCase();
       const textoInd = rawInd.replace(/\r\n/g, '\n').replace(/\r/g, '\n').trim();
-      const esHemodinamico = /hemodin[aá]micamente/i.test(textoInd);
-      const numLineasInd = textoInd.split('\n').length;
 
-      // Escribir el bloque multilínea completo en A25
       setCellValue(xmlDoc, 'A25', textoInd);
       const cellA25 = getOrCreateCell(xmlDoc, 'A25');
       if (cellA25) {
-        if (!esHemodinamico || numLineasInd > 1) {
-          // Estilo 106 tiene alineación vertical top y wrapText="1"
-          cellA25.setAttribute('s', '106');
-        } else {
-          // Estilo 120 tiene alineación centrada y wrapText="1"
-          cellA25.setAttribute('s', '120');
-        }
+        // Estilo 106: alineación izquierda, vertical top, wrapText="1", Arial 11pt
+        cellA25.setAttribute('s', '106');
       }
 
       // Limpiar filas 26 a 36 para evitar textos residuales en filas colapsadas u ocultas
@@ -1317,24 +1327,49 @@ export async function procesarEpicrisisExcelLocalmente(d) {
       setCellValue(xmlDoc, 'BL47', d.dias_estada || '');
       setCellValue(xmlDoc, 'BL48', d.dias_reposo || '');
 
-      // I. Médicos tratantes (repartidos)
+      // I. Médicos tratantes (repartidos; especialidad con wrap multilínea y alto adaptable para no cortarse)
+      const ajustarAltoFilaEsp = (rowNum, espTexto, styleIdx) => {
+        const cellEsp = getOrCreateCell(xmlDoc, `AD${rowNum}`);
+        if (cellEsp) cellEsp.setAttribute('s', String(styleIdx));
+        const len = (espTexto || '').trim().length;
+        if (len > 26) {
+          const rows = xmlDoc.getElementsByTagNameNS(NS, 'row');
+          for (let i = 0; i < rows.length; i++) {
+            if (parseInt(rows[i].getAttribute('r'), 10) === rowNum) {
+              const targetHt = len > 48 ? '44' : '36';
+              rows[i].setAttribute('ht', targetHt);
+              rows[i].setAttribute('customHeight', '1');
+              break;
+            }
+          }
+        }
+      };
+
+      const esp1 = (d.medico_1_esp || '').toUpperCase();
       setCellValue(xmlDoc, 'B54', (d.medico_1_nombre || '').toUpperCase());
-      setCellValue(xmlDoc, 'AD54', (d.medico_1_esp || '').toUpperCase());
+      setCellValue(xmlDoc, 'AD54', esp1);
+      ajustarAltoFilaEsp(54, esp1, 121);
       setCellValue(xmlDoc, 'AO54', (d.medico_1_doc || '').toUpperCase());
       setCellValue(xmlDoc, 'BC54', (d.medico_1_periodo || d.resp_fecha || '').toUpperCase());
 
+      const esp2 = (d.medico_2_esp || '').toUpperCase();
       setCellValue(xmlDoc, 'B55', (d.medico_2_nombre || '').toUpperCase());
-      setCellValue(xmlDoc, 'AD55', (d.medico_2_esp || '').toUpperCase());
+      setCellValue(xmlDoc, 'AD55', esp2);
+      ajustarAltoFilaEsp(55, esp2, 121);
       setCellValue(xmlDoc, 'AO55', (d.medico_2_doc || '').toUpperCase());
       setCellValue(xmlDoc, 'BC55', (d.medico_2_periodo || '').toUpperCase());
 
+      const esp3 = (d.medico_3_esp || '').toUpperCase();
       setCellValue(xmlDoc, 'B56', (d.medico_3_nombre || '').toUpperCase());
-      setCellValue(xmlDoc, 'AD56', (d.medico_3_esp || '').toUpperCase());
+      setCellValue(xmlDoc, 'AD56', esp3);
+      ajustarAltoFilaEsp(56, esp3, 121);
       setCellValue(xmlDoc, 'AO56', (d.medico_3_doc || '').toUpperCase());
       setCellValue(xmlDoc, 'BC56', (d.medico_3_periodo || '').toUpperCase());
 
+      const esp4 = (d.medico_4_esp || '').toUpperCase();
       setCellValue(xmlDoc, 'B57', (d.medico_4_nombre || '').toUpperCase());
-      setCellValue(xmlDoc, 'AD57', (d.medico_4_esp || '').toUpperCase());
+      setCellValue(xmlDoc, 'AD57', esp4);
+      ajustarAltoFilaEsp(57, esp4, 122);
       setCellValue(xmlDoc, 'AO57', (d.medico_4_doc || '').toUpperCase());
       setCellValue(xmlDoc, 'BC57', (d.medico_4_periodo || '').toUpperCase());
 
@@ -1349,19 +1384,7 @@ export async function procesarEpicrisisExcelLocalmente(d) {
       setCellValue(xmlDoc, 'N64', '');
       setCellValue(xmlDoc, 'AV64', '');
 
-      const modifiedXml = serializer.serializeToString(xmlDoc);
-      entry.rawBytes = encoder.encode(modifiedXml);
-    } else if (entry.name === 'xl/styles.xml') {
-      const xmlBytes = entry.method === 8 ? await inflateRawBytes(entry.compData) : entry.compData;
-      const xmlDoc = parser.parseFromString(decoder.decode(xmlBytes), 'application/xml');
-      const xfs = xmlDoc.getElementsByTagNameNS(NS, 'xf');
-      if (xfs.length > 120) {
-        const xf120 = xfs[120];
-        const align = xf120.getElementsByTagNameNS(NS, 'alignment')[0];
-        if (align) align.setAttribute('wrapText', '1');
-      }
-      const modifiedXml = serializer.serializeToString(xmlDoc);
-      entry.rawBytes = encoder.encode(modifiedXml);
+      entry.rawBytes = serializarHojaSegura(xmlDoc, rawXmlOriginal);
     }
   }
 
@@ -1447,25 +1470,42 @@ export async function generarEpicrisisPdfDoc(d) {
         }
       } else if (isMulti && strVal.length > 0 && minW > 24) {
         // Pre-ajuste limpio por ancho real para evitar recorte en el borde derecho dentro de widgets AcroForm
-        const dispW = Math.max(40, minW - 16);
-        const envueltas = [];
-        for (const parrafo of strVal.split('\n')) {
-          const palabras = parrafo.split(/\s+/).filter(Boolean);
-          if (palabras.length === 0) {
-            envueltas.push('');
-            continue;
-          }
-          let linea = '';
-          for (const pal of palabras) {
-            const cand = linea ? `${linea} ${pal}` : pal;
-            if (fontUse.widthOfTextAtSize(cand, fs) <= dispW) {
-              linea = cand;
-            } else {
-              if (linea) envueltas.push(linea);
-              linea = pal;
+        const wrapMargin = options.tightWrap ? 6 : 16;
+        const wrapLinesFn = (fontSizeTry) => {
+          const dispW = Math.max(20, minW - wrapMargin);
+          const envueltas = [];
+          for (const parrafo of strVal.split('\n')) {
+            const palabras = parrafo.split(/\s+/).filter(Boolean);
+            if (palabras.length === 0) {
+              envueltas.push('');
+              continue;
             }
+            let linea = '';
+            for (const pal of palabras) {
+              const cand = linea ? `${linea} ${pal}` : pal;
+              if (fontUse.widthOfTextAtSize(cand, fontSizeTry) <= dispW) {
+                linea = cand;
+              } else {
+                if (linea) envueltas.push(linea);
+                linea = pal;
+              }
+            }
+            if (linea) envueltas.push(linea);
           }
-          if (linea) envueltas.push(linea);
+          return { dispW, envueltas };
+        };
+
+        let { dispW, envueltas } = wrapLinesFn(fs);
+        if (options.autoFitMultiline) {
+          const maxBoxH = Math.max(10, minH - 2);
+          while (fs > minFs) {
+            const lineH = fs * 1.18;
+            const fitHeight = envueltas.length * lineH <= maxBoxH;
+            const fitWidth = envueltas.every(ln => fontUse.widthOfTextAtSize(ln, fs) <= dispW);
+            if (fitHeight && fitWidth) break;
+            fs = Number((fs - 0.3).toFixed(1));
+            ({ dispW, envueltas } = wrapLinesFn(fs));
+          }
         }
         textoFinal = envueltas.join('\n');
       }
@@ -1533,19 +1573,15 @@ export async function generarEpicrisisPdfDoc(d) {
 
   const rawInd = (d.indicaciones_alta || 'PACIENTE HEMODINAMICAMENTE INESTABLE').toUpperCase();
   const textoInd = rawInd.replace(/\r\n/g, '\n').replace(/\r/g, '\n').trim();
-  const esHemodinamico = /hemodin[aá]micamente/i.test(textoInd);
-  const numLineasInd = textoInd.split('\n').length;
 
-  let fsInd = 7.5;
-  if (numLineasInd > 14 || textoInd.length > 400) fsInd = 5.2;
-  else if (numLineasInd > 11 || textoInd.length > 280) fsInd = 5.8;
-  else if (numLineasInd > 8 || textoInd.length > 180) fsInd = 6.4;
-  else if (numLineasInd > 5 || textoInd.length > 100) fsInd = 7.0;
-
+  // Mismo tamaño base (7.5pt) y alineación izquierda que las secciones B, C, D y E de la Epicrisis;
+  // solo ajusta suavemente por excepción si las líneas reales envueltas superan el alto útil de la caja.
   setTextField('indicaciones de alta/egreso', textoInd, {
     multiline: true,
-    fontSize: fsInd,
-    align: (esHemodinamico && numLineasInd === 1) ? TextAlignment.Center : TextAlignment.Left
+    fontSize: 7.5,
+    minFontSize: 5.5,
+    autoFitMultiline: true,
+    align: TextAlignment.Left
   });
 
   // 5. Hoja 2 - Diagnósticos y CIE-10
@@ -1575,8 +1611,10 @@ export async function generarEpicrisisPdfDoc(d) {
   setCheckBox('fallecido', d.cond_fallecido === true);
 
   // 7. Hoja 2 - Médicos Tratantes
+  const optsEspMedico = { multiline: true, tightWrap: true, autoFitMultiline: true, fontSize: 6.8, minFontSize: 4.2, align: TextAlignment.Center };
+
   setTextField('medico tratante_1_nombre', (d.medico_1_nombre || '').toUpperCase(), { align: TextAlignment.Left });
-  setTextField('medico tratante_1_especialidad', (d.medico_1_esp || '').toUpperCase());
+  setTextField('medico tratante_1_especialidad', (d.medico_1_esp || '').toUpperCase(), optsEspMedico);
   setTextField('medico tratante_1_cedula', (d.medico_1_doc || '').toUpperCase());
   const periodo1Str = (d.medico_1_periodo || d.resp_fecha || '').toUpperCase();
   setTextField('medico tratante_1_periodo responsabilidad', periodo1Str, {
@@ -1584,17 +1622,17 @@ export async function generarEpicrisisPdfDoc(d) {
   });
 
   setTextField('medico tratante_2_nombre', (d.medico_2_nombre || '').toUpperCase(), { align: TextAlignment.Left });
-  setTextField('medico tratante_2_especialidad', (d.medico_2_esp || '').toUpperCase());
+  setTextField('medico tratante_2_especialidad', (d.medico_2_esp || '').toUpperCase(), optsEspMedico);
   setTextField('medico tratante_2_cedula', (d.medico_2_doc || '').toUpperCase());
   setTextField('medico tratante_2_periodo responsabilidad', (d.medico_2_periodo || '').toUpperCase());
 
   setTextField('medico tratante_3_nombre', (d.medico_3_nombre || '').toUpperCase(), { align: TextAlignment.Left });
-  setTextField('medico tratante_3_especialidad', (d.medico_3_esp || '').toUpperCase());
+  setTextField('medico tratante_3_especialidad', (d.medico_3_esp || '').toUpperCase(), optsEspMedico);
   setTextField('medico tratante_3_cedula', (d.medico_3_doc || '').toUpperCase());
   setTextField('medico tratante_3_periodo responsabilidad', (d.medico_3_periodo || '').toUpperCase());
 
   setTextField('medico tratante_4_nombre', (d.medico_4_nombre || '').toUpperCase(), { align: TextAlignment.Left });
-  setTextField('medico tratante_4_especialidad', (d.medico_4_esp || '').toUpperCase());
+  setTextField('medico tratante_4_especialidad', (d.medico_4_esp || '').toUpperCase(), optsEspMedico);
   setTextField('medico tratante_4_cedula', (d.medico_4_doc || '').toUpperCase());
   setTextField('medico tratante_4_periodo responsabilidad', (d.medico_4_periodo || '').toUpperCase());
 

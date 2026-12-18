@@ -222,18 +222,47 @@ export async function procesarFichaEpiLocalmente(datosObj) {
       let minW = Infinity;
       for (let wIdx = 0; wIdx < widgets.length; wIdx++) {
         try { widgets[wIdx].dict.delete(PDFName.of('MaxLen')); } catch (e) {}
+        if (opciones && opciones.expandirRectSintoma) {
+          try {
+            widgets[wIdx].setRectangle({ x: 196, y: 557.8, width: 99, height: 12.6 });
+          } catch (e) {}
+        }
         const r = widgets[wIdx].getRectangle();
         if (r.width > 0 && r.width < minW) minW = r.width;
       }
 
-      campo.setText(strVal);
-
-      const isMulti = typeof campo.isMultiline === "function" && campo.isMultiline();
+      let textoFinal = strVal;
+      let isMulti = typeof campo.isMultiline === "function" && campo.isMultiline();
       let fs = (opciones && typeof opciones.fontSize === "number") ? opciones.fontSize : 6.5;
+
+      if (opciones && opciones.expandirRectSintoma && strVal.length > 0 && helveticaBold.widthOfTextAtSize(strVal, 6.2) > 95) {
+        try {
+          if (typeof campo.enableMultiline === "function") campo.enableMultiline();
+          isMulti = true;
+          fs = strVal.length > 42 ? 5.2 : 5.8;
+          const wrapW = 94;
+          const words = strVal.split(/\s+/).filter(Boolean);
+          const lines = [];
+          let line = '';
+          for (const w of words) {
+            const cand = line ? `${line} ${w}` : w;
+            if (helveticaBold.widthOfTextAtSize(cand, fs) <= wrapW) {
+              line = cand;
+            } else {
+              if (line) lines.push(line);
+              line = w;
+            }
+          }
+          if (line) lines.push(line);
+          textoFinal = lines.slice(0, 2).join('\n');
+        } catch (e) {}
+      }
+
+      campo.setText(textoFinal);
 
       if (!isMulti && isFinite(minW) && minW > 0) {
         const usableW = Math.max(5.0, minW - 2.5);
-        while (fs > 3.8 && helveticaBold.widthOfTextAtSize(strVal, fs) > usableW) {
+        while (fs > 3.8 && helveticaBold.widthOfTextAtSize(textoFinal, fs) > usableW) {
           fs = Math.round((fs - 0.1) * 100) / 100;
         }
       }
@@ -451,7 +480,7 @@ export async function procesarFichaEpiLocalmente(datosObj) {
   setCampo("fecha inicio cuadro clinico_mes_2do digito", fs.m2);
   setCampo("fecha inicio cuadro clinico_año", fs.ano);
 
-  setCampo("cual sintoma relevante fue", datosObj.cual_sintoma);
+  setCampo("cual sintoma relevante fue", datosObj.cual_sintoma, { centrado: false, negrita: true, expandirRectSintoma: true });
   setCampo("fecha inicio sintoma relevante_hora", datosObj.hora_sintoma_relevante);
   setCampo("fecha inicio sintoma relevante_dia_1er digito", fr.d1);
   setCampo("fecha inicio sintoma relevante_dia_2do digito", fr.d2);
