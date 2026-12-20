@@ -73,17 +73,17 @@ export const BOXES_SPPAT = {
     servicio: [223.0, 675.0, 286.0, 7.3],
     cedula: [85.6, 622.3, 212.5, 13.1],
     beneficiario: [298.6, 622.3, 212.5, 13.1],
-    observaciones: [88.0, 582.5, 420.0, 10.5],
-    respMedioNom: [252.0, 480.2, 256.0, 8.0],
-    respMedioCed: [252.0, 472.4, 256.0, 8.0],
-    ciudad: [111.5, 451.2, 70.0, 8.5],
-    aLas: [199.0, 451.2, 42.0, 8.5],
-    mes: [294.5, 451.2, 56.0, 8.5],
-    anio: [383.0, 451.2, 55.0, 8.5],
-    yo: [137.0, 415.0, 74.0, 8.5],
-    calidad: [274.0, 415.0, 90.0, 8.5],
-    pacienteObs: [85.0, 407.2, 130.0, 8.5],
-    respFinalNom: [215.0, 222.5, 205.0, 8.5]
+    observaciones: [88.0, 593.0, 418.0, 9.5],
+    respMedioNom: [246.0, 480.8, 260.0, 8.0],
+    respMedioCed: [246.0, 472.9, 260.0, 8.0],
+    ciudad: [114.0, 452.0, 74.0, 8.5],
+    aLas: [207.0, 452.0, 45.0, 8.5],
+    mes: [312.0, 452.0, 62.0, 8.5],
+    anio: [402.0, 452.0, 54.0, 8.5],
+    yo: [136.0, 415.8, 76.0, 8.5],
+    calidad: [276.0, 415.8, 88.0, 8.5],
+    pacienteObs: [85.0, 407.9, 136.0, 8.5],
+    respFinalNom: [215.0, 249.6, 210.0, 8.5]
   },
 
   // DOC 4: Formulario Único de Reclamación SPPAT (reclamacion_sppat.pdf pág 0, 595 x 842)
@@ -1393,6 +1393,7 @@ export function recopilarDatosSppat() {
     acomParentesco,
     esRepresentante,
     acomTelefono: getVal('sppat_acom_telefono').trim(),
+    acomDireccion: up(getVal('sppat_acom_direccion')),
 
     // Atención y Accidente
     fechaAtencion,
@@ -1405,7 +1406,7 @@ export function recopilarDatosSppat() {
     motivoAtencion: up(getVal('sppat_motivo_atencion') || 'TRAUMA POR ACCIDENTE DE TRÁNSITO'),
     condicionLlegada: up(getVal('sppat_condicion_llegada')),
     lugarAccidente: up(getVal('sppat_lugar_evento')),
-    direccionAccidente: up(getVal('sppat_lugar_evento')),
+    direccionAccidente: up(getVal('sppat_dir_evento')),
     condicionAccidentado: up(getVal('sppat_condicion_accidentado') || 'CONDUCTOR'),
     relatoAccidente,
     relatoReclamacion,
@@ -1628,7 +1629,7 @@ function estamparActa(page, d, fontReg, fontBold) {
   const ciudad = d.cantonEstablecimiento || d.canton || 'PORTOVIEJO';
   const nomDecl = d.esRepresentante ? (d.acomNombre || d.nombreCompleto) : d.nombreCompleto;
   const calidad = d.esRepresentante ? (d.acomParentesco || 'REPRESENTANTE') : 'PACIENTE';
-  const aLasHora = d.horaAtencion ? `${d.horaAtencion.slice(0, 5)} / ${dia}` : dia;
+  const aLasHora = dia;
 
   const mostrarCabeceraPrestador = Boolean(
     d.actaIncluirCabecera ||

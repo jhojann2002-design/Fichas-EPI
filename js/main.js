@@ -2046,10 +2046,17 @@ function configurarBuscadorImagenologia({
 
 export function alternarQuienFirmaSppat(quien) {
   const secAcom = document.getElementById('seccionAcompananteSppat');
+  const lblSub = document.getElementById('lblAcompananteSppatSub');
   const esRep = (quien === 'REPRESENTANTE');
 
   if (secAcom) {
-    secAcom.style.display = esRep ? 'block' : 'none';
+    secAcom.style.display = 'block';
+    secAcom.style.borderLeft = esRep ? '4px solid #ff453a' : '';
+  }
+  if (lblSub) {
+    lblSub.textContent = esRep
+      ? 'Firmará como representante legal y se incluirá en Form. 008'
+      : 'Se usa como contacto en Form. 008 (opcional si firma el paciente)';
   }
 
   const rPx = document.getElementById('sppat_firma_px');
@@ -3516,6 +3523,19 @@ window.copiarDireccionPacienteAFamiliarF008 = () => {
   const dirUnida = [prin && sec ? `${prin} Y ${sec}` : (prin || sec), ref].filter(Boolean).join('. ')
     || (document.getElementById('direccion')?.value || '').trim().toUpperCase();
   const el = document.getElementById('f008_acom_direccion');
+  if (el && dirUnida) {
+    el.value = dirUnida;
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+};
+window.copiarDireccionPacienteAFamiliarSppat = () => {
+  const prin = (document.getElementById('sppat_calle_principal')?.value || '').trim().toUpperCase();
+  const sec = (document.getElementById('sppat_calle_secundaria')?.value || '').trim().toUpperCase();
+  const ref = (document.getElementById('sppat_referencia_dir')?.value || '').trim().toUpperCase();
+  const dirUnida = [prin && sec ? `${prin} Y ${sec}` : (prin || sec), ref].filter(Boolean).join('. ')
+    || (document.getElementById('direccion')?.value || '').trim().toUpperCase();
+  const el = document.getElementById('sppat_acom_direccion');
   if (el && dirUnida) {
     el.value = dirUnida;
     el.dispatchEvent(new Event('input', { bubbles: true }));

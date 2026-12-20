@@ -1776,15 +1776,19 @@
               </div>
             </div>
             <div class="row g-3 align-items-end">
-              <div class="col-12 col-md-5">
-                <label for="sppat_lugar_evento">Lugar / Calles del Accidente:</label>
-                <input type="text" id="sppat_lugar_evento" class="form-control save-state" placeholder="Ej: AV. 5 DE JUNIO / VIA CHARAPOTO">
+              <div class="col-12 col-md-4">
+                <label for="sppat_lugar_evento">Lugar del Evento:</label>
+                <input type="text" id="sppat_lugar_evento" class="form-control save-state" placeholder="Ej: VIA PUBLICA / DOMICILIO">
               </div>
-              <div class="col-7 col-md-4">
+              <div class="col-12 col-md-4">
+                <label for="sppat_dir_evento">Dirección del Evento:</label>
+                <input type="text" id="sppat_dir_evento" class="form-control save-state" placeholder="Ej: CALLE CORALES Y CALLE MARIN">
+              </div>
+              <div class="col-6 col-md-2">
                 <label for="sppat_barrio">Barrio o Sector:</label>
-                <input type="text" id="sppat_barrio" class="form-control save-state" placeholder="Ej: SECTOR LA SEQUITA">
+                <input type="text" id="sppat_barrio" class="form-control save-state" placeholder="Ej: LA SEQUITA">
               </div>
-              <div class="col-5 col-md-3">
+              <div class="col-6 col-md-2">
                 <label for="sppat_seguro">Seguro de Salud:</label>
                 <select id="sppat_seguro" class="form-select save-state">
                   <option value="" selected>Automático</option>
@@ -1814,24 +1818,34 @@
             </div>
           </div>
 
-          <div id="seccionAcompananteSppat" class="p-3 p-md-4 sppat-subcard mb-4" style="display: none; border-left: 4px solid #ff453a !important;">
-            <small class="fw-bold text-primary d-block mb-3" style="font-size: 0.86rem;">Datos del Familiar o Representante</small>
+          <div id="seccionAcompananteSppat" class="p-3 p-md-4 sppat-subcard mb-4">
+            <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+              <small class="fw-bold text-primary d-block mb-0" style="font-size: 0.86rem;">En caso necesario llamar a (Familiar / Acompañante)</small>
+              <small id="lblAcompananteSppatSub" class="text-muted" style="font-size: 0.76rem;">Se usa como contacto en Form. 008 (opcional si firma el paciente)</small>
+            </div>
             <div class="row g-3">
               <div class="col-12 col-md-4">
-                <label>Nombres y Apellidos:</label>
+                <label for="sppat_acom_nombre">Nombres y Apellidos:</label>
                 <input type="text" id="sppat_acom_nombre" class="form-control save-state" placeholder="Ej: CARMEN REYNA">
               </div>
               <div class="col-6 col-md-3">
-                <label>Cédula:</label>
+                <label for="sppat_acom_cedula">Cédula:</label>
                 <input type="text" id="sppat_acom_cedula" class="form-control save-state numeric-input" placeholder="C.I. del familiar">
               </div>
               <div class="col-6 col-md-3">
-                <label>Parentesco:</label>
+                <label for="sppat_acom_parentesco">Parentesco:</label>
                 <input type="text" id="sppat_acom_parentesco" class="form-control save-state" placeholder="Ej: HERMANA, MADRE...">
               </div>
               <div class="col-12 col-md-2">
-                <label>Teléfono:</label>
+                <label for="sppat_acom_telefono">Teléfono:</label>
                 <input type="tel" id="sppat_acom_telefono" class="form-control save-state numeric-input" placeholder="0987654321">
+              </div>
+              <div class="col-12">
+                <div class="d-flex justify-content-between align-items-center mb-1 gap-1">
+                  <label for="sppat_acom_direccion" class="mb-0">Dirección del Familiar / Acompañante (opcional):</label>
+                  <button type="button" class="btn btn-link p-0 text-decoration-none" style="font-size: 0.74rem;" onclick="window.copiarDireccionPacienteAFamiliarSppat?.()">Igual a paciente</button>
+                </div>
+                <input type="text" id="sppat_acom_direccion" class="form-control save-state" placeholder="Dejar vacío si no se registra">
               </div>
             </div>
           </div>
