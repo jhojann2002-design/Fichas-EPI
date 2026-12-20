@@ -41,8 +41,8 @@
 
 <div class="spinner-overlay" id="loader">
   <div class="spinner-border" style="width: 3.5rem; height: 3.5rem;" role="status"></div>
-  <h4>Generando Documento...</h4>
-  <p id="loader-text">Procesando los datos clínicos de forma segura.</p>
+  <h4 id="loader-title">Cargando...</h4>
+  <p id="loader-text">Un momento por favor.</p>
 </div>
 
 <!-- ENCABEZADO SUPERIOR LIMPIO -->
@@ -445,6 +445,27 @@
                 </div>
               </div>
 
+              <div class="col-6 col-md-4 mostrar-solo-f008">
+                <label for="f008_tipo_doc">Tipo Documento:</label>
+                <select id="f008_tipo_doc" class="form-select save-state">
+                  <option value="CC/CI" selected>CC / CI (Cédula)</option>
+                  <option value="PAS">Pasaporte</option>
+                  <option value="CARNE">Carné</option>
+                  <option value="SD">S/D</option>
+                </select>
+              </div>
+              <div class="col-6 col-md-4 mostrar-solo-f008">
+                <label for="f008_tel_fijo">Teléfono Fijo (Opcional):</label>
+                <input type="tel" id="f008_tel_fijo" class="form-control save-state numeric-input" placeholder="Ej: 052631122">
+              </div>
+              <div class="col-12 col-md-4 mostrar-solo-f008">
+                <div class="d-flex justify-content-between align-items-center mb-1 gap-1">
+                  <label for="f008_lugar_nacimiento" class="mb-0">Lugar de Nacimiento:</label>
+                  <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" style="font-size: 0.7rem; border-radius: 999px;" onclick="window.copiarResidenciaALugarNacF008?.()">Igual a residencia</button>
+                </div>
+                <input type="text" id="f008_lugar_nacimiento" class="form-control save-state" placeholder="Cantón / Ciudad de nacimiento">
+              </div>
+
               <div class="col-6 col-md-6 ocultar-en-epicrisis">
                 <label>Teléfono / Celular:</label>
                 <input type="tel" id="telefono" class="form-control save-state numeric-input">
@@ -473,9 +494,21 @@
                 </select>
               </div>
               
-              <div class="col-12 col-md-12 ocultar-en-epicrisis">
+              <div class="col-12 col-md-12 ocultar-en-epicrisis ocultar-en-f008">
                 <label>Dirección Domiciliaria:</label>
                 <input type="text" id="direccion" class="form-control save-state">
+              </div>
+              <div class="col-12 col-md-4 mostrar-solo-f008">
+                <label for="f008_calle_principal">Calle Principal:</label>
+                <input type="text" id="f008_calle_principal" class="form-control save-state" placeholder="Ej: AV. REALES TAMARINDOS">
+              </div>
+              <div class="col-12 col-md-4 mostrar-solo-f008">
+                <label for="f008_calle_secundaria">Calle Secundaria:</label>
+                <input type="text" id="f008_calle_secundaria" class="form-control save-state" placeholder="Ej: CALLE COSTA DEL SOL">
+              </div>
+              <div class="col-12 col-md-4 mostrar-solo-f008">
+                <label for="f008_referencia_dir">Referencia:</label>
+                <input type="text" id="f008_referencia_dir" class="form-control save-state" placeholder="Ej: FRENTE A LA IGLESIA">
               </div>
 
               <div class="col-6 col-md-3 ocultar-en-epicrisis">
@@ -2591,7 +2624,7 @@
                 <label for="f008_fuente_info">Fuente de Información:</label>
                 <input type="text" id="f008_fuente_info" class="form-control save-state" placeholder="Auto: Paciente / Familiar">
               </div>
-              <div class="col-12 col-md-5">
+              <div class="col-12 col-md-4">
                 <label for="f008_acom_nombre">En caso necesario llamar a (Familiar):</label>
                 <input type="text" id="f008_acom_nombre" class="form-control save-state" placeholder="Nombre del familiar o contacto">
               </div>
@@ -2599,9 +2632,24 @@
                 <label for="f008_acom_parentesco">Parentesco:</label>
                 <input type="text" id="f008_acom_parentesco" class="form-control save-state" placeholder="Ej: MADRE / ESPOSO / HIJO">
               </div>
-              <div class="col-6 col-md-3">
+              <div class="col-6 col-md-4">
                 <label for="f008_acom_telefono">Teléfono Familiar:</label>
-                <input type="tel" id="f008_acom_telefono" class="form-control save-state numeric-input" placeholder="099...">
+                <input type="tel" id="f008_acom_telefono" class="form-control save-state numeric-input" placeholder="Opcional (099...)">
+              </div>
+              <div class="col-12 col-md-6">
+                <div class="d-flex justify-content-between align-items-center mb-1 gap-1">
+                  <label for="f008_acom_direccion" class="mb-0">Dirección del Familiar:</label>
+                  <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" style="font-size: 0.7rem; border-radius: 999px;" onclick="window.copiarDireccionPacienteAFamiliarF008?.()">Igual a paciente</button>
+                </div>
+                <input type="text" id="f008_acom_direccion" class="form-control save-state" placeholder="Opcional: dirección del familiar">
+              </div>
+              <div class="col-12 col-md-3">
+                <label for="f008_entrega_persona">Entrega al Paciente:</label>
+                <input type="text" id="f008_entrega_persona" class="form-control save-state" placeholder="Auto: Paciente / Familiar / 911">
+              </div>
+              <div class="col-12 col-md-3">
+                <label for="f008_entrega_telefono">Teléfono quien Entrega:</label>
+                <input type="tel" id="f008_entrega_telefono" class="form-control save-state numeric-input" placeholder="Opcional">
               </div>
             </div>
 
@@ -2737,14 +2785,22 @@
                     <div class="col-6 col-md-2"><label>Pulso:</label><input type="text" id="f008_pulso" class="form-control save-state numeric-input" placeholder="75"></div>
                     <div class="col-6 col-md-2"><label>F. Resp:</label><input type="text" id="f008_fr" class="form-control save-state numeric-input" placeholder="18"></div>
                     <div class="col-6 col-md-2"><label>SpO2 (%):</label><input type="text" id="f008_spo2" class="form-control save-state numeric-input" placeholder="98"></div>
-                    <div class="col-6 col-md-2"><label>Glasgow:</label><input type="text" id="f008_glasgow" class="form-control save-state numeric-input" placeholder="15"></div>
-                    <div class="col-6 col-md-2"><label>Pupilas:</label><input type="text" id="f008_pupilas" class="form-control save-state" placeholder="ISOC / REACT"></div>
+                    <div class="col-6 col-md-2"><label>Perím. Cefálico (cm):</label><input type="text" id="f008_perimetro_cefalico" class="form-control save-state decimal-input" placeholder="cm"></div>
+                    <div class="col-6 col-md-2"><label>Llenado Capilar:</label><input type="text" id="f008_llenado_capilar" class="form-control save-state" placeholder="Ej: 2 SEG"></div>
+                  </div>
+                  <div class="row g-3 mb-3">
+                    <div class="col-4 col-md-2"><label for="f008_glasgow_o">Glasgow Ocular (1-4):</label><input type="number" id="f008_glasgow_o" class="form-control save-state text-center" min="1" max="4" placeholder="4" oninput="window.recalcularGlasgowF008?.()"></div>
+                    <div class="col-4 col-md-2"><label for="f008_glasgow_v">Glasgow Verbal (1-5):</label><input type="number" id="f008_glasgow_v" class="form-control save-state text-center" min="1" max="5" placeholder="5" oninput="window.recalcularGlasgowF008?.()"></div>
+                    <div class="col-4 col-md-2"><label for="f008_glasgow_m">Glasgow Motora (1-6):</label><input type="number" id="f008_glasgow_m" class="form-control save-state text-center" min="1" max="6" placeholder="6" oninput="window.recalcularGlasgowF008?.()"></div>
+                    <div class="col-4 col-md-2"><label for="f008_glasgow">Glasgow Total:</label><input type="text" id="f008_glasgow" class="form-control save-state text-center numeric-input" placeholder="15" readonly></div>
+                    <div class="col-4 col-md-2"><label for="f008_pupila_der">Pupila Der.:</label><input type="text" id="f008_pupila_der" class="form-control save-state" placeholder="REAC / 3mm"></div>
+                    <div class="col-4 col-md-2"><label for="f008_pupila_izq">Pupila Izq.:</label><input type="text" id="f008_pupila_izq" class="form-control save-state" placeholder="REAC / 3mm"></div>
+                    <input type="hidden" id="f008_pupilas" class="save-state">
                   </div>
                   <div class="row g-3">
-                    <div class="col-6 col-md-3"><label>Llenado Capilar:</label><input type="text" id="f008_llenado_capilar" class="form-control save-state" placeholder="Ej: 2 SEG"></div>
-                    <div class="col-6 col-md-3"><label>Peso (kg):</label><input type="text" id="f008_peso" class="form-control save-state decimal-input" placeholder="kg"></div>
-                    <div class="col-6 col-md-3"><label>Talla (cm):</label><input type="text" id="f008_talla" class="form-control save-state numeric-input" placeholder="cm"></div>
-                    <div class="col-6 col-md-3"><label>Glicemia:</label><input type="text" id="f008_glicemia" class="form-control save-state numeric-input" placeholder="mg/dL"></div>
+                    <div class="col-4 col-md-4"><label>Peso (kg):</label><input type="text" id="f008_peso" class="form-control save-state decimal-input" placeholder="kg"></div>
+                    <div class="col-4 col-md-4"><label>Talla (cm):</label><input type="text" id="f008_talla" class="form-control save-state numeric-input" placeholder="cm"></div>
+                    <div class="col-4 col-md-4"><label>Glicemia:</label><input type="text" id="f008_glicemia" class="form-control save-state numeric-input" placeholder="mg/dL"></div>
                   </div>
                 </div>
 

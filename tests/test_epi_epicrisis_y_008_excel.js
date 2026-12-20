@@ -462,17 +462,80 @@ print('F008_OUT_OK')
   assert.strictEqual(check008Out.trim(), 'F008_OUT_OK');
   console.log('  ✓ PASS: Formulario 008 Excel (008.xlsx) mapea secciones A-P, separa calles/referencia y evita duplicación de teléfono/dirección');
 
-  // 6. AS400 Edad y Condición de Edad para Epicrisis
+  // 6. AS400 Edad, Condición de Edad, Médico y Fecha/Hora de atención
   const epiUtilsMod = await import(pathToFileURL(path.join(ROOT, 'js/epiUtils.js')).href);
-  const pAs400Anos = epiUtilsMod.parsearBloquePacienteAS400('Paciente.: C 1352848624 RODRIGUEZ PALMA AILANY ZAMARA H.C.: 986269\nGénero: F MUJER F.Nac 2018/04/17 Edad: 8 años 7 meses 2 D');
+  const pAs400Anos = epiUtilsMod.parsearBloquePacienteAS400('Paciente.: C 1352848624 RODRIGUEZ PALMA AILANY ZAMARA H.C.: 986269\nGénero: F MUJER F.Nac 2018/04/17 Edad: 8 años 7 meses 2 D\nMédico...: MT1310420   13092068  LOOR MOREIRA JOSE MANUEL  F: 2026/12/10 12:23');
   assert.strictEqual(pAs400Anos.edad, '8');
   assert.strictEqual(pAs400Anos.condicionEdad, 'A');
+  assert.strictEqual(pAs400Anos.medicoCodigoMt, 'MT1310420');
+  assert.strictEqual(pAs400Anos.medicoCedula, '13092068');
+  assert.strictEqual(pAs400Anos.medicoNombre, 'LOOR MOREIRA JOSE MANUEL');
+  assert.strictEqual(pAs400Anos.medicoPrimerApellido, 'LOOR');
+  assert.strictEqual(pAs400Anos.medicoPrimerNombre, 'JOSE');
+  assert.strictEqual(pAs400Anos.fechaAtencion, '2026-12-10');
+  assert.strictEqual(pAs400Anos.horaAtencion, '12:23');
   const pAs400Horas = epiUtilsMod.parsearBloquePacienteAS400('Paciente.: C 1352848699 NEONATO PRUEBA H.C.: 111222\nF.Nac 2026/12/18 Edad: 14 horas');
   assert.strictEqual(pAs400Horas.edad, '14');
   assert.strictEqual(pAs400Horas.condicionEdad, 'H');
   const mainCode = fs.readFileSync(path.join(ROOT, 'js/main.js'), 'utf8');
   assert(mainCode.includes("getElementById('edad_epicrisis')") && mainCode.includes("getElementById('condicion_edad_epicrisis')"), 'main.js sincroniza edad y condicion en Epicrisis');
-  console.log('  ✓ PASS: AS400 extrae y sincroniza Edad y Condición de Edad (A/M/D/H) en Epicrisis');
+  console.log('  ✓ PASS: AS400 extrae Edad/Condición, Médico (MT, cédula, nombre) y Fecha/Hora de atención');
+
+  // 7. Formulario 008 Excel con nuevos campos explícitos (Admisionista, HC SI, tipoDoc PAS, telFijo/telCel, lugarNac, dirección 3 campos, entrega, perímetro cefálico, Glasgow O/V/M, pupilas separadas)
+  const d008Ext = {
+    ...d008,
+    admisionista: 'LOOR MOREIRA JOSE MANUEL',
+    tieneHcEstablecimiento: true,
+    tipoDoc: 'PAS',
+    telefonoFijo: '052631122',
+    telefonoCelular: '0998877665',
+    lugarNacimiento: 'CHONE - MANABI',
+    callePrincipal: 'AV MANABI',
+    calleSecundaria: 'CALLE 15',
+    referenciaDireccion: 'FRENTE AL PARQUE',
+    acomDireccion: 'PORTON VERDE PORTOVIEJO',
+    entregaPersona: 'CABO JUAN PEREZ',
+    entregaTelefono: '0987654321',
+    perimetroCefalico: '52',
+    glasgowO: '4',
+    glasgowV: '5',
+    glasgowM: '6',
+    pupilaDer: 'ISOCORICA',
+    pupilaIzq: 'MIOTICA'
+  };
+  const { blob: f008ExtBlob } = await f008ExcelMod.generarExcelSolo008Blob(d008Ext);
+  const tmp008Ext = '/tmp/test_008_ext.xlsx';
+  fs.writeFileSync(tmp008Ext, Buffer.from(await f008ExtBlob.arrayBuffer()));
+  const check008Ext = execFileSync('python3', ['-c', `
+import zipfile, xml.etree.ElementTree as ET
+ns = {'s': 'http://schemas.openxmlformats.org/spreadsheetml/2006/main'}
+def get_val(root, ref):
+    for c in root.findall('.//s:c', ns):
+        if c.get('r') == ref:
+            t = c.find('.//s:t', ns)
+            if t is not None: return t.text or ''
+            v = c.find('s:v', ns)
+            if v is not None: return v.text or ''
+    return ''
+
+with zipfile.ZipFile('${tmp008Ext}', 'r') as z:
+    s1 = ET.fromstring(z.read('xl/worksheets/sheet1.xml'))
+    s2 = ET.fromstring(z.read('xl/worksheets/sheet2.xml'))
+    assert get_val(s1, 'AD7') == 'LOOR MOREIRA JOSE MANUEL', f"AD7={get_val(s1, 'AD7')}"
+    assert get_val(s1, 'BF7') == 'X' and get_val(s1, 'BK7') == '', 'HC en establecimiento siempre SI'
+    assert get_val(s1, 'BE10') == 'X' and get_val(s1, 'BB10') == '', 'tipoDoc PAS marca BE10'
+    assert get_val(s1, 'T13') == '052631122' and get_val(s1, 'AF13') == '0998877665', 'telFijo y telCel separados'
+    assert get_val(s1, 'A16') == 'CHONE - MANABI', 'lugarNacimiento independiente'
+    assert get_val(s1, 'G25') == 'AV MANABI' and get_val(s1, 'Z25') == 'CALLE 15' and get_val(s1, 'AS25') == 'FRENTE AL PARQUE'
+    assert get_val(s1, 'AE27') == 'PORTON VERDE PORTOVIEJO'
+    assert get_val(s1, 'AK29') == 'CABO JUAN PEREZ' and get_val(s1, 'BC29') == '0987654321'
+    assert get_val(s2, 'W3') == '52', f"W3={get_val(s2, 'W3')}"
+    assert get_val(s2, 'L4') == '4' and get_val(s2, 'V4') == '5' and get_val(s2, 'AF4') == '6'
+    assert get_val(s2, 'AQ4') == 'ISOCORICA' and get_val(s2, 'AY4') == 'MIOTICA'
+print('F008_EXT_OK')
+`], { cwd: ROOT, encoding: 'utf8' });
+  assert.strictEqual(check008Ext.trim(), 'F008_EXT_OK');
+  console.log('  ✓ PASS: Formulario 008 Excel mapea Admisionista, HC=SI, tipoDoc, teléfonos separados, lugar nacimiento, dirección 3 campos, entrega, perímetro cefálico, Glasgow O/V/M y pupilas independientes');
 
   console.log('\n✔ ALL EPI / EPICRISIS / FORM 008 EXCEL INTEGRATION TESTS PASSED!');
 }

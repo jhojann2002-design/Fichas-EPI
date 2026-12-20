@@ -217,6 +217,7 @@ function resetearCamposBaseEnDOM(modo) {
     }
     const defaultsF008 = {
       f008_unicodigo: '13D01',
+      f008_tipo_doc: 'CC/CI',
       f008_condicion_llegada: 'ESTABLE',
       f008_modo_llegada: 'AMBULATORIO',
       f008_egreso_vital: 'VIVO',

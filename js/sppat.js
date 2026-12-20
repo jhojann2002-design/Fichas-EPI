@@ -345,6 +345,7 @@ export const BOXES_SPPAT = {
     pulso: [362.0, 782.9, 50.0, 8.8],
     fr: [515.8, 782.9, 58.0, 8.8],
     spo2: [105.8, 773.2, 33.0, 8.8],
+    perimetroCefalico: [208.3, 773.2, 75.7, 8.8],
     peso: [319.4, 773.2, 41.4, 8.8],
     talla: [387.7, 773.2, 67.1, 8.8],
     glicemia: [515.8, 773.2, 58.0, 8.8],
@@ -1131,6 +1132,23 @@ export function recopilarDatosF008() {
     esRepresentante: Boolean(acomNombre),
     acomTelefono: getVal('f008_acom_telefono').trim(),
     acomDireccion: up(getVal('f008_acom_direccion')),
+    entregaPersona: up(getVal('f008_entrega_persona')),
+    entregaTelefono: getVal('f008_entrega_telefono').trim(),
+    tipoDoc: up(getVal('f008_tipo_doc') || 'CC/CI'),
+    telefonoFijo: getVal('f008_tel_fijo').trim(),
+    telefonoCelular: getVal('telefono').trim(),
+    lugarNacimiento: up(getVal('f008_lugar_nacimiento')),
+    callePrincipal: up(getVal('f008_calle_principal')),
+    calleSecundaria: up(getVal('f008_calle_secundaria')),
+    referenciaDireccion: up(getVal('f008_referencia_dir')),
+    perimetroCefalico: getVal('f008_perimetro_cefalico').trim(),
+    glasgowO: getVal('f008_glasgow_o').trim(),
+    glasgowV: getVal('f008_glasgow_v').trim(),
+    glasgowM: getVal('f008_glasgow_m').trim(),
+    pupilaDer: up(getVal('f008_pupila_der')),
+    pupilaIzq: up(getVal('f008_pupila_izq')),
+    admisionista: up(base.medicoNombre),
+    tieneHcEstablecimiento: true,
     motivoAtencion: up(getVal('f008_motivo_atencion')),
     fuenteInfoManual: up(getVal('f008_fuente_info')),
     enfermedadActual: up(limpiarTextoAS400(getVal('f008_enf_actual'))),
@@ -1901,14 +1919,19 @@ function estamparForm008(page1, page2, d, fontBold) {
     || d.medicoNombre
   );
   drawBoxText(page1, fontBold, admisionistaNombre, B1.admisionista, { fontSize: 6.8 });
-  drawCheckX(page1, fontBold, B1.chkHcSi, Boolean(d.historiaClinica));
-  drawCheckX(page1, fontBold, B1.chkHcNo, !d.historiaClinica);
+  drawBoxText(page1, fontBold, d.admisionista || d.medicoNombre, B1.admisionista, { fontSize: 6.5 });
+  drawCheckX(page1, fontBold, B1.chkHcSi, true);
+  drawCheckX(page1, fontBold, B1.chkHcNo, false);
 
   drawBoxText(page1, fontBold, d.primerApellido, B1.ape1, { fontSize: 7.0 });
   drawBoxText(page1, fontBold, d.segundoApellido, B1.ape2, { fontSize: 7.0 });
   drawBoxText(page1, fontBold, d.primerNombre, B1.nom1, { fontSize: 7.0 });
   drawBoxText(page1, fontBold, d.segundoNombre, B1.nom2, { fontSize: 7.0 });
-  drawCheckX(page1, fontBold, B1.chkIdCi, Boolean(d.cedula));
+  const tipoDoc = up(d.tipoDoc || 'CC/CI');
+  drawCheckX(page1, fontBold, B1.chkIdCi, tipoDoc === 'CC/CI' || tipoDoc === 'CI' || tipoDoc === 'CEDULA');
+  drawCheckX(page1, fontBold, B1.chkIdPas, tipoDoc === 'PAS' || tipoDoc === 'PASAPORTE');
+  drawCheckX(page1, fontBold, B1.chkIdCarne, tipoDoc === 'CARNE');
+  drawCheckX(page1, fontBold, B1.chkIdSd, tipoDoc === 'SD' || tipoDoc === 'S/D');
 
   const ec = up(d.estadoCivil || '');
   drawCheckX(page1, fontBold, B1.ecSol, ec.includes('SOL'));
@@ -1919,11 +1942,13 @@ function estamparForm008(page1, page2, d, fontBold) {
   drawCheckX(page1, fontBold, B1.ecUh, ec.includes('U-H'));
 
   drawBoxText(page1, fontBold, d.sexo, B1.sexo, { fontSize: 6.5 });
-  drawBoxText(page1, fontBold, d.telefono, B1.telFijo, { fontSize: 6.8 });
-  drawBoxText(page1, fontBold, d.telefono, B1.telCel, { fontSize: 6.8 });
+  const telFijoPdf = d.telefonoFijo !== undefined ? d.telefonoFijo : '';
+  const telCelPdf = d.telefonoCelular !== undefined ? d.telefonoCelular : (d.telefono || '');
+  drawBoxText(page1, fontBold, telFijoPdf, B1.telFijo, { fontSize: 6.8 });
+  drawBoxText(page1, fontBold, telCelPdf, B1.telCel, { fontSize: 6.8 });
   drawBoxText(page1, fontBold, d.fechaNacimiento, B1.fechaNac, { fontSize: 6.8 });
 
-  drawBoxText(page1, fontBold, d.canton, B1.lugarNac, { fontSize: 6.8 });
+  drawBoxText(page1, fontBold, d.lugarNacimiento !== undefined ? d.lugarNacimiento : d.canton, B1.lugarNac, { fontSize: 6.8 });
   drawBoxText(page1, fontBold, d.nacionalidad, B1.nacionalidad, { fontSize: 6.8 });
   drawBoxText(page1, fontBold, d.edad, B1.edad, { fontSize: 7.0 });
   drawCheckX(page1, fontBold, B1.chkEdadH, d.condicionEdad === 'H');
@@ -1954,21 +1979,26 @@ function estamparForm008(page1, page2, d, fontBold) {
   drawBoxText(page1, fontBold, d.canton, B1.cantRes, { fontSize: 6.5 });
   drawBoxText(page1, fontBold, d.parroquia, B1.parrRes, { fontSize: 6.5 });
   drawBoxText(page1, fontBold, d.barrio, B1.barrioRes, { fontSize: 6.5 });
-  drawBoxText(page1, fontBold, d.direccion, B1.callePrincipal, { multiline: true, align: 'left', fontSize: 6.5 });
+  const dirUnidaPdf = [
+    (d.callePrincipal && d.calleSecundaria) ? `${d.callePrincipal} Y ${d.calleSecundaria}` : (d.callePrincipal || d.calleSecundaria),
+    d.referenciaDireccion
+  ].filter(Boolean).join('. ') || d.direccion;
+  drawBoxText(page1, fontBold, dirUnidaPdf, B1.callePrincipal, { multiline: true, align: 'left', fontSize: 6.5 });
 
   drawBoxText(page1, fontBold, d.acomNombre, B1.repNombre, { fontSize: 6.5 });
   drawBoxText(page1, fontBold, d.acomNombre ? (d.acomParentesco || 'FAMILIAR') : '', B1.repParentesco, { fontSize: 6.5 });
-  drawBoxText(page1, fontBold, d.acomNombre ? d.direccion : '', B1.repDir, { fontSize: 6.2 });
-  drawBoxText(page1, fontBold, d.acomNombre ? (d.acomTelefono || d.telefono) : '', B1.repTel, { fontSize: 6.5 });
+  drawBoxText(page1, fontBold, d.acomNombre ? (d.acomDireccion || '') : '', B1.repDir, { fontSize: 6.2 });
+  drawBoxText(page1, fontBold, d.acomNombre ? (d.acomTelefono || '') : '', B1.repTel, { fontSize: 6.5 });
 
   drawCheckX(page1, fontBold, B1.chkLlegAmb, d.modoLlegada === 'AMBULATORIO');
   drawCheckX(page1, fontBold, B1.chkLlegAmbu, d.modoLlegada === 'AMBULANCIA');
   drawCheckX(page1, fontBold, B1.chkLlegOtro, d.modoLlegada === 'OTRO');
   const fuente = d.fuenteInfoManual || (d.esRepresentante ? (d.acomParentesco || 'FAMILIAR') : (d.nombreCompleto ? 'PACIENTE' : ''));
-  const entrega = d.modoLlegada === 'AMBULANCIA' ? 'AMBULANCIA 911' : (d.acomNombre || 'PACIENTE');
+  const entrega = d.entregaPersona || (d.modoLlegada === 'AMBULANCIA' ? 'AMBULANCIA 911' : (d.acomNombre || 'PACIENTE'));
+  const telEntrega = d.entregaTelefono || (d.entregaPersona ? '' : (d.modoLlegada === 'AMBULANCIA' ? (d.acomTelefono || '') : (d.acomNombre ? (d.acomTelefono || '') : (d.telefonoCelular || d.telefono || ''))));
   drawBoxText(page1, fontBold, fuente, B1.fuenteInfo, { fontSize: 6.5 });
   drawBoxText(page1, fontBold, entrega, B1.instEntrega, { fontSize: 6.5 });
-  drawBoxText(page1, fontBold, d.acomTelefono || d.telefono, B1.telEntrega, { fontSize: 6.5 });
+  drawBoxText(page1, fontBold, telEntrega, B1.telEntrega, { fontSize: 6.5 });
 
   drawBoxText(page1, fontBold, d.fechaAtencion, B1.fechaInicioAt, { fontSize: 6.8 });
   drawBoxText(page1, fontBold, horaFmt, B1.horaInicioAt, { fontSize: 6.8 });
@@ -2030,23 +2060,32 @@ function estamparForm008(page1, page2, d, fontBold) {
   drawBoxText(page2, fontBold, d.pulso, B2.pulso, { fontSize: 6.5 });
   drawBoxText(page2, fontBold, d.frecuenciaResp, B2.fr, { fontSize: 6.5 });
   drawBoxText(page2, fontBold, d.pulsioximetria, B2.spo2, { fontSize: 6.5 });
+  drawBoxText(page2, fontBold, d.perimetroCefalico, B2.perimetroCefalico, { fontSize: 6.5 });
   drawBoxText(page2, fontBold, d.peso, B2.peso, { fontSize: 6.5 });
   drawBoxText(page2, fontBold, d.talla, B2.talla, { fontSize: 6.5 });
   drawBoxText(page2, fontBold, d.glicemia, B2.glicemia, { fontSize: 6.5 });
   drawBoxText(page2, fontBold, d.llenadoCapilar, B2.llenadoCapilar, { fontSize: 6.2 });
 
-  const gTot = parseInt(d.glasgow, 10);
-  if (!isNaN(gTot) && gTot >= 3 && gTot <= 15) {
-    const gO = gTot === 15 ? '4' : String(Math.min(4, Math.max(1, Math.round(gTot * 4 / 15))));
-    const gV = gTot === 15 ? '5' : String(Math.min(5, Math.max(1, Math.round(gTot * 5 / 15))));
-    const gM = gTot === 15 ? '6' : String(Math.min(6, Math.max(1, Math.round(gTot * 6 / 15))));
-    drawBoxText(page2, fontBold, gO, B2.glasgowO, { fontSize: 6.5 });
-    drawBoxText(page2, fontBold, gV, B2.glasgowV, { fontSize: 6.5 });
-    drawBoxText(page2, fontBold, gM, B2.glasgowM, { fontSize: 6.5 });
+  const tieneGlasgowComp = Boolean(d.glasgowO || d.glasgowV || d.glasgowM);
+  if (tieneGlasgowComp) {
+    drawBoxText(page2, fontBold, d.glasgowO, B2.glasgowO, { fontSize: 6.5 });
+    drawBoxText(page2, fontBold, d.glasgowV, B2.glasgowV, { fontSize: 6.5 });
+    drawBoxText(page2, fontBold, d.glasgowM, B2.glasgowM, { fontSize: 6.5 });
+  } else {
+    const gTot = parseInt(d.glasgow, 10);
+    if (!isNaN(gTot) && gTot >= 3 && gTot <= 15) {
+      const gO = gTot === 15 ? '4' : String(Math.min(4, Math.max(1, Math.round(gTot * 4 / 15))));
+      const gV = gTot === 15 ? '5' : String(Math.min(5, Math.max(1, Math.round(gTot * 5 / 15))));
+      const gM = gTot === 15 ? '6' : String(Math.min(6, Math.max(1, Math.round(gTot * 6 / 15))));
+      drawBoxText(page2, fontBold, gO, B2.glasgowO, { fontSize: 6.5 });
+      drawBoxText(page2, fontBold, gV, B2.glasgowV, { fontSize: 6.5 });
+      drawBoxText(page2, fontBold, gM, B2.glasgowM, { fontSize: 6.5 });
+    }
   }
-  const pupCompact = compactarPupilas(d.pupilas);
-  drawBoxText(page2, fontBold, pupCompact, B2.pupilaDer, { fontSize: 5.8, minSize: 4.0, padLeft: 1, padRight: 1 });
-  drawBoxText(page2, fontBold, pupCompact, B2.pupilaIzq, { fontSize: 5.8, minSize: 4.0, padLeft: 1, padRight: 1 });
+  const pupDerVal = d.pupilaDer || compactarPupilas(d.pupilas);
+  const pupIzqVal = d.pupilaIzq || compactarPupilas(d.pupilas);
+  drawBoxText(page2, fontBold, pupDerVal, B2.pupilaDer, { fontSize: 5.8, minSize: 4.0, padLeft: 1, padRight: 1 });
+  drawBoxText(page2, fontBold, pupIzqVal, B2.pupilaIzq, { fontSize: 5.8, minSize: 4.0, padLeft: 1, padRight: 1 });
 
   // H. Examen Físico 1..15 checkboxes
   const efSel = Array.isArray(d.efSeleccionados) ? d.efSeleccionados : [];

@@ -26,6 +26,7 @@ import {
   desglosarNombreMedicoCompleto,
   obtenerEstablecimientoActivo,
   obtenerInstitucionActiva,
+  obtenerMedicos,
   validarCedulaEcuatoriana,
   validarFormatoCedulaPaciente
 } from './medicos.js';
@@ -417,8 +418,110 @@ async function aplicarDatosPacienteAutocompletado(datos, origen = 'AS400') {
   }
   if (dir) setIfVal('direccion', dir);
 
-  if (origen === 'AS400' && datos.fechaAtencion && document.getElementById('fecha_atencion') && !document.getElementById('fecha_atencion').value) {
-    setIfVal('fecha_atencion', datos.fechaAtencion);
+  if (origen === 'AS400') {
+    // Fecha y hora SOLO de atención (nunca fecha/hora de accidente o evento)
+    if (datos.fechaAtencion) {
+      setIfVal('fecha_atencion', datos.fechaAtencion);
+      if (document.getElementById('epicrisis_med1_periodo_desde')) {
+        setIfVal('epicrisis_med1_periodo_desde', datos.fechaAtencion);
+      }
+      if (document.getElementById('epicrisis_resp_fecha')) {
+        setIfVal('epicrisis_resp_fecha', datos.fechaAtencion);
+      }
+    }
+    if (datos.horaAtencion) {
+      const hFmt = String(datos.horaAtencion).slice(0, 5);
+      setIfVal('epicrisis_resp_hora', hFmt);
+      setIfVal('f008_hora_atencion', hFmt);
+      setIfVal('sppat_hora_atencion', hFmt);
+    }
+
+    // Médico desde línea "Médico...:" (autocompleta especialidad si coincide en Médicos Frecuentes)
+    if (datos.medicoNombre || datos.medicoCedula) {
+      const normKey = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9\s]/g, '').replace(/\s+/g, ' ').trim();
+      const cedDigits = String(datos.medicoCedula || '').replace(/\D/g, '');
+      const nomKey = normKey(datos.medicoNombre);
+      let medMatch = null;
+      try {
+        const listaMeds = obtenerMedicos(obtenerEstablecimientoActivo(), { incluirTodos: true }) || [];
+        medMatch = listaMeds.find(m => {
+          const mCed = String(m.cedula || m.registroMsp || '').replace(/\D/g, '');
+          if (cedDigits && mCed && (mCed === cedDigits || mCed.endsWith(cedDigits) || cedDigits.endsWith(mCed))) return true;
+          const mNom = normKey(m.nombreCompleto || [m.primerApellido, m.segundoApellido, m.primerNombre, m.segundoNombre].filter(Boolean).join(' '));
+          return Boolean(nomKey && mNom && mNom === nomKey);
+        }) || null;
+      } catch (_) {}
+
+      const medFull = (datos.medicoNombre || medMatch?.nombreCompleto || '').trim().toUpperCase();
+      const medDoc = (medMatch?.cedula || datos.medicoCedula || medMatch?.registroMsp || '').trim();
+      const medEsp = (medMatch?.especialidad || medMatch?.cargo || '').trim().toUpperCase();
+      const pNom = (datos.medicoPrimerNombre || medMatch?.primerNombre || '').trim().toUpperCase();
+      const sNom = (datos.medicoSegundoNombre || medMatch?.segundoNombre || '').trim().toUpperCase();
+      const pApe = (datos.medicoPrimerApellido || medMatch?.primerApellido || '').trim().toUpperCase();
+      const sApe = (datos.medicoSegundoApellido || medMatch?.segundoApellido || '').trim().toUpperCase();
+
+      if (modoAppActual === 'epicrisis') {
+        if (pNom) setIfVal('epicrisis_med1_primer_nombre', pNom);
+        if (document.getElementById('epicrisis_med1_segundo_nombre')) {
+          document.getElementById('epicrisis_med1_segundo_nombre').value = sNom;
+        }
+        if (pApe) setIfVal('epicrisis_med1_primer_ape', pApe);
+        if (document.getElementById('epicrisis_med1_segundo_ape')) {
+          document.getElementById('epicrisis_med1_segundo_ape').value = sApe;
+        }
+        if (medFull) setIfVal('epicrisis_med1_nombre', medFull);
+        if (medDoc) setIfVal('epicrisis_med1_doc', medDoc);
+        if (medEsp) setIfVal('epicrisis_med1_esp', medEsp);
+      } else if (modoAppActual === 'f008') {
+        _sincronizandoMedPrefix.f008 = true;
+        try {
+          const elNom = document.getElementById('f008_medico_nombre');
+          const elDoc = document.getElementById('f008_medico_cedula');
+          const elEsp = document.getElementById('f008_medico_esp');
+          const elPN = document.getElementById('f008_med_primer_nombre');
+          const elSN = document.getElementById('f008_med_segundo_nombre');
+          const elPA = document.getElementById('f008_med_primer_ape');
+          const elSA = document.getElementById('f008_med_segundo_ape');
+          if (elPN && pNom) elPN.value = pNom;
+          if (elSN) elSN.value = sNom;
+          if (elPA && pApe) elPA.value = pApe;
+          if (elSA) elSA.value = sApe;
+          if (elNom && medFull) elNom.value = medFull;
+          if (elDoc && medDoc) elDoc.value = medDoc;
+          if (elEsp && medEsp) elEsp.value = medEsp;
+        } finally {
+          _sincronizandoMedPrefix.f008 = false;
+        }
+      } else if (modoAppActual === 'sppat') {
+        _sincronizandoMedPrefix.sppat = true;
+        _sincronizandoMedicoSppat = true;
+        try {
+          const elNom = document.getElementById('sppat_medico_nombre');
+          const elDoc = document.getElementById('sppat_medico_cedula');
+          const elEsp = document.getElementById('sppat_medico_esp');
+          const elPN = document.getElementById('sppat_med_primer_nombre');
+          const elSN = document.getElementById('sppat_med_segundo_nombre');
+          const elPA = document.getElementById('sppat_med_primer_ape');
+          const elSA = document.getElementById('sppat_med_segundo_ape');
+          if (elPN && pNom) elPN.value = pNom;
+          if (elSN) elSN.value = sNom;
+          if (elPA && pApe) elPA.value = pApe;
+          if (elSA) elSA.value = sApe;
+          if (elNom && medFull) elNom.value = medFull;
+          if (elDoc && medDoc) elDoc.value = medDoc;
+          if (elEsp && medEsp) elEsp.value = medEsp;
+        } finally {
+          _sincronizandoMedPrefix.sppat = false;
+          _sincronizandoMedicoSppat = false;
+        }
+      } else {
+        if (medFull) setIfVal('medico_tratante', medFull);
+        if (medEsp) setIfVal('medico_cargo', medEsp);
+      }
+      document.querySelectorAll('.medicos-autocomplete-dropdown, .medico-dropdown, .autocomplete-medicos').forEach(dd => {
+        dd.style.display = 'none';
+      });
+    }
   }
   actualizarBadgeEdad();
   saveFormData(modoAppActual);
@@ -441,7 +544,7 @@ export async function abrirModalPegarAs400Paciente() {
   const { value: texto } = await Swal.fire({
     title: 'Pegar datos desde AS400',
     input: 'textarea',
-    inputPlaceholder: 'Pega aquí el bloque copiado del AS400 (Paciente.: C ... H.C.: ... Género ... F.Nac ...)',
+    inputPlaceholder: 'Pega aquí el encabezado del AS400 (Paciente.: ..., H.C.: ..., Género ..., F.Nac ..., Médico...: MT... CI NOMBRE F: YYYY/MM/DD HH:MM)',
     inputAttributes: { rows: 6, style: 'font-family: monospace; font-size: 0.78rem;' },
     showCancelButton: true,
     confirmButtonText: 'Rellenar datos',
@@ -3273,6 +3376,45 @@ window.descargarExpedienteSppat = descargarExpedienteSppat;
 window.descargarSoloEpicrisisSppat = descargarSoloEpicrisisSppat;
 window.descargarSolo008 = descargarSolo008;
 window.descargarExcelSolo008 = descargarExcelSolo008;
+window.copiarResidenciaALugarNacF008 = () => {
+  const canton = (document.getElementById('canton_residencia')?.value || '').trim().toUpperCase();
+  const el = document.getElementById('f008_lugar_nacimiento');
+  if (el && canton) {
+    el.value = canton;
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+};
+window.copiarDireccionPacienteAFamiliarF008 = () => {
+  const prin = (document.getElementById('f008_calle_principal')?.value || '').trim().toUpperCase();
+  const sec = (document.getElementById('f008_calle_secundaria')?.value || '').trim().toUpperCase();
+  const ref = (document.getElementById('f008_referencia_dir')?.value || '').trim().toUpperCase();
+  const dirUnida = [prin && sec ? `${prin} Y ${sec}` : (prin || sec), ref].filter(Boolean).join('. ')
+    || (document.getElementById('direccion')?.value || '').trim().toUpperCase();
+  const el = document.getElementById('f008_acom_direccion');
+  if (el && dirUnida) {
+    el.value = dirUnida;
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+};
+window.recalcularGlasgowF008 = () => {
+  const oRaw = (document.getElementById('f008_glasgow_o')?.value || '').trim();
+  const vRaw = (document.getElementById('f008_glasgow_v')?.value || '').trim();
+  const mRaw = (document.getElementById('f008_glasgow_m')?.value || '').trim();
+  const totEl = document.getElementById('f008_glasgow');
+  if (!totEl) return;
+  if (!oRaw && !vRaw && !mRaw) {
+    totEl.value = '';
+    return;
+  }
+  const o = parseInt(oRaw, 10) || 0;
+  const v = parseInt(vRaw, 10) || 0;
+  const m = parseInt(mRaw, 10) || 0;
+  const sum = o + v + m;
+  totEl.value = sum > 0 ? String(Math.min(15, sum)) : '';
+  totEl.dispatchEvent(new Event('change', { bubbles: true }));
+};
 window.alternarPuntoDF008 = alternarPuntoDF008;
 window.alternarEmbarazoF008 = alternarEmbarazoF008;
 window.agregarF008Diag3 = agregarF008Diag3;

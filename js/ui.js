@@ -26,9 +26,24 @@ export function enfocarElementoSeguro(elemento) {
   }
 }
 
-export function mostrarLoader(msg) { 
+function inferirTituloLoader(msg) {
+  const m = String(msg || '').trim();
+  if (!m) return 'Cargando...';
+  if (/^(generando|compilando|procesando fichas)/i.test(m)) return 'Generando Documento...';
+  if (/^subiendo/i.test(m)) return 'Subiendo archivo...';
+  if (/^(guardando|sincronizando)/i.test(m)) return 'Guardando...';
+  if (/^(verificando|creando cuenta)/i.test(m)) return 'Verificando acceso...';
+  if (/^(borrando|eliminando)/i.test(m)) return 'Eliminando...';
+  if (/^actualizando/i.test(m)) return 'Actualizando...';
+  if (/^(cargando|descargando|buscando)/i.test(m)) return 'Cargando...';
+  return 'Procesando...';
+}
+
+export function mostrarLoader(msg, tituloExplicito) { 
+  const titleEl = document.getElementById('loader-title');
+  if (titleEl) titleEl.innerText = tituloExplicito || inferirTituloLoader(msg);
   const txt = document.getElementById('loader-text');
-  if (txt) txt.innerText = msg || "Procesando..."; 
+  if (txt) txt.innerText = msg || "Un momento por favor."; 
   const ldr = document.getElementById('loader');
   if (ldr) ldr.style.display = 'flex'; 
 }

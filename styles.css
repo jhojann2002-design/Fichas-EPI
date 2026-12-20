@@ -1122,6 +1122,10 @@ body:not([data-modo="sppat"]):not([data-modo="f008"]) .mostrar-solo-008-y-sppat 
   display: none !important;
 }
 
+body:not([data-modo="f008"]) .mostrar-solo-f008 {
+  display: none !important;
+}
+
 /* ========================================================
    DISEÑO UNIFICADO DE TARJETAS (APPLE-CARD) Y MODO EPICRISIS
    ======================================================== */

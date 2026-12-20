@@ -106,17 +106,21 @@ function estamparHoja1Form008(doc, d, setCellValue) {
   setCellValue(doc, 'AK3', up(d.historiaClinica || d.cedula));
   setCellValue(doc, 'BC3', up(d.cedula || d.historiaClinica));
 
-  // B. Registro de Admisión
+  // B. Registro de Admisión (Admisionista = médico, HC en establecimiento siempre SI en Form. 008)
   setCellValue(doc, 'A7', up(d.fechaAtencion));
-  setCellValue(doc, 'BF7', (d.historiaClinica || d.cedula) ? 'X' : '');
-  setCellValue(doc, 'BK7', (!d.historiaClinica && !d.cedula) ? 'X' : '');
+  setCellValue(doc, 'AD7', up(d.admisionista || d.medicoNombre));
+  setCellValue(doc, 'BF7', 'X');
+  setCellValue(doc, 'BK7', '');
 
   setCellValue(doc, 'A10', up(d.primerApellido));
   setCellValue(doc, 'P10', up(d.segundoApellido));
   setCellValue(doc, 'AD10', up(d.primerNombre));
   setCellValue(doc, 'AP10', up(d.segundoNombre));
-  setCellValue(doc, 'BB10', d.cedula ? 'X' : '');
-  setCellValue(doc, 'BK10', !d.cedula ? 'X' : '');
+  const tipoDoc = up(d.tipoDoc || 'CC/CI');
+  setCellValue(doc, 'BB10', (tipoDoc === 'CC/CI' || tipoDoc === 'CI' || tipoDoc === 'CEDULA') ? 'X' : '');
+  setCellValue(doc, 'BE10', (tipoDoc === 'PAS' || tipoDoc === 'PASAPORTE') ? 'X' : '');
+  setCellValue(doc, 'BH10', tipoDoc === 'CARNE' ? 'X' : '');
+  setCellValue(doc, 'BK10', (tipoDoc === 'SD' || tipoDoc === 'S/D') ? 'X' : '');
 
   const ec = up(d.estadoCivil || '');
   setCellValue(doc, 'A13', ec.includes('SOL') ? 'X' : '');
@@ -137,7 +141,7 @@ function estamparHoja1Form008(doc, d, setCellValue) {
   setCellValue(doc, 'BL14', gp === 'NO' ? 'X' : '');
   setCellValue(doc, 'BA15', gp === 'SI' ? up(d.especGrupoPrioritario) : '');
 
-  setCellValue(doc, 'A16', up(d.canton));
+  setCellValue(doc, 'A16', up(d.lugarNacimiento !== undefined ? d.lugarNacimiento : d.canton));
   setCellValue(doc, 'R16', up(d.nacionalidad));
   setCellValue(doc, 'AH16', up(d.edad));
   const condEdad = up(d.condicionEdad || '');
@@ -163,7 +167,8 @@ function estamparHoja1Form008(doc, d, setCellValue) {
   setCellValue(doc, 'W23', up(d.canton));
   setCellValue(doc, 'AI23', up(d.parroquia));
   setCellValue(doc, 'AT23', up(d.barrio));
-  const dirDiv = dividirDireccion008(d.direccion);
+  const tieneDirSeparada = Boolean(d.callePrincipal || d.calleSecundaria || d.referenciaDireccion);
+  const dirDiv = tieneDirSeparada ? { principal: '', secundaria: '', referencia: '' } : dividirDireccion008(d.direccion);
   const callePrin = up(d.callePrincipal || dirDiv.principal);
   const calleSec = up(d.calleSecundaria || dirDiv.secundaria);
   const dirRef = up(d.referenciaDireccion || dirDiv.referencia);
@@ -183,10 +188,12 @@ function estamparHoja1Form008(doc, d, setCellValue) {
   setCellValue(doc, 'O29', modoLlegada === 'AMBULANCIA' ? 'X' : '');
   setCellValue(doc, 'V29', modoLlegada === 'OTRO' ? 'X' : '');
   const fuente = up(d.fuenteInfoManual || (d.esRepresentante ? (d.acomParentesco || 'FAMILIAR') : (d.nombreCompleto ? 'PACIENTE' : '')));
-  const entrega = up(modoLlegada === 'AMBULANCIA' ? 'AMBULANCIA 911' : (d.acomNombre || 'PACIENTE'));
-  const telEntrega = modoLlegada === 'AMBULANCIA'
-    ? (d.acomTelefono || '')
-    : (d.acomNombre ? (d.acomTelefono || '') : (d.telefono || ''));
+  const entrega = up(d.entregaPersona || (modoLlegada === 'AMBULANCIA' ? 'AMBULANCIA 911' : (d.acomNombre || 'PACIENTE')));
+  const telEntrega = d.entregaTelefono || (d.entregaPersona ? '' : (
+    modoLlegada === 'AMBULANCIA'
+      ? (d.acomTelefono || '')
+      : (d.acomNombre ? (d.acomTelefono || '') : (d.telefonoCelular || d.telefono || ''))
+  ));
   setCellValue(doc, 'X29', fuente);
   setCellValue(doc, 'AK29', entrega);
   setCellValue(doc, 'BC29', telEntrega);
@@ -275,22 +282,31 @@ function estamparHoja2Form008(doc, d, setCellValue) {
   setCellValue(doc, 'BG2', up(d.frecuenciaResp));
 
   setCellValue(doc, 'K3', up(d.pulsioximetria));
+  setCellValue(doc, 'W3', up(d.perimetroCefalico));
   setCellValue(doc, 'AJ3', up(d.peso));
   setCellValue(doc, 'AR3', up(d.talla));
   setCellValue(doc, 'BG3', up(d.glicemia));
 
-  const gTot = parseInt(d.glasgow, 10);
-  if (!isNaN(gTot) && gTot >= 3 && gTot <= 15) {
-    const gO = gTot === 15 ? '4' : String(Math.min(4, Math.max(1, Math.round(gTot * 4 / 15))));
-    const gV = gTot === 15 ? '5' : String(Math.min(5, Math.max(1, Math.round(gTot * 5 / 15))));
-    const gM = gTot === 15 ? '6' : String(Math.min(6, Math.max(1, Math.round(gTot * 6 / 15))));
-    setCellValue(doc, 'L4', gO);
-    setCellValue(doc, 'V4', gV);
-    setCellValue(doc, 'AF4', gM);
+  const tieneGlasgowComp = Boolean(d.glasgowO || d.glasgowV || d.glasgowM);
+  if (tieneGlasgowComp) {
+    setCellValue(doc, 'L4', up(d.glasgowO));
+    setCellValue(doc, 'V4', up(d.glasgowV));
+    setCellValue(doc, 'AF4', up(d.glasgowM));
+  } else {
+    const gTot = parseInt(d.glasgow, 10);
+    if (!isNaN(gTot) && gTot >= 3 && gTot <= 15) {
+      const gO = gTot === 15 ? '4' : String(Math.min(4, Math.max(1, Math.round(gTot * 4 / 15))));
+      const gV = gTot === 15 ? '5' : String(Math.min(5, Math.max(1, Math.round(gTot * 5 / 15))));
+      const gM = gTot === 15 ? '6' : String(Math.min(6, Math.max(1, Math.round(gTot * 6 / 15))));
+      setCellValue(doc, 'L4', gO);
+      setCellValue(doc, 'V4', gV);
+      setCellValue(doc, 'AF4', gM);
+    }
   }
-  const pupCompact = compactarPupilas(d.pupilas);
-  setCellValue(doc, 'AQ4', up(pupCompact));
-  setCellValue(doc, 'AY4', up(pupCompact));
+  const pupDerVal = up(d.pupilaDer || compactarPupilas(d.pupilas));
+  const pupIzqVal = up(d.pupilaIzq || compactarPupilas(d.pupilas));
+  setCellValue(doc, 'AQ4', pupDerVal);
+  setCellValue(doc, 'AY4', pupIzqVal);
   setCellValue(doc, 'BG4', up(d.llenadoCapilar));
 
   // H. Examen Físico

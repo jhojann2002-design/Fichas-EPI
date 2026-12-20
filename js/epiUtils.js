@@ -232,7 +232,7 @@ export function parsearBloquePacienteAS400(textoRaw = '') {
 
   if (!txt.trim()) return null;
 
-  const tieneMarcador = /\b(?:Paciente\.?\s*:|H\.?\s*C\.?\s*:|F\.?\s*Nac|G[eé]nero\s*:)/i.test(txt);
+  const tieneMarcador = /\b(?:Paciente\.*\s*:|H\.?\s*C\.?\s*:|F\.?\s*Nac|G[eé]nero\s*:|M[eé]dico\.*\s*:)/i.test(txt);
   if (!tieneMarcador) return null;
 
   let cedula = '';
@@ -288,8 +288,19 @@ export function parsearBloquePacienteAS400(textoRaw = '') {
     else condicionEdad = 'A';
   }
 
+  let medicoCodigoMt = '';
+  let medicoCedula = '';
+  let medicoNombre = '';
+  const mMed = txt.match(/M[eé]dico\.*\s*:\s*(?:(MT[A-Z0-9]+)\s+)?(?:(\d{6,13})\s+)?([A-ZÁÉÍÓÚÜÑ][A-ZÁÉÍÓÚÜÑ\s.'-]{2,}?)(?=\s+F\s*:|\n|$)/i);
+  if (mMed) {
+    medicoCodigoMt = (mMed[1] || '').trim().toUpperCase();
+    medicoCedula = (mMed[2] || '').trim();
+    medicoNombre = (mMed[3] || '').replace(/\s+/g, ' ').trim().toUpperCase();
+  }
+  const medPartes = medicoNombre ? dividirNombreEnCuatro(medicoNombre) : { ape1: '', ape2: '', nom1: '', nom2: '' };
+
   const partes = dividirNombreEnCuatro(nombreCompleto);
-  if (!cedula && !historiaClinica && !nombreCompleto && !fechaNacimiento && !sexo) {
+  if (!cedula && !historiaClinica && !nombreCompleto && !fechaNacimiento && !sexo && !medicoNombre && !fechaAtencion) {
     return null;
   }
 
@@ -306,7 +317,14 @@ export function parsearBloquePacienteAS400(textoRaw = '') {
     fechaAtencion,
     horaAtencion,
     edad,
-    condicionEdad
+    condicionEdad,
+    medicoCodigoMt,
+    medicoCedula,
+    medicoNombre,
+    medicoPrimerApellido: medPartes.ape1,
+    medicoSegundoApellido: medPartes.ape2,
+    medicoPrimerNombre: medPartes.nom1,
+    medicoSegundoNombre: medPartes.nom2
   };
 }
 
