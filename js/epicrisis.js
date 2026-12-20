@@ -47,7 +47,7 @@ export async function asegurarPdfLib() {
 import { mostrarLoader, ocultarLoader, enfocarElementoSeguro, abrirVisorPdf, debeUsarVisorPdf } from './ui.js';
 import { registrarFichaGenerada } from './counter.js';
 import { registrarMedicoAlExportar } from './medicos.js';
-import { calcularEdadExacta } from './epiUtils.js';
+import { calcularEdadExacta, obtenerFechaLocalISO } from './epiUtils.js';
 
 function getVal(id) {
   if (typeof document === 'undefined') return '';
@@ -1003,7 +1003,7 @@ export function recopilarDatosEpicrisis() {
     }
   }
   d.edad = edadEp;
-  d.condicion_edad = (condEdadEp || 'A').toUpperCase();
+  d.condicion_edad = edadEp ? (condEdadEp || 'A').toUpperCase() : '';
 
   // 2. Secciones Clínicas Hoja 1
   d.cuadro_clinico = getVal('epicrisis_cuadro_clinico').toUpperCase();
@@ -1034,7 +1034,7 @@ export function recopilarDatosEpicrisis() {
   d.cie_causa_ext = getVal('epicrisis_cie_causa_ext').toUpperCase();
 
   // 5. Condición de Alta / Egreso
-  const condVital = (getVal('epicrisis_cond_vital') || 'VIVO').toUpperCase();
+  const condVital = getVal('epicrisis_cond_vital').toUpperCase();
   d.cond_vital = condVital;
   d.cond_vivo = condVital === 'VIVO';
   d.cond_fallecido = condVital === 'FALLECIDO';
@@ -1056,7 +1056,7 @@ export function recopilarDatosEpicrisis() {
 
   const medicoDoc = (getVal('epicrisis_med1_doc') || getVal('epicrisis_medico_doc')).toUpperCase();
   const medicoEsp = (getVal('epicrisis_med1_esp') || getVal('epicrisis_medico_esp')).toUpperCase();
-  const respFecha = getVal('fecha_atencion') || getVal('epicrisis_resp_fecha') || new Date().toISOString().slice(0, 10);
+  const respFecha = getVal('fecha_atencion') || getVal('epicrisis_resp_fecha') || obtenerFechaLocalISO();
   const respHora = getVal('epicrisis_resp_hora') || new Date().toTimeString().slice(0, 5);
 
   const med1Desde = getVal('epicrisis_med1_periodo_desde') || respFecha;
@@ -1265,11 +1265,12 @@ export async function procesarEpicrisisExcelLocalmente(d) {
       setCellValue(xmlDoc, 'BD6', (d.edad || '').toUpperCase());
 
       // Condición edad: H, D, M, A -> BN6 (A), BL6 (M), BJ6 (D), BH6 (H)
-      const cEdad = (d.condicion_edad || 'A').toUpperCase();
-      if (cEdad === 'A') setCellValue(xmlDoc, 'BN6', 'X');
-      else if (cEdad === 'M') setCellValue(xmlDoc, 'BL6', 'X');
-      else if (cEdad === 'D') setCellValue(xmlDoc, 'BJ6', 'X');
-      else if (cEdad === 'H') setCellValue(xmlDoc, 'BH6', 'X');
+      const tieneEdadEp = Boolean(String(d.edad || '').trim());
+      const cEdad = tieneEdadEp ? (d.condicion_edad || 'A').toUpperCase() : '';
+      setCellValue(xmlDoc, 'BN6', cEdad === 'A' ? 'X' : '');
+      setCellValue(xmlDoc, 'BL6', cEdad === 'M' ? 'X' : '');
+      setCellValue(xmlDoc, 'BJ6', cEdad === 'D' ? 'X' : '');
+      setCellValue(xmlDoc, 'BH6', cEdad === 'H' ? 'X' : '');
 
       // B, C, D
       setCellValue(xmlDoc, 'A9', (d.cuadro_clinico || '').toUpperCase());
@@ -1330,8 +1331,13 @@ export async function procesarEpicrisisExcelLocalmente(d) {
       // H. Condición de alta
       if (d.cond_fallecido) {
         setCellValue(xmlDoc, 'BL46', 'X');
-      } else {
+        setCellValue(xmlDoc, 'BA46', '');
+      } else if (d.cond_vivo || String(d.cond_vital || '').toUpperCase() === 'VIVO') {
         setCellValue(xmlDoc, 'BA46', 'X');
+        setCellValue(xmlDoc, 'BL46', '');
+      } else {
+        setCellValue(xmlDoc, 'BA46', '');
+        setCellValue(xmlDoc, 'BL46', '');
       }
 
       // Tipos de alta
@@ -1569,7 +1575,8 @@ export async function generarEpicrisisPdfDoc(d) {
   setTextField('EDADRow1', (d.edad || '').toUpperCase(), { bold: true });
 
   // Condición de edad (checkboxes)
-  const condEdad = (d.condicion_edad || 'A').toUpperCase();
+  const tieneEdadPdf = Boolean(String(d.edad || '').trim());
+  const condEdad = tieneEdadPdf ? (d.condicion_edad || 'A').toUpperCase() : '';
   setCheckBox('condicion edad_años', condEdad === 'A');
   setCheckBox('condicion edad_meses', condEdad === 'M');
   setCheckBox('condicion edad_dias', condEdad === 'D');
@@ -1626,7 +1633,7 @@ export async function generarEpicrisisPdfDoc(d) {
   setTextField('CIECAUSA EXTERNA', (d.cie_causa_ext || '').toUpperCase(), { bold: true });
 
   // 6. Hoja 2 - Condición al Egreso
-  setCheckBox('vivo', d.cond_vivo !== false);
+  setCheckBox('vivo', d.cond_vivo === true || String(d.cond_vital || '').toUpperCase() === 'VIVO');
   setCheckBox('fallecido', d.cond_fallecido === true);
 
   // 7. Hoja 2 - Médicos Tratantes
@@ -1951,6 +1958,10 @@ export function actualizarVisibilidadDiagnosticosSecundarios() {
 // VINCULACIÓN EN TIEMPO REAL: PUNTO B -> PUNTO C
 // -------------------------------------------------------------
 let _usuarioEditoEvolucionManualmente = false;
+
+export function resetearEstadoManualEpicrisis() {
+  _usuarioEditoEvolucionManualmente = false;
+}
 
 export function inicializarEventosEpicrisis() {
   const txtCuadro = document.getElementById('epicrisis_cuadro_clinico');
@@ -2444,4 +2455,5 @@ if (typeof window !== 'undefined') {
   window.agregarDiagnosticoSecundario = agregarDiagnosticoSecundario;
   window.eliminarDiagnosticoSecundario = eliminarDiagnosticoSecundario;
   window.actualizarVisibilidadDiagnosticosSecundarios = actualizarVisibilidadDiagnosticosSecundarios;
+  window.resetearEstadoManualEpicrisis = resetearEstadoManualEpicrisis;
 }

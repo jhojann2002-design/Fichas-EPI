@@ -145,7 +145,7 @@ function estamparHoja1Form008(doc, d, setCellValue) {
   setCellValue(doc, 'A16', up(d.lugarNacimiento || ''));
   setCellValue(doc, 'R16', up(d.nacionalidad));
   setCellValue(doc, 'AH16', up(d.edad));
-  const condEdad = up(d.condicionEdad || '');
+  const condEdad = up(d.edad) ? up(d.condicionEdad || '') : '';
   setCellValue(doc, 'AM16', condEdad === 'H' ? 'X' : '');
   setCellValue(doc, 'AO16', condEdad === 'D' ? 'X' : '');
   setCellValue(doc, 'AQ16', condEdad === 'M' ? 'X' : '');
@@ -198,7 +198,7 @@ function estamparHoja1Form008(doc, d, setCellValue) {
   // C. Inicio de Atención
   setCellValue(doc, 'H32', d.fechaAtencion || '');
   setCellValue(doc, 'W32', horaFmt);
-  const condLleg = up(d.condicionLlegada || 'ESTABLE');
+  const condLleg = up(d.condicionLlegada || '');
   setCellValue(doc, 'AR32', condLleg === 'ESTABLE' ? 'X' : '');
   setCellValue(doc, 'BA32', condLleg === 'INESTABLE' ? 'X' : '');
   setCellValue(doc, 'BL32', condLleg === 'FALLECIDO' ? 'X' : '');
@@ -213,9 +213,10 @@ function estamparHoja1Form008(doc, d, setCellValue) {
     setCellValue(doc, 'O37', up(d.lugarAccidente));
     setCellValue(doc, 'AE37', up(d.direccionAccidente));
 
-    const custSi = up(d.custodiaPolicial) === 'SI';
+    const custUp = up(d.custodiaPolicial);
+    const custSi = custUp === 'SI';
     setCellValue(doc, 'BH37', custSi ? 'X' : '');
-    setCellValue(doc, 'BL37', custSi ? '' : 'X');
+    setCellValue(doc, 'BL37', custUp === 'NO' ? 'X' : '');
 
     const evtSet = new Set(
       (Array.isArray(d.eventosPuntoD) && d.eventosPuntoD.length > 0
@@ -235,9 +236,10 @@ function estamparHoja1Form008(doc, d, setCellValue) {
       setCellValue(doc, ref, evtSet.has(k) ? 'X' : '');
     });
 
-    const notifSi = d.notifPolicia !== undefined ? Boolean(d.notifPolicia) : (Boolean(d.esAccidenteTransito) || custSi);
+    const notifSi = d.notifPolicia === true || up(d.notifPolicia) === 'SI' || (d.notifPolicia === undefined && (Boolean(d.esAccidenteTransito) || custSi));
+    const notifNo = d.notifPolicia === false || up(d.notifPolicia) === 'NO';
     setCellValue(doc, 'BH40', notifSi ? 'X' : '');
-    setCellValue(doc, 'BL40', notifSi ? '' : 'X');
+    setCellValue(doc, 'BL40', (!notifSi && notifNo) ? 'X' : '');
 
     const obsD = up(d.obsPuntoD !== undefined ? d.obsPuntoD : d.relatoAccidente);
     setCellValue(doc, 'A43', obsD);
@@ -249,7 +251,8 @@ function estamparHoja1Form008(doc, d, setCellValue) {
   const antTxt = up(d.antecedentesDetalle);
   const tieneAntText = Boolean(antTxt && !['NO APLICA', 'NINGUNO', 'NIEGA'].includes(antTxt));
   const tieneApp = appSel.length > 0 || tieneAntText;
-  setCellValue(doc, 'BL49', tieneApp ? '' : 'X');
+  const appNoAplicaExplicito = d.appNoAplica === true || ['NO APLICA', 'NINGUNO', 'NIEGA'].includes(antTxt);
+  setCellValue(doc, 'BL49', (!tieneApp && appNoAplicaExplicito) ? 'X' : '');
   const mapAppCeldas = {
     1: 'J50', 2: 'J51', 3: 'V50', 4: 'V51', 5: 'AJ50',
     6: 'AJ51', 7: 'AY50', 8: 'AY51', 9: 'BL50', 10: 'BL51'
@@ -272,7 +275,7 @@ function estamparHoja2Form008(doc, d, setCellValue) {
   setCellValue(doc, 'BG47', '');
 
   // G. Constantes Vitales y Antropometría
-  const sinSignos = !d.presionArterial && !d.pulso && !d.frecuenciaResp && !d.pulsioximetria && !d.peso && !d.talla && !d.glicemia;
+  const sinSignos = d.sinConstantesVitales === true || up(d.condicionLlegada) === 'FALLECIDO';
   setCellValue(doc, 'L2', sinSignos ? 'X' : '');
   setCellValue(doc, 'W2', up(d.presionArterial));
   setCellValue(doc, 'AO2', up(d.pulso));
@@ -352,7 +355,8 @@ function estamparHoja2Form008(doc, d, setCellValue) {
     setCellValue(doc, 'BJ27', e.contracciones ? 'SI' : '');
     setCellValue(doc, 'J28', up(e.scoreMama));
   } else {
-    setCellValue(doc, 'BL24', 'X');
+    const esMasculino = up(d.sexo).startsWith('M') || up(d.sexo).startsWith('H');
+    setCellValue(doc, 'BL24', (esMasculino || d.embNoAplica === true) ? 'X' : '');
   }
 
   // K. Exámenes Complementarios
@@ -361,8 +365,12 @@ function estamparHoja2Form008(doc, d, setCellValue) {
     1: 'G34', 2: 'G35', 3: 'O34', 4: 'O35', 5: 'W34', 6: 'W35', 7: 'AE34', 8: 'AE35',
     9: 'AL34', 10: 'AL35', 11: 'AT34', 12: 'AT35', 13: 'BC34', 14: 'BC35', 15: 'BL34', 16: 'BL35'
   };
-  if (!hayComp || d.compNoAplica) {
+  if (d.compNoAplica === true) {
     setCellValue(doc, 'BL33', 'X');
+    Object.values(mapCompCeldas).forEach(ref => setCellValue(doc, ref, ''));
+    setCellValue(doc, 'A36', '');
+  } else if (!hayComp) {
+    setCellValue(doc, 'BL33', '');
     Object.values(mapCompCeldas).forEach(ref => setCellValue(doc, ref, ''));
     setCellValue(doc, 'A36', '');
   } else {
@@ -408,12 +416,12 @@ function estamparHoja2Form008(doc, d, setCellValue) {
   }
 
   // O. Condición al Egreso de Emergencia
-  const egrVitalRaw = up(d.egresoVital || 'VIVO');
-  const egrEstadoRaw = up(d.egresoEstado || 'ESTABLE');
+  const egrVitalRaw = up(d.egresoVital || '');
+  const egrEstadoRaw = up(d.egresoEstado || '');
   const esFallecido = egrVitalRaw === 'FALLECIDO' || egrEstadoRaw === 'FALLECIDO';
   const egrDest = up(d.egresoDestino || '');
-  setCellValue(doc, 'I56', !esFallecido ? 'X' : '');
-  setCellValue(doc, 'R56', (!esFallecido && egrEstadoRaw !== 'INESTABLE') ? 'X' : '');
+  setCellValue(doc, 'I56', (!esFallecido && egrVitalRaw === 'VIVO') ? 'X' : '');
+  setCellValue(doc, 'R56', (!esFallecido && egrEstadoRaw === 'ESTABLE') ? 'X' : '');
   setCellValue(doc, 'AA56', (!esFallecido && egrEstadoRaw === 'INESTABLE') ? 'X' : '');
   setCellValue(doc, 'AJ56', esFallecido ? 'X' : '');
 

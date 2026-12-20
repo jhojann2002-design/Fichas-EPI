@@ -1,6 +1,6 @@
 // js/formLogic.js
 import { etniaOpciones, civilOpciones } from './constants.js';
-import { esFormatoRodriguezZambrano, obtenerZonaDistritoPorUbicacion } from './epiUtils.js';
+import { esFormatoRodriguezZambrano, obtenerZonaDistritoPorUbicacion, escapeHtml, parsearFechaISOEstricta } from './epiUtils.js';
 
 export let catData = null;
 export function setCatData(data) { catData = data; }
@@ -324,7 +324,7 @@ export function guardarConfiguracionPredeterminada() {
   Swal.fire({
     icon: 'success',
     title: '¡Valores Predeterminados Guardados!',
-    html: `<b>Institución:</b> ${inst}<br><b>Establecimiento:</b> ${estab}${med ? `<br><b>Médico:</b> ${med}` : ''}<br><br><small style="color: var(--apple-text-muted);">Se cargarán automáticamente cada vez que inicies o limpies la ficha.</small>`,
+    html: `<b>Institución:</b> ${escapeHtml(inst)}<br><b>Establecimiento:</b> ${escapeHtml(estab)}${med ? `<br><b>Médico:</b> ${escapeHtml(med)}` : ''}<br><br><small style="color: var(--apple-text-muted);">Se cargarán automáticamente cada vez que inicies o limpies la ficha.</small>`,
     confirmButtonColor: 'var(--apple-blue)'
   });
 }
@@ -378,11 +378,11 @@ export function forzarCalculoDias() {
       return;
     }
 
-    const dIni = new Date(valIni + 'T12:00:00Z');
-    const dAte = new Date(valAte + 'T12:00:00Z');
+    const pIni = parsearFechaISOEstricta(valIni);
+    const pAte = parsearFechaISOEstricta(valAte);
 
-    if (!isNaN(dIni.getTime()) && !isNaN(dAte.getTime())) {
-      const diffTime = dAte.getTime() - dIni.getTime();
+    if (pIni && pAte) {
+      const diffTime = pAte.date.getTime() - pIni.date.getTime();
       const dias = Math.max(0, Math.round(diffTime / (1000 * 60 * 60 * 24)));
       
       if (elDias.value !== String(dias)) {
@@ -606,9 +606,11 @@ export function recopilarDatos() {
   const dondeEnfermos = (otrosEnfVal === 'SI') ? (document.querySelector('input[name="rad_donde"]:checked')?.value || "") : "";
 
   const sexoVal = getVal('sexo');
-  let embarazadaVal = "NO"; let semanasVal = "";
-  if (sexoVal !== "MASCULINO") {
-    embarazadaVal = getVal('embarazada') || "NO";
+  let embarazadaVal = ""; let semanasVal = "";
+  if (sexoVal === "MASCULINO") {
+    embarazadaVal = "NO";
+  } else {
+    embarazadaVal = getVal('embarazada') || "";
     if (embarazadaVal === "SI") semanasVal = getVal('semanas_gestacion');
   }
 
@@ -736,7 +738,7 @@ export function recopilarDatos() {
         relacion: tr.querySelector('.c-relacion')?.value || '', 
         direccion: tr.querySelector('.c-dir')?.value || '',
         lugar: tr.querySelector('.c-lugar')?.value || '', 
-        enfermo: tr.querySelector('.c-enfermo')?.value || 'NO',
+        enfermo: tr.querySelector('.c-enfermo')?.value || '',
         fecha: tr.querySelector('.c-fecha')?.value || '', 
         obs: tr.querySelector('.c-obs')?.value || '',
         es_representante: tr.dataset.esRepresentante === 'true',

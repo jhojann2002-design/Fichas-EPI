@@ -22,23 +22,53 @@ function doGet(e) {
     .setMimeType(ContentService.MimeType.JSON);
 }
 
+function sanitizarCeldaFormula(v) {
+  const s = String(v === undefined || v === null ? '' : v);
+  if (/^[=+\-@\t\r]/.test(s)) return "'" + s;
+  return s;
+}
+
 function doPost(e) {
+  const lock = LockService.getScriptLock();
+  let hasLock = false;
   try {
     const raw = e && e.postData && e.postData.contents ? e.postData.contents : '{}';
     const d = JSON.parse(raw);
+    if (!d || typeof d !== 'object') {
+      throw new Error('Payload JSON inválido.');
+    }
 
-    // 1. Registrar en hoja estadística global
-    registrarEnEstadisticas(d);
+    // Idempotencia básica para evitar registros duplicados por reintentos de red
+    const reqId = String(d.requestId || '').trim();
+    const cache = CacheService.getScriptCache();
+    if (reqId) {
+      const cacheKey = 'epi_req_' + reqId.slice(0, 64);
+      if (cache.get(cacheKey)) {
+        return ContentService
+          .createTextOutput(JSON.stringify({ success: true, duplicated: true }))
+          .setMimeType(ContentService.MimeType.JSON);
+      }
+      cache.put(cacheKey, '1', 120);
+    }
 
     // Si la app web ya generó el Excel localmente en el navegador (<50ms) y solo envió el log estadístico:
     if (d.soloRegistroEstadistico) {
+      lock.waitLock(15000);
+      hasLock = true;
+      registrarEnEstadisticas(d);
       return ContentService
         .createTextOutput(JSON.stringify({ success: true, mode: 'stats_only' }))
         .setMimeType(ContentService.MimeType.JSON);
     }
 
-    // 2. Generación en servidor (Fallback o llamada directa)
+    // 1. Generar el Excel primero; solo registrar estadística si el documento se generó correctamente
     const resultado = generarExcelNuevoFormato(d);
+
+    // 2. Registrar en hoja estadística global bajo lock para consistencia concurrente
+    lock.waitLock(15000);
+    hasLock = true;
+    registrarEnEstadisticas(d);
+
     return ContentService
       .createTextOutput(JSON.stringify({
         success: true,
@@ -51,6 +81,10 @@ function doPost(e) {
     return ContentService
       .createTextOutput(JSON.stringify({ success: false, error: err.toString() }))
       .setMimeType(ContentService.MimeType.JSON);
+  } finally {
+    if (hasLock) {
+      try { lock.releaseLock(); } catch (_) {}
+    }
   }
 }
 
@@ -69,12 +103,12 @@ function registrarEnEstadisticas(d) {
 
     sheet.appendRow([
       new Date(),
-      "'" + (d.cedula || ''),
-      nombrePac,
-      (d.diagnostico_cie10 || '').toUpperCase(),
-      (d.establecimiento || '').toUpperCase(),
-      (d.institucion || '').toUpperCase(),
-      (d.medico_tratante || '').toUpperCase()
+      "'" + String(d.cedula || '').trim(),
+      sanitizarCeldaFormula(nombrePac),
+      sanitizarCeldaFormula((d.diagnostico_cie10 || '').toUpperCase()),
+      sanitizarCeldaFormula((d.establecimiento || '').toUpperCase()),
+      sanitizarCeldaFormula((d.institucion || '').toUpperCase()),
+      sanitizarCeldaFormula((d.medico_tratante || '').toUpperCase())
     ]);
   } catch (e) {
     console.warn('Aviso al registrar estadística:', e);
@@ -110,13 +144,20 @@ function obtenerEstadisticas() {
   }
 }
 
-function calcularSemanaEpiServer(fechaStr) {
-  if (!fechaStr) return '';
-  const p = String(fechaStr).split('-');
-  if (p.length !== 3) return '';
-  const ano = parseInt(p[0], 10), mes = parseInt(p[1], 10) - 1, dia = parseInt(p[2], 10);
+function parsearFechaISOEstrictaServer(fechaStr) {
+  if (!fechaStr) return null;
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(fechaStr).trim());
+  if (!m) return null;
+  const ano = parseInt(m[1], 10), mes = parseInt(m[2], 10) - 1, dia = parseInt(m[3], 10);
   const f = new Date(ano, mes, dia);
-  if (isNaN(f.getTime())) return '';
+  if (isNaN(f.getTime()) || f.getFullYear() !== ano || f.getMonth() !== mes || f.getDate() !== dia) return null;
+  return f;
+}
+
+function calcularSemanaEpiServer(fechaStr) {
+  const f = parsearFechaISOEstrictaServer(fechaStr);
+  if (!f) return '';
+  const ano = f.getFullYear(), mes = f.getMonth(), dia = f.getDate();
   const dow = f.getDay();
   const startOfWeek = new Date(ano, mes, dia - dow);
   const wed = new Date(startOfWeek.getFullYear(), startOfWeek.getMonth(), startOfWeek.getDate() + 3);
@@ -128,15 +169,15 @@ function calcularSemanaEpiServer(fechaStr) {
 }
 
 function desglosarFechaYMD(fechaStr) {
-  if (!fechaStr) return ['', '', ''];
-  const p = String(fechaStr).trim().split('-');
-  if (p.length !== 3) return ['', '', ''];
-  return [parseInt(p[2], 10), parseInt(p[1], 10), parseInt(p[0], 10)];
+  const f = parsearFechaISOEstrictaServer(fechaStr);
+  if (!f) return ['', '', ''];
+  return [f.getDate(), f.getMonth() + 1, f.getFullYear()];
 }
 
 function generarExcelNuevoFormato(d) {
-  const ced = String(d.cedula || 'SIN_CI').trim();
-  const tempFile = DriveApp.getFileById(ID_PLANTILLA_NUEVA).makeCopy('TEMP_FICHA_' + ced + '_' + Date.now());
+  const cedVal = String(d.cedula || '').trim();
+  const cedFile = cedVal || 'SIN_CI';
+  const tempFile = DriveApp.getFileById(ID_PLANTILLA_NUEVA).makeCopy('TEMP_FICHA_' + cedFile + '_' + Date.now());
   const tempId = tempFile.getId();
 
   try {
@@ -167,10 +208,10 @@ function generarExcelNuevoFormato(d) {
     const nombres = [up(d.primer_nombre), up(d.segundo_nombre)].filter(Boolean).join(' ');
     const semanaEpi = calcularSemanaEpiServer(d.fecha_inicio_sintomas || d.fecha_atencion);
     const sexoUp = up(d.sexo);
-    const embUp = sexoUp === 'MASCULINO' ? 'NO' : up(d.embarazada || 'NO');
+    const embUp = sexoUp === 'MASCULINO' ? 'NO' : up(d.embarazada || '');
     const semGest = (sexoUp !== 'MASCULINO' && embUp === 'SI') ? String(d.semanas_gestacion || '').trim() : '';
 
-    shDatos.getRange('C5').setValue(ced);
+    shDatos.getRange('C5').setValue(cedVal);
     shDatos.getRange('C6').setValue(String(d.historia_clinica || '').trim());
     shDatos.getRange('S6').setValue(semanaEpi);
 
@@ -256,11 +297,13 @@ function generarExcelNuevoFormato(d) {
     for (let i = 0; i < 11; i++) {
       const c = todosContactos[i] || {};
       const ok = Boolean(c.nombre && String(c.nombre).trim());
-      const enfermoSi = ok && up(c.enfermo) === 'SI';
+      const enfUp = ok ? up(c.enfermo) : '';
+      const enfermoSi = enfUp === 'SI';
+      const enfVal = (enfUp === 'SI' || enfUp === 'NO') ? enfUp : '';
       filas1a11.push([
-        ok ? up(c.nombre) : '', ok ? (c.edad || '') : '', ok ? up(c.sexo) : '',
-        ok ? up(c.relacion) : '', ok ? up(c.direccion) : '', ok ? up(c.lugar) : '',
-        ok ? (enfermoSi ? 'SI' : 'NO') : '', enfermoSi ? (c.fecha || '') : '', enfermoSi ? up(c.obs) : ''
+        ok ? sanitizarCeldaFormula(up(c.nombre)) : '', ok ? (c.edad || '') : '', ok ? up(c.sexo) : '',
+        ok ? sanitizarCeldaFormula(up(c.relacion)) : '', ok ? sanitizarCeldaFormula(up(c.direccion)) : '', ok ? sanitizarCeldaFormula(up(c.lugar)) : '',
+        enfVal, enfermoSi ? (c.fecha || '') : '', enfermoSi ? sanitizarCeldaFormula(up(c.obs)) : ''
       ]);
     }
     shDatos.getRange('B52:J62').setValues(filas1a11);
@@ -269,11 +312,13 @@ function generarExcelNuevoFormato(d) {
     for (let i = 11; i < 18; i++) {
       const c = todosContactos[i] || {};
       const ok = Boolean(c.nombre && String(c.nombre).trim());
-      const enfermoSi = ok && up(c.enfermo) === 'SI';
+      const enfUp = ok ? up(c.enfermo) : '';
+      const enfermoSi = enfUp === 'SI';
+      const enfVal = (enfUp === 'SI' || enfUp === 'NO') ? enfUp : '';
       filas12a18.push([
-        ok ? up(c.nombre) : '', ok ? (c.edad || '') : '', ok ? up(c.sexo) : '',
-        ok ? up(c.relacion) : '', ok ? up(c.direccion) : '', ok ? up(c.lugar) : '',
-        ok ? (enfermoSi ? 'SI' : 'NO') : '', enfermoSi ? (c.fecha || '') : '', enfermoSi ? up(c.obs) : ''
+        ok ? sanitizarCeldaFormula(up(c.nombre)) : '', ok ? (c.edad || '') : '', ok ? up(c.sexo) : '',
+        ok ? sanitizarCeldaFormula(up(c.relacion)) : '', ok ? sanitizarCeldaFormula(up(c.direccion)) : '', ok ? sanitizarCeldaFormula(up(c.lugar)) : '',
+        enfVal, enfermoSi ? (c.fecha || '') : '', enfermoSi ? sanitizarCeldaFormula(up(c.obs)) : ''
       ]);
     }
     shDatos.getRange('R52:Z58').setValues(filas12a18);
@@ -295,7 +340,7 @@ function generarExcelNuevoFormato(d) {
     shDatos.getRange('O72').setValue(up(d.ingreso_uci));
     shDatos.getRange('C73').setValue(up(d.condicion_egreso));
     shDatos.getRange('F73').setValue(d.fecha_fallecimiento || '');
-    shDatos.getRange('C74').setValue(up(d.lugar_viaje || d.canton_residencia || d.canton_establecimiento));
+    shDatos.getRange('C74').setValue(up(d.lugar_viaje || d.canton_residencia));
 
     // Vacunas y Viajes
     shDatos.getRange('C80').setValue(up(d.antecedente_vacunal));
@@ -379,10 +424,13 @@ function generarExcelNuevoFormato(d) {
       headers: { 'Authorization': 'Bearer ' + token },
       muteHttpExceptions: true
     });
+    if (response.getResponseCode() !== 200) {
+      throw new Error('Error exportando XLSX desde Google Sheets (HTTP ' + response.getResponseCode() + ')');
+    }
 
     const blob = response.getBlob();
     const base64 = Utilities.base64Encode(blob.getBytes());
-    const fileName = 'FichasEPI_' + ced + '_' + up(d.primer_apellido) + '_' + up(d.primer_nombre) + '.xlsx';
+    const fileName = 'FichasEPI_' + cedFile + '_' + up(d.primer_apellido) + '_' + up(d.primer_nombre) + '.xlsx';
 
     return { base64: base64, fileName: fileName };
   } finally {

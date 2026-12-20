@@ -2,7 +2,7 @@
 import { dbSintomas, dbVacunas } from './constants.js';
 import { initTheme, enfocarElementoSeguro, mostrarLoader, ocultarLoader, abrirVisorPdf, debeUsarVisorPdf } from './ui.js';
 import { setupAutoSave, saveFormData, loadFormData, desbloquearInicializacion } from './storage.js';
-import { obtenerFechaLocalISO, dividirNombreEnCuatro, parsearBloquePacienteAS400 } from './epiUtils.js';
+import { obtenerFechaLocalISO, dividirNombreEnCuatro, parsearBloquePacienteAS400, parsearFechaISOEstricta } from './epiUtils.js';
 import { initData, initApiListeners } from './api.js';
 import { 
   toggleElementos, toggleExposicion, validarProcedenciaAgua, 
@@ -355,6 +355,23 @@ async function aplicarDatosPacienteAutocompletado(datos, origen = 'AS400') {
       confirmButtonColor: 'var(--apple-blue)'
     });
     if (!isConfirmed) return false;
+  }
+
+  // Si se reemplaza a un paciente anterior, limpiar campos demográficos previos para evitar mezcla de datos
+  if (hayOtroPaciente) {
+    [
+      'historia_clinica', 'paciente_nombre_completo', 'primer_apellido', 'segundo_apellido',
+      'primer_nombre', 'segundo_nombre', 'fecha_nacimiento', 'sexo', 'estado_civil', 'etnia',
+      'escolaridad', 'estado_nivel_educacion', 'tipo_empresa_trabajo', 'ocupacion', 'telefono',
+      'nacionalidad', 'direccion', 'f008_calle_principal', 'f008_calle_secundaria', 'f008_referencia_dir',
+      'sppat_calle_principal', 'sppat_calle_secundaria', 'sppat_referencia_dir',
+      'edad_epicrisis', 'condicion_edad_epicrisis'
+    ].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.value = '';
+    });
+    const fNacPrev = document.getElementById('fecha_nacimiento');
+    if (fNacPrev) delete fNacPrev.dataset.lastEdadFnac;
   }
 
   const setIfVal = (id, val) => {
@@ -1058,10 +1075,10 @@ export function actualizarBadgeEdad() {
     return;
   }
 
-  const nac = new Date(fNacVal + 'T12:00:00');
-  const refDate = fAteVal ? new Date(fAteVal + 'T12:00:00') : new Date();
+  const nac = parsearFechaISOEstricta(fNacVal);
+  const refDate = fAteVal ? parsearFechaISOEstricta(fAteVal) : new Date();
 
-  if (isNaN(nac.getTime()) || isNaN(refDate.getTime()) || nac > refDate) {
+  if (!nac || !refDate || isNaN(nac.getTime()) || isNaN(refDate.getTime()) || nac > refDate) {
     badge.style.display = 'inline-flex';
     badge.style.background = 'rgba(255, 59, 48, 0.1)';
     badge.style.color = 'var(--apple-red)';

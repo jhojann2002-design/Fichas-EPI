@@ -56,10 +56,20 @@ function normalizarModoScript(tipoDoc, subtipo) {
   return 'epi';
 }
 
+function sanitizarCeldaFormula(v) {
+  const s = String(v === undefined || v === null ? '' : v);
+  if (/^[=+\-@\t\r]/.test(s)) return "'" + s;
+  return s;
+}
+
 function doPost(e) {
+  const lock = LockService.getScriptLock();
+  let hasLock = false;
   try {
     const raw = (e && e.postData && e.postData.contents) ? e.postData.contents : '{}';
     const data = JSON.parse(raw);
+    lock.waitLock(10000);
+    hasLock = true;
     const sheet = obtenerOCrearHoja();
 
     const paciente = [
@@ -74,15 +84,15 @@ function doPost(e) {
 
     sheet.appendRow([
       new Date(),
-      data.tipoDocumento || tipo,
-      data.subtipo || tipo,
-      String(data.formato || 'pdf').toUpperCase(),
-      inst,
-      est,
-      String(data.cedula || ''),
-      paciente,
-      String(data.diagnostico_cie10 || ''),
-      String(data.medico_tratante || '')
+      sanitizarCeldaFormula(data.tipoDocumento || tipo),
+      sanitizarCeldaFormula(data.subtipo || tipo),
+      sanitizarCeldaFormula(String(data.formato || 'pdf').toUpperCase()),
+      sanitizarCeldaFormula(inst),
+      sanitizarCeldaFormula(est),
+      "'" + String(data.cedula || '').trim(),
+      sanitizarCeldaFormula(paciente),
+      sanitizarCeldaFormula(String(data.diagnostico_cie10 || '')),
+      sanitizarCeldaFormula(String(data.medico_tratante || ''))
     ]);
 
     return ContentService
@@ -92,6 +102,10 @@ function doPost(e) {
     return ContentService
       .createTextOutput(JSON.stringify({ ok: false, error: String(err) }))
       .setMimeType(ContentService.MimeType.JSON);
+  } finally {
+    if (hasLock) {
+      try { lock.releaseLock(); } catch (_) {}
+    }
   }
 }
 

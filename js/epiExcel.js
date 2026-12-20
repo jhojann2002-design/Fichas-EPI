@@ -9,7 +9,8 @@ import {
   esFormatoRodriguezZambrano,
   prepararContextoEpiGeneral,
   envolverLineasEstricto,
-  calcularEdadExacta
+  calcularEdadExacta,
+  parsearFechaISOEstricta
 } from './epiUtils.js';
 
 // ============================================================================
@@ -375,24 +376,17 @@ async function procesarFichaEpiExcelZambrano(datosObj) {
   const { setCellValue, parseSheetXml: parseSheetFromEntries, serializarHojaSegura } = crearContextoXmlExcel();
 
   const splitYMD = (dStr) => {
-    if (!dStr) return ['', '', ''];
-    const p = String(dStr).trim().split('-');
-    if (p.length !== 3) return ['', '', ''];
-    const dNum = parseInt(p[2], 10), mNum = parseInt(p[1], 10), aNum = parseInt(p[0], 10);
-    if (isNaN(dNum) || isNaN(mNum) || isNaN(aNum)) return ['', '', ''];
-    return [String(dNum), String(mNum), String(aNum)];
+    const p = parsearFechaISOEstricta(dStr);
+    if (!p) return ['', '', ''];
+    return [String(p.dia), String(p.mes), String(p.ano)];
   };
 
   const splitDateDigits = (dStr) => {
-    if (!dStr) return { d1: '', d2: '', m1: '', m2: '', ano: '', dia: '', mes: '' };
-    const p = String(dStr).trim().split('-');
-    if (p.length !== 3) return { d1: '', d2: '', m1: '', m2: '', ano: '', dia: '', mes: '' };
-    const dNum = parseInt(p[2], 10);
-    const mNum = parseInt(p[1], 10);
-    const aNum = parseInt(p[0], 10);
-    if (isNaN(dNum) || isNaN(mNum) || isNaN(aNum)) {
-      return { d1: '', d2: '', m1: '', m2: '', ano: '', dia: '', mes: '' };
-    }
+    const p = parsearFechaISOEstricta(dStr);
+    if (!p) return { d1: '', d2: '', m1: '', m2: '', ano: '', dia: '', mes: '' };
+    const dNum = p.dia;
+    const mNum = p.mes;
+    const aNum = p.ano;
     const diaStr = String(dNum).padStart(2, '0');
     const mesStr = String(mNum).padStart(2, '0');
     const anoStr = String(aNum);
@@ -440,9 +434,9 @@ async function procesarFichaEpiExcelZambrano(datosObj) {
   const cantEstUp = up(datosObj.canton_establecimiento);
   const parrEstUp = up(datosObj.parroquia_establecimiento);
   const sexoUp = up(datosObj.sexo);
-  const embUp = sexoUp === 'MASCULINO' ? 'NO' : up(datosObj.embarazada || 'NO');
+  const embUp = sexoUp === 'MASCULINO' ? 'NO' : up(datosObj.embarazada);
   const semGest = (sexoUp !== 'MASCULINO' && embUp === 'SI') ? String(datosObj.semanas_gestacion || '').trim() : '';
-  const lugarProbInfeccion = up(datosObj.lugar_viaje || datosObj.canton_residencia || datosObj.canton_establecimiento);
+  const lugarProbInfeccion = up(datosObj.lugar_viaje || datosObj.canton_residencia);
   const condEgUp = up(datosObj.condicion_egreso);
   const esFallecido = condEgUp === 'FALLECIDO' || condEgUp === 'MUERTO';
 
@@ -813,13 +807,14 @@ async function procesarFichaEpiExcelZambrano(datosObj) {
       const hasNom = Boolean(c.nombre && String(c.nombre).trim());
       const dirYTel = [up(c.direccion), up(c.lugar)].filter(Boolean).join(' - ');
       const enfermoSi = Boolean(hasNom && up(c.enfermo) === 'SI');
+      const enfermoNo = Boolean(hasNom && up(c.enfermo) === 'NO');
       setCellValue(d3, `C${r3}`, hasNom ? up(c.nombre) : '');
       setCellValue(d3, `I${r3}`, hasNom ? (c.edad || '') : '');
       setCellValue(d3, `J${r3}`, hasNom ? up(c.sexo) : '');
       setCellValue(d3, `L${r3}`, hasNom ? up(c.relacion) : '');
       setCellValue(d3, `P${r3}`, hasNom ? dirYTel : '');
       setCellValue(d3, `U${r3}`, enfermoSi ? 'X' : '');
-      setCellValue(d3, `V${r3}`, (hasNom && !enfermoSi) ? 'X' : '');
+      setCellValue(d3, `V${r3}`, enfermoNo ? 'X' : '');
       setCellValue(d3, `W${r3}`, enfermoSi ? (c.fecha || '') : '');
       setCellValue(d3, `Y${r3}`, enfermoSi ? up(c.obs) : '');
     }
@@ -1326,6 +1321,7 @@ async function procesarFichaEpiExcelGeneral(datosObj) {
       const cSexo = up(c.sexo);
       const dirVal = up(c.dir !== undefined ? c.dir : c.direccion);
       const enfermoSi = Boolean(hasNom && up(c.enfermo) === 'SI');
+      const enfermoNo = Boolean(hasNom && up(c.enfermo) === 'NO');
       setCellValue(d2, `C${r2}`, hasNom ? up(c.nombre) : '');
       setCellValue(d2, `J${r2}`, hasNom ? (c.edad || '') : '');
       setCellValue(d2, `L${r2}`, (hasNom && cSexo === 'M') ? 'X' : '');
@@ -1334,7 +1330,7 @@ async function procesarFichaEpiExcelGeneral(datosObj) {
       setCellValue(d2, `S${r2}`, hasNom ? dirVal : '');
       setCellValue(d2, `Z${r2}`, hasNom ? up(c.lugar) : '');
       setCellValue(d2, `AC${r2}`, enfermoSi ? 'X' : '');
-      setCellValue(d2, `AD${r2}`, (hasNom && !enfermoSi) ? 'X' : '');
+      setCellValue(d2, `AD${r2}`, enfermoNo ? 'X' : '');
       setCellValue(d2, `AE${r2}`, enfermoSi ? (c.fecha || '') : '');
       setCellValue(d2, `AG${r2}`, enfermoSi ? up(c.obs) : '');
     }

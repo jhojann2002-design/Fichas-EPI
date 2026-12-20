@@ -1,6 +1,30 @@
 // js/epiUtils.js
 // Utilidades compartidas y caché en memoria de plantillas para exportación EPI (PDF y Excel)
 
+export function escapeHtml(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+export function parsearFechaISOEstricta(fechaStr) {
+  if (!fechaStr) return null;
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(fechaStr).trim());
+  if (!m) return null;
+  const ano = parseInt(m[1], 10);
+  const mes = parseInt(m[2], 10);
+  const dia = parseInt(m[3], 10);
+  if (mes < 1 || mes > 12 || dia < 1 || dia > 31) return null;
+  const date = new Date(ano, mes - 1, dia);
+  if (isNaN(date.getTime()) || date.getFullYear() !== ano || date.getMonth() !== mes - 1 || date.getDate() !== dia) {
+    return null;
+  }
+  return { ano, mes, dia, date };
+}
+
 export function obtenerFechaLocalISO(d = new Date()) {
   const fecha = d instanceof Date ? d : new Date(d);
   if (isNaN(fecha.getTime())) return '';
@@ -11,14 +35,12 @@ export function obtenerFechaLocalISO(d = new Date()) {
 }
 
 export function calcularSemanaEpidemiologica(fechaStr) {
-  if (!fechaStr) return '';
-  const partes = String(fechaStr).split('-');
-  if (partes.length !== 3) return '';
-  const ano = parseInt(partes[0], 10);
-  const mes = parseInt(partes[1], 10) - 1;
-  const dia = parseInt(partes[2], 10);
-  const fecha = new Date(ano, mes, dia);
-  if (isNaN(fecha.getTime())) return '';
+  const parsed = parsearFechaISOEstricta(fechaStr);
+  if (!parsed) return '';
+  const ano = parsed.ano;
+  const mes = parsed.mes - 1;
+  const dia = parsed.dia;
+  const fecha = parsed.date;
 
   // Norma CDC / OPS / MSP Ecuador (Semana Epidemiológica):
   // La semana corre de domingo a sábado.
@@ -66,11 +88,14 @@ export function sanitizePdfText(val) {
 }
 
 export function calcularEdadExacta(fechaNacStr, fechaRefStr) {
-  if (!fechaNacStr) return { anos: '', meses: '', dias: '' };
-  const nac = new Date(String(fechaNacStr).trim() + 'T12:00:00');
+  const nacP = parsearFechaISOEstricta(fechaNacStr);
+  if (!nacP) return { anos: '', meses: '', dias: '' };
   const refStr = String(fechaRefStr || '').trim() || obtenerFechaLocalISO();
-  const ref = new Date(refStr + 'T12:00:00');
-  if (isNaN(nac.getTime()) || isNaN(ref.getTime()) || ref < nac) {
+  const refP = parsearFechaISOEstricta(refStr);
+  if (!refP) return { anos: '', meses: '', dias: '' };
+  const nac = nacP.date;
+  const ref = refP.date;
+  if (ref < nac) {
     return { anos: '', meses: '', dias: '' };
   }
   let a = ref.getFullYear() - nac.getFullYear();
@@ -417,19 +442,14 @@ export function envolverLineasEstricto(texto, maxLineas, maxCharsPorLinea) {
 export function prepararContextoEpiGeneral(datosObj) {
   const up = (v) => String(v || '').trim().toUpperCase();
   const splitDate = (dStr) => {
-    if (!dStr) return { dia: '', mes: '', ano: '', diaPad: '', mesPad: '' };
-    const p = String(dStr).trim().split('-');
-    if (p.length !== 3) return { dia: '', mes: '', ano: '', diaPad: '', mesPad: '' };
-    const dNum = parseInt(p[2], 10);
-    const mNum = parseInt(p[1], 10);
-    const aNum = parseInt(p[0], 10);
-    if (isNaN(dNum) || isNaN(mNum) || isNaN(aNum)) return { dia: '', mes: '', ano: '', diaPad: '', mesPad: '' };
+    const p = parsearFechaISOEstricta(dStr);
+    if (!p) return { dia: '', mes: '', ano: '', diaPad: '', mesPad: '' };
     return {
-      dia: String(dNum),
-      mes: String(mNum),
-      ano: String(aNum),
-      diaPad: String(dNum).padStart(2, '0'),
-      mesPad: String(mNum).padStart(2, '0')
+      dia: String(p.dia),
+      mes: String(p.mes),
+      ano: String(p.ano),
+      diaPad: String(p.dia).padStart(2, '0'),
+      mesPad: String(p.mes).padStart(2, '0')
     };
   };
 
@@ -447,7 +467,7 @@ export function prepararContextoEpiGeneral(datosObj) {
   const distrito = up(datosObj.tb_distrito) || up(zdFallback.distrito);
 
   const sexoUp = up(datosObj.sexo);
-  const embUp = sexoUp === 'MASCULINO' ? 'NO' : up(datosObj.embarazada || 'NO');
+  const embUp = sexoUp === 'MASCULINO' ? 'NO' : up(datosObj.embarazada);
   const semGest = (sexoUp !== 'MASCULINO' && embUp === 'SI') ? String(datosObj.semanas_gestacion || '').trim() : '';
 
   const todosContactos = [...(datosObj.contactos || []), ...(datosObj.contactos_12_14 || [])].slice(0, 12);

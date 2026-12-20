@@ -3,7 +3,7 @@
 
 import { getVal, getChk } from './formLogic.js';
 import { asegurarPdfLib } from './epicrisis.js';
-import { calcularSemanaEpidemiologica, splitDireccion, obtenerBytesPlantilla, esFormatoRodriguezZambrano, sanitizePdfText, calcularEdadExacta } from './epiUtils.js';
+import { calcularSemanaEpidemiologica, splitDireccion, obtenerBytesPlantilla, esFormatoRodriguezZambrano, sanitizePdfText, calcularEdadExacta, parsearFechaISOEstricta } from './epiUtils.js';
 import { procesarFichaEpiGeneralPdf } from './epiPdfGeneral.js';
 
 export function aplanarFormularioSeguro(pdfDoc, pdfLibFns = null) {
@@ -371,12 +371,11 @@ export async function procesarFichaEpiLocalmente(datosObj) {
   };
 
   const desglosarFecha = (dateStr) => {
-    if (!dateStr) return { d1: "", d2: "", m1: "", m2: "", dia: "", mes: "", ano: "" };
-    const partes = String(dateStr).trim().split("-");
-    if (partes.length !== 3) return { d1: "", d2: "", m1: "", m2: "", dia: "", mes: "", ano: "" };
-    const ano = partes[0].trim();
-    const mesPad = partes[1].trim().padStart(2, "0");
-    const diaPad = partes[2].trim().padStart(2, "0");
+    const p = parsearFechaISOEstricta(dateStr);
+    if (!p) return { d1: "", d2: "", m1: "", m2: "", dia: "", mes: "", ano: "" };
+    const ano = String(p.ano);
+    const mesPad = String(p.mes).padStart(2, "0");
+    const diaPad = String(p.dia).padStart(2, "0");
     return {
       d1: diaPad[0] || "",
       d2: diaPad[1] || "",
@@ -421,7 +420,7 @@ export async function procesarFichaEpiLocalmente(datosObj) {
   const muestraSi = up(datosObj.muestra) === "SI";
   const resUp = up(datosObj.resultado);
   const confPor = up(datosObj.confirmado_por);
-  const lugarProbInfeccion = up(datosObj.lugar_viaje || datosObj.canton_residencia || datosObj.canton_establecimiento);
+  const lugarProbInfeccion = up(datosObj.lugar_viaje || datosObj.canton_residencia);
 
   // =========================================================================
   // PÁGINA 1: CLÍNICA EPIDEMIOLÓGICA (PUNTOS 1 AL 26)
@@ -768,7 +767,7 @@ export async function procesarFichaEpiLocalmente(datosObj) {
         setCampo(`fecha de inicio de síntomasRow${num}`, cont.fecha, { centrado: true, negrita: true, fontSize: 5.2 });
         setCampo(`ObservacionesRow${num}`, cont.obs, { centrado: true, negrita: true, fontSize: 6.5 });
         sintomaticos++;
-      } else {
+      } else if (up(cont.enfermo) === "NO") {
         setCheck(`noRow${num}`, true);
       }
     }
@@ -950,13 +949,19 @@ export async function generarPdfFichaEpi(datosObj, esTuberculosis = false) {
     const tbDoc = await PDFDocument.load(tbPdfBytes, { ignoreEncryption: true });
     const form = tbDoc.getForm();
     const tbHelveticaBold = await tbDoc.embedFont(StandardFonts.HelveticaBold);
+    const hasObj = Boolean(datosObj && typeof datosObj === 'object');
     const valOf = (key, domId = key) => {
-      if (datosObj && datosObj[key] !== undefined && datosObj[key] !== null && String(datosObj[key]).trim() !== '') {
-        return String(datosObj[key]);
+      if (hasObj && Object.prototype.hasOwnProperty.call(datosObj, key)) {
+        return datosObj[key] !== undefined && datosObj[key] !== null ? String(datosObj[key]) : '';
       }
-      return getVal(domId);
+      return hasObj ? '' : getVal(domId);
     };
-    const chkOf = (key, domId = key) => (datosObj && typeof datosObj[key] === 'boolean') ? datosObj[key] : getChk(domId);
+    const chkOf = (key, domId = key) => {
+      if (hasObj && Object.prototype.hasOwnProperty.call(datosObj, key)) {
+        return Boolean(datosObj[key]);
+      }
+      return hasObj ? false : getChk(domId);
+    };
 
     const setCampo = (idPDF, valorHTML, opciones = { centrado: true, negrita: true }) => {
       try {
@@ -1041,7 +1046,9 @@ export async function generarPdfFichaEpi(datosObj, esTuberculosis = false) {
     setCampo('nacionalidad', valOf('nacionalidad'));
     setCampo('sexo', valOf('sexo'));
 
-    const dirTbTexto = `${valOf('direccion')} - Telf: ${valOf('telefono')}`.trim();
+    const dirValTb = valOf('direccion').trim();
+    const telValTb = valOf('telefono').trim();
+    const dirTbTexto = [dirValTb, telValTb ? `Telf: ${telValTb}` : ''].filter(Boolean).join(' - ');
     let tbDirFontSize = 7.0;
     if (dirTbTexto.length > 95) tbDirFontSize = 4.5;
     else if (dirTbTexto.length > 70) tbDirFontSize = 5.2;
@@ -1056,47 +1063,49 @@ export async function generarPdfFichaEpi(datosObj, esTuberculosis = false) {
       setCampo('edad', edadTb.anos);
     }
 
-    setCampo('zona', getVal('tb_zona'));
-    setCampo('distrito', getVal('tb_distrito'));
-    setCampo('fechatomamuestra', getVal('tb_fecha_toma'));
-    setCampo('ESPECIFIQUEELTIPODEMUESTRA', getVal('tb_tipo_muestra'));
-    setCampo('nombres_responsable_solicitud', getVal('tb_responsable'));
-    setCampo('esquema_tt', getVal('tb_esquema_tt'));
+    setCampo('zona', valOf('tb_zona'));
+    setCampo('distrito', valOf('tb_distrito'));
+    setCampo('fechatomamuestra', valOf('tb_fecha_toma'));
+    setCampo('ESPECIFIQUEELTIPODEMUESTRA', valOf('tb_tipo_muestra'));
+    setCampo('nombres_responsable_solicitud', valOf('tb_responsable'));
+    setCampo('esquema_tt', valOf('tb_esquema_tt'));
 
-    const srv = document.querySelector('input[name="tb_servicio"]:checked')?.value;
+    const srv = hasObj
+      ? (datosObj.tb_servicio || '')
+      : (typeof document !== 'undefined' ? (document.querySelector('input[name="tb_servicio"]:checked')?.value || '') : '');
     setCheck('consulta externa', srv === 'cext');
     setCheck('hospitalizacion', srv === 'hosp');
     setCheck('emergencia', srv === 'emerg');
     
-    setCampo('especialidad_cexternaoemergenciaohospitalizacion', getVal('tb_srv_esp'));
-    setCheck('consultorio', getChk('tb_srv_cons'));
-    setCampo('especialidad_consulltorio', getVal('tb_srv_cons_esp'));
+    setCampo('especialidad_cexternaoemergenciaohospitalizacion', valOf('tb_srv_esp'));
+    setCheck('consultorio', chkOf('tb_srv_cons'));
+    setCampo('especialidad_consulltorio', valOf('tb_srv_cons_esp'));
 
-    const tbTipo = getVal('tb_tipo');
+    const tbTipo = valOf('tb_tipo');
     if(tbTipo === 'PULMONAR') setCheck('muestra_pulmonar', true);
     if(tbTipo === 'EXTRAPULMONAR') setCheck('muestra_extrapulmonar', true);
 
-    const tbAnt = getVal('tb_antecedente');
+    const tbAnt = valOf('tb_antecedente');
     if(tbAnt === 'NUEVO') setCheck('casonuevotb', true);
     if(tbAnt === 'RECAIDA') setCheck('recaida', true);
     if(tbAnt === 'FRACASO') setCheck('fracaso', true);
     if(tbAnt === 'PERDIDA') setCheck('perdida_seguimiento_recuperado', true);
 
-    setCheck('contactotbr', getChk('tb_usr_contacto'));
-    setCheck('albergue_calle', getChk('tb_usr_albergue'));
-    setCheck('contacto_fallecidotb', getChk('tb_usr_fallecido'));
-    setCheck('adicciones_centrosatencion', getChk('tb_usr_adicciones'));
-    setCheck('talentohumano', getChk('tb_usr_salud'));
-    setCheck('irregularidad_tt', getChk('tb_usr_irregular'));
-    setCheck('embarazo', getChk('tb_usr_embarazo'));
-    setCheck('pvv', getChk('tb_usr_pvv'));
-    setCheck('diabetes', getChk('tb_usr_diabetes'));
-    setCheck('ppl', getChk('tb_usr_ppl'));
-    setCheck('residente_zona_endemica_tb', getChk('tb_usr_endemica'));
-    setCheck('reversion', getChk('tb_usr_reversion'));
+    setCheck('contactotbr', chkOf('tb_usr_contacto'));
+    setCheck('albergue_calle', chkOf('tb_usr_albergue'));
+    setCheck('contacto_fallecidotb', chkOf('tb_usr_fallecido'));
+    setCheck('adicciones_centrosatencion', chkOf('tb_usr_adicciones'));
+    setCheck('talentohumano', chkOf('tb_usr_salud'));
+    setCheck('irregularidad_tt', chkOf('tb_usr_irregular'));
+    setCheck('embarazo', chkOf('tb_usr_embarazo'));
+    setCheck('pvv', chkOf('tb_usr_pvv'));
+    setCheck('diabetes', chkOf('tb_usr_diabetes'));
+    setCheck('ppl', chkOf('tb_usr_ppl'));
+    setCheck('residente_zona_endemica_tb', chkOf('tb_usr_endemica'));
+    setCheck('reversion', chkOf('tb_usr_reversion'));
     
-    const otrasComorbTxt = (getVal('tb_usr_otras_txt') || '').trim();
-    const critEspTxt = (getVal('tb_crit_especiales_txt') || '').trim();
+    const otrasComorbTxt = (valOf('tb_usr_otras_txt') || '').trim();
+    const critEspTxt = (valOf('tb_crit_especiales_txt') || '').trim();
     const detalleComorb = [otrasComorbTxt, critEspTxt].filter(Boolean).join(' - ');
 
     setCheck('otras_comorbilidades', Boolean(otrasComorbTxt || critEspTxt));
@@ -1106,70 +1115,74 @@ export async function generarPdfFichaEpi(datosObj, esTuberculosis = false) {
       setCampo('especificar_otras_comorbilidades', detalleComorb, { centrado: false, negrita: true, fontSize: fsDetalle });
     }
 
-    const otroUsrTxt = (getVal('tb_usr_otros') || '').trim();
+    const otroUsrTxt = (valOf('tb_usr_otros') || '').trim();
     setCheck('otros', Boolean(otroUsrTxt));
 
-    setCheck('alta_sospecha_clinicaoradio', getChk('tb_crit_alta'));
-    setCheck('signosysintomastb', getChk('tb_crit_signos'));
-    setCheck('gravemente_enfermo', getChk('tb_crit_grave'));
-    setCheck('cd4_menor200', getChk('tb_crit_cd4'));
-    setCheck('bk_al_2do_mes', getChk('tb_crit_bk2'));
-    setCheck('sospecha_meningitistb', getChk('tb_crit_meningitis'));
+    setCheck('alta_sospecha_clinicaoradio', chkOf('tb_crit_alta'));
+    setCheck('signosysintomastb', chkOf('tb_crit_signos'));
+    setCheck('gravemente_enfermo', chkOf('tb_crit_grave'));
+    setCheck('cd4_menor200', chkOf('tb_crit_cd4'));
+    setCheck('bk_al_2do_mes', chkOf('tb_crit_bk2'));
+    setCheck('sospecha_meningitistb', chkOf('tb_crit_meningitis'));
     if (tbTipo === 'EXTRAPULMONAR') {
       setCheck('sospecha_tb_extapulmonar', true);
     }
     
-    setCheck('especiales', getChk('tb_crit_especiales'));
+    setCheck('especiales', chkOf('tb_crit_especiales'));
 
-    setCheck('baciloscopia', getChk('tb_diag_bac'));
-    setCampo('n_baciloscopia', getVal('tb_diag_bac_num'));
-    setCheck('cultivomediosolido', getChk('tb_diag_cult_solido'));
-    setCheck('cultivo_medio_liq', getChk('tb_diag_cult_liq'));
-    setCheck('pcr_xpert_mbt_rif_ultra', getChk('tb_diag_xpert'));
-    setCheck('pcr_xpert_mbt_xdr', getChk('tb_diag_xpert_xdr'));
+    setCheck('baciloscopia', chkOf('tb_diag_bac'));
+    setCampo('n_baciloscopia', valOf('tb_diag_bac_num'));
+    setCheck('cultivomediosolido', chkOf('tb_diag_cult_solido'));
+    setCheck('cultivo_medio_liq', chkOf('tb_diag_cult_liq'));
+    setCheck('pcr_xpert_mbt_rif_ultra', chkOf('tb_diag_xpert'));
+    setCheck('pcr_xpert_mbt_xdr', chkOf('tb_diag_xpert_xdr'));
     
-    const hasPcr = getChk('tb_diag_xpert') || getChk('tb_diag_xpert_xdr');
+    const hasPcr = chkOf('tb_diag_xpert') || chkOf('tb_diag_xpert_xdr');
     if (hasPcr) {
-      const pcr1 = document.querySelector('input[name="tb_diag_pcr1"]:checked')?.value;
+      const pcr1 = hasObj
+        ? (datosObj.tb_diag_pcr1 || '')
+        : (typeof document !== 'undefined' ? (document.querySelector('input[name="tb_diag_pcr1"]:checked')?.value || '') : '');
       if (pcr1 === 'SI') setCheck('pcr_1eraprueba_si', true);
       if (pcr1 === 'NO') setCheck('pcr_1eraprueba_no', true);
     }
 
-    const hasLam = getChk('tb_diag_lam');
+    const hasLam = chkOf('tb_diag_lam');
     setCheck('lam', hasLam);
     if (hasLam) {
-      const lam1 = document.querySelector('input[name="tb_diag_lam1"]:checked')?.value;
+      const lam1 = hasObj
+        ? (datosObj.tb_diag_lam1 || '')
+        : (typeof document !== 'undefined' ? (document.querySelector('input[name="tb_diag_lam1"]:checked')?.value || '') : '');
       if (lam1 === 'SI') setCheck('lam_1eraprueba_si', true);
       if (lam1 === 'NO') setCheck('lam_1eraprueba_no', true);
     }
 
-    setCheck('proporciones_1era', getChk('tb_diag_prop1'));
-    setCheck('proporcion_2da', getChk('tb_diag_prop2'));
-    setCheck('mgit1era', getChk('tb_diag_mgit1'));
-    setCheck('mgit2da', getChk('tb_diag_mgit2'));
-    setCheck('lpa1era', getChk('tb_diag_lpa1'));
-    setCheck('lpa_2da', getChk('tb_diag_lpa2'));
-    setCheck('tipificacion_micobacterias', getChk('tb_diag_tipif'));
-    setCheck('ada', getChk('tb_diag_ada'));
+    setCheck('proporciones_1era', chkOf('tb_diag_prop1'));
+    setCheck('proporcion_2da', chkOf('tb_diag_prop2'));
+    setCheck('mgit1era', chkOf('tb_diag_mgit1'));
+    setCheck('mgit2da', chkOf('tb_diag_mgit2'));
+    setCheck('lpa1era', chkOf('tb_diag_lpa1'));
+    setCheck('lpa_2da', chkOf('tb_diag_lpa2'));
+    setCheck('tipificacion_micobacterias', chkOf('tb_diag_tipif'));
+    setCheck('ada', chkOf('tb_diag_ada'));
 
-    setCheck('baciloscopia_control', getChk('tb_ctrl_bac'));
-    setCampo('mesdett_control', getVal('tb_ctrl_bac_mes'));
-    setCheck('cultivo_medio_solido_control', getChk('tb_ctrl_cult_solido'));
-    setCampo('mes_tto_2', getVal('tb_ctrl_cult_solido_mes'));
-    setCheck('cultivo_liq_control', getChk('tb_ctrl_cult_liq'));
-    setCampo('mes_tto_3', getVal('tb_ctrl_cult_liq_mes'));
-    setCheck('tb_sensible_control', getChk('tb_ctrl_sensible'));
-    setCheck('tb_resistente_control', getChk('tb_ctrl_resistente'));
+    setCheck('baciloscopia_control', chkOf('tb_ctrl_bac'));
+    setCampo('mesdett_control', valOf('tb_ctrl_bac_mes'));
+    setCheck('cultivo_medio_solido_control', chkOf('tb_ctrl_cult_solido'));
+    setCampo('mes_tto_2', valOf('tb_ctrl_cult_solido_mes'));
+    setCheck('cultivo_liq_control', chkOf('tb_ctrl_cult_liq'));
+    setCampo('mes_tto_3', valOf('tb_ctrl_cult_liq_mes'));
+    setCheck('tb_sensible_control', chkOf('tb_ctrl_sensible'));
+    setCheck('tb_resistente_control', chkOf('tb_ctrl_resistente'));
     const campoTbRes = form.getTextField('tipo_resistencia_control');
     try { campoTbRes.enableMultiline(); } catch (e) {}
-    setCampo('tipo_resistencia_control', getVal('tb_ctrl_resistencia'), { centrado: true, negrita: true, fontSize: 4.8 });
+    setCampo('tipo_resistencia_control', valOf('tb_ctrl_resistencia'), { centrado: true, negrita: true, fontSize: 4.8 });
 
-    let obsFinalTb = (getVal('tb_obs') || '').trim();
+    let obsFinalTb = (valOf('tb_obs') || '').trim();
     if (otroUsrTxt) {
       obsFinalTb = obsFinalTb ? `${obsFinalTb} | Grupo vulnerable: ${otroUsrTxt}` : `Grupo vulnerable: ${otroUsrTxt}`;
     }
     setCampo('OBSERVACIONES', obsFinalTb, { centrado: false, negrita: true, fontSize: obsFinalTb.length > 60 ? 5.8 : 7.0 });
-    setCampo('OPCIONAL', getVal('tb_opcional'), { centrado: false, negrita: true });
+    setCampo('OPCIONAL', valOf('tb_opcional'), { centrado: false, negrita: true });
 
     // Aplanar formulario de Tuberculosis conservando apariencia e impidiendo distorsiones
     aplanarFormularioSeguro(tbDoc, { PDFName, PDFRef, PDFDict, pushGraphicsState, popGraphicsState, translate, drawObject });

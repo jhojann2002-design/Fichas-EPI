@@ -6,6 +6,7 @@ import { getStorage, ref, uploadBytes, getDownloadURL, deleteObject } from "http
 import { mostrarLoader, ocultarLoader } from "./ui.js";
 import { loadFormData, saveFormData, guardarBorradorLocal, obtenerClaveStorage } from "./storage.js";
 import { descargarFichaSegura } from "./api.js";
+import { escapeHtml } from "./epiUtils.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyALa05lAoLN42TzACFNkw1-CEbcdEoKxpM",
@@ -293,15 +294,31 @@ export async function guardarPacienteEnCache() {
   const payload = recopilarDemograficosPacienteDOM();
   if (!payload) return false;
 
-  // Omitir campos vacíos para que Epicrisis u otros módulos cortos no borren estado_civil, etnia, ocupación o dirección ya guardados
-  const limpio = Object.fromEntries(Object.entries(payload).filter(([, v]) => v !== ''));
+  // En Epicrisis los campos sociodemográficos extendidos están ocultos; no sobrescribirlos con vacío.
+  // Para campos visibles del módulo actual, permitir que un campo borrado limpie el valor previo en caché.
+  const modoAct = (typeof window !== 'undefined' && window.modoAppActual) || 'epi';
+  const ocultosEnEpicrisis = new Set([
+    'telefono', 'nacionalidad', 'prov_residencia', 'canton_residencia', 'parroquia_residencia',
+    'direccion', 'calle_principal', 'calle_secundaria', 'referencia_dir',
+    'estado_civil', 'etnia', 'escolaridad', 'estado_nivel_educacion', 'tipo_empresa_trabajo', 'ocupacion'
+  ]);
+  const soloEn008Sppat = new Set(['calle_principal', 'calle_secundaria', 'referencia_dir', 'estado_nivel_educacion', 'tipo_empresa_trabajo']);
+  const filtrado = {};
+  Object.entries(payload).forEach(([k, v]) => {
+    if (v === '') {
+      if (modoAct === 'epicrisis' && ocultosEnEpicrisis.has(k)) return;
+      if (modoAct === 'epi' && soloEn008Sppat.has(k)) return;
+    }
+    filtrado[k] = v;
+  });
+
   const mapa = leerMapaPacientesLocal();
-  mapa[payload.cedula] = { ...(mapa[payload.cedula] || {}), ...limpio };
+  mapa[payload.cedula] = { ...(mapa[payload.cedula] || {}), ...filtrado };
   guardarMapaPacientesLocal(mapa);
 
   if (typeof navigator !== 'undefined' && navigator.onLine) {
     try {
-      await setDoc(doc(db, 'pacientes_cache', payload.cedula), limpio, { merge: true });
+      await setDoc(doc(db, 'pacientes_cache', payload.cedula), filtrado, { merge: true });
     } catch (_) {}
   }
   return true;
@@ -594,31 +611,32 @@ export async function cargarFichaNube() {
       const badgeBg = modoDoc === 'sppat' ? '#ff453a' : (modoDoc === 'f008' ? '#6f42c1' : (modoDoc === 'epicrisis' ? '#28a745' : 'var(--apple-blue)'));
       const nombre = `${data.primer_apellido || ''} ${data.primer_nombre || ''}`.trim() || 'Sin Nombre';
       const fecha = data.fecha_sincronizacion ? new Date(data.fecha_sincronizacion).toLocaleDateString() + ' ' + new Date(data.fecha_sincronizacion).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
-      const busqueda = `${data.id} ${cedVisible} ${modoLabel} ${nombre}`.toLowerCase();
+      const busquedaSafe = escapeHtml(`${data.id} ${cedVisible} ${modoLabel} ${nombre}`.toLowerCase());
+      const idSafe = escapeHtml(String(data.id || '').replace(/['"\\]/g, ''));
       
       htmlContent += `
-        <div class="list-group-item item-ficha-nube flex-column align-items-start mb-2 p-3" data-busqueda="${busqueda}" style="border-radius: 8px; border: 1px solid var(--apple-border); background: var(--apple-subcard-bg);">
+        <div class="list-group-item item-ficha-nube flex-column align-items-start mb-2 p-3" data-busqueda="${busquedaSafe}" style="border-radius: 8px; border: 1px solid var(--apple-border); background: var(--apple-subcard-bg);">
           <div class="d-flex justify-content-between align-items-center w-100 mb-2">
             <div style="line-height: 1.3;">
               <div class="d-flex align-items-center gap-2">
-                <strong style="color: var(--apple-blue); font-size: 1.05rem;">C.I: ${cedVisible}</strong>
-                <span class="badge text-white" style="background:${badgeBg}; font-size:0.66rem;">${modoLabel}</span>
+                <strong style="color: var(--apple-blue); font-size: 1.05rem;">C.I: ${escapeHtml(cedVisible)}</strong>
+                <span class="badge text-white" style="background:${badgeBg}; font-size:0.66rem;">${escapeHtml(modoLabel)}</span>
               </div>
-              <span style="color: var(--apple-text); font-size: 0.95rem;">${nombre}</span>
-              ${fecha ? `<br><small style="color: var(--apple-text-muted); font-size: 0.8rem;">Guardada: ${fecha}</small>` : ''}
+              <span style="color: var(--apple-text); font-size: 0.95rem;">${escapeHtml(nombre)}</span>
+              ${fecha ? `<br><small style="color: var(--apple-text-muted); font-size: 0.8rem;">Guardada: ${escapeHtml(fecha)}</small>` : ''}
             </div>
             <div class="d-flex gap-2">
-              <button class="btn btn-sm d-flex align-items-center justify-content-center" style="background: rgba(255, 59, 48, 0.1); color: var(--apple-red); border-radius: 8px; width: 36px; height: 36px; border: 1px solid rgba(255, 59, 48, 0.2);" onclick="eliminarFichaNube('${data.id}')" title="Eliminar Ficha">
+              <button class="btn btn-sm d-flex align-items-center justify-content-center" style="background: rgba(255, 59, 48, 0.1); color: var(--apple-red); border-radius: 8px; width: 36px; height: 36px; border: 1px solid rgba(255, 59, 48, 0.2);" onclick="eliminarFichaNube('${idSafe}')" title="Eliminar Ficha">
                 <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
               </button>
             </div>
           </div>
           <div class="d-flex gap-2 pt-3 mt-2" style="border-top: 1px solid var(--apple-border);">
-            <button class="btn btn-sm d-flex align-items-center justify-content-center gap-2 flex-grow-1" style="background: var(--apple-input-bg); color: var(--apple-text); border: 1px solid var(--apple-border); border-radius: 6px; font-weight: 500;" onclick="cargarFichaEspecifica('${data.id}')">
+            <button class="btn btn-sm d-flex align-items-center justify-content-center gap-2 flex-grow-1" style="background: var(--apple-input-bg); color: var(--apple-text); border: 1px solid var(--apple-border); border-radius: 6px; font-weight: 500;" onclick="cargarFichaEspecifica('${idSafe}')">
               <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
               Editar
             </button>
-            <button class="btn btn-sm d-flex align-items-center justify-content-center gap-2 text-white flex-grow-1" style="background: #e53935; border-radius: 6px; font-weight: 500;" onclick="cargarYDescargarPDF('${data.id}')">
+            <button class="btn btn-sm d-flex align-items-center justify-content-center gap-2 text-white flex-grow-1" style="background: #e53935; border-radius: 6px; font-weight: 500;" onclick="cargarYDescargarPDF('${idSafe}')">
               <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
               Descargar PDF
             </button>

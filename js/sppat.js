@@ -5,7 +5,7 @@ import {
   desglosarNombreMedico,
   generarEpicrisisPdfDoc
 } from './epicrisis.js';
-import { obtenerFechaLocalISO } from './epiUtils.js';
+import { obtenerFechaLocalISO, parsearFechaISOEstricta } from './epiUtils.js';
 
 const MESES_ES = [
   'ENERO', 'FEBRERO', 'MARZO', 'ABRIL', 'MAYO', 'JUNIO',
@@ -767,11 +767,14 @@ export function compactarPupilas(rawVal) {
  * Calcula edad numérica y condición de edad oficial MSP ('A', 'M', 'D', 'H').
  */
 export function calcularEdadSppat(fechaNacimiento, fechaReferencia) {
-  if (!fechaNacimiento) return { edad: '', condicion: 'A' };
-  const nac = new Date(fechaNacimiento + 'T12:00:00');
-  const ref = fechaReferencia ? new Date(fechaReferencia + 'T12:00:00') : new Date();
-  if (isNaN(nac.getTime()) || isNaN(ref.getTime()) || nac > ref) {
-    return { edad: '', condicion: 'A' };
+  const nacP = parsearFechaISOEstricta(fechaNacimiento);
+  if (!nacP) return { edad: '', condicion: '' };
+  const refP = fechaReferencia ? parsearFechaISOEstricta(fechaReferencia) : null;
+  if (fechaReferencia && !refP) return { edad: '', condicion: '' };
+  const nac = nacP.date;
+  const ref = refP ? refP.date : new Date();
+  if (isNaN(ref.getTime()) || nac > ref) {
+    return { edad: '', condicion: '' };
   }
   let anos = ref.getFullYear() - nac.getFullYear();
   let meses = ref.getMonth() - nac.getMonth();
@@ -1039,7 +1042,7 @@ function leerBaseClinica008(prefix = 'sppat', opts = {}) {
     barrio: up(getVal(`${p}barrio`)),
     fechaAtencion,
     horaAtencion: getVal(`${p}hora_atencion`),
-    condicionLlegada: up(getVal(`${p}condicion_llegada`) || 'ESTABLE'),
+    condicionLlegada: up(getVal(`${p}condicion_llegada`)),
     modoLlegada: up(getVal(`${p}modo_llegada`) || (opts.defaultModoLlegada || 'AMBULATORIO')),
     presionArterial: up(getVal(`${p}pa`)),
     pulso: getVal(`${p}pulso`),
@@ -1077,8 +1080,8 @@ function leerBaseClinica008(prefix = 'sppat', opts = {}) {
       { desc: up(getVal(`${p}diag_def2_txt`)), cie: up(getVal(`${p}diag_def2_cie`)) },
       { desc: up(getVal(`${p}diag_def3_txt`)), cie: up(getVal(`${p}diag_def3_cie`)) }
     ].filter(x => x.desc || x.cie),
-    egresoVital: up(getVal(`${p}egreso_vital`) || 'VIVO'),
-    egresoEstado: up(getVal(`${p}egreso_estado`) || 'ESTABLE'),
+    egresoVital: up(getVal(`${p}egreso_vital`)),
+    egresoEstado: up(getVal(`${p}egreso_estado`)),
     egresoDestino: up(getVal(`${p}egreso_destino`) || 'OBSERVACION'),
     egresoEstablecimiento: up(getVal(`${p}egreso_establecimiento`)),
     egresoObs: up(getVal(`${p}egreso_obs`)),
@@ -1398,7 +1401,7 @@ export function recopilarDatosSppat() {
     fechaAccidente,
     horaAccidente,
     motivoAtencion: up(getVal('sppat_motivo_atencion') || 'TRAUMA POR ACCIDENTE DE TRÁNSITO'),
-    condicionLlegada: up(getVal('sppat_condicion_llegada') || 'ESTABLE'),
+    condicionLlegada: up(getVal('sppat_condicion_llegada')),
     lugarAccidente: up(getVal('sppat_lugar_evento')),
     direccionAccidente: up(getVal('sppat_lugar_evento')),
     condicionAccidentado: up(getVal('sppat_condicion_accidentado') || 'CONDUCTOR'),
@@ -1487,8 +1490,8 @@ export function recopilarDatosSppat() {
     ].filter(x => x.desc || x.cie),
 
     // Egreso 008-O
-    egresoVital: up(getVal('sppat_egreso_vital') || 'VIVO'),
-    egresoEstado: up(getVal('sppat_egreso_estado') || 'ESTABLE'),
+    egresoVital: up(getVal('sppat_egreso_vital')),
+    egresoEstado: up(getVal('sppat_egreso_estado')),
     egresoDestino,
     egresoEstablecimiento: up(getVal('sppat_egreso_establecimiento')),
     egresoObs: up(getVal('sppat_egreso_obs')),
@@ -1511,7 +1514,7 @@ export function recopilarDatosSppat() {
     epiCieSec2: up(getVal('sppat_epi_diag_sec2_cie')),
     epiCausaExtDesc: up(getVal('sppat_epi_causa_ext_txt')),
     epiCausaExtCie: up(getVal('sppat_epi_causa_ext_cie')),
-    epiCondVital: up(getVal('sppat_epi_cond_vital') || 'VIVO'),
+    epiCondVital: up(getVal('sppat_epi_cond_vital')),
     epiDiasEstada: up(getVal('sppat_epi_dias_estada')),
     epiDiasReposo: up(getVal('sppat_epi_dias_reposo')),
     epiHora: getVal('sppat_epi_hora'),
@@ -1689,9 +1692,10 @@ function estamparReclamacion(page, d, fontBold) {
 
   drawBoxText(page, fontBold, d.primerApellido, B.ape1, { fontSize: 7.2 });
   drawBoxText(page, fontBold, d.segundoApellido, B.ape2, { fontSize: 7.2 });
-  drawBoxText(page, fontBold, `${d.primerNombre} ${d.segundoNombre}`.trim(), B.nombres, { fontSize: 7.2 });
+  drawBoxText(page, fontBold, [d.primerNombre, d.segundoNombre].filter(Boolean).join(' ').trim(), B.nombres, { fontSize: 7.2 });
   drawBoxText(page, fontBold, d.cedula, B.cedula, { fontSize: 7.2 });
-  drawBoxText(page, fontBold, d.sexo.startsWith('M') ? 'M' : (d.sexo ? 'F' : ''), B.sexo, { fontSize: 7.5 });
+  const sexoReclUp = up(d.sexo);
+  drawBoxText(page, fontBold, sexoReclUp.startsWith('M') ? 'M' : (sexoReclUp ? 'F' : ''), B.sexo, { fontSize: 7.5 });
 
   const dirPxRecl = [
     [d.callePrincipal, d.calleSecundaria].filter(Boolean).join(' Y '),
@@ -1961,11 +1965,12 @@ function estamparForm008(page1, page2, d, fontBold) {
 
   drawBoxText(page1, fontBold, d.lugarNacimiento || '', B1.lugarNac, { fontSize: 6.8 });
   drawBoxText(page1, fontBold, d.nacionalidad, B1.nacionalidad, { fontSize: 6.8 });
+  const tieneEdad008 = Boolean(up(d.edad));
   drawBoxText(page1, fontBold, d.edad, B1.edad, { fontSize: 7.0 });
-  drawCheckX(page1, fontBold, B1.chkEdadH, d.condicionEdad === 'H');
-  drawCheckX(page1, fontBold, B1.chkEdadD, d.condicionEdad === 'D');
-  drawCheckX(page1, fontBold, B1.chkEdadM, d.condicionEdad === 'M');
-  drawCheckX(page1, fontBold, B1.chkEdadA, d.condicionEdad === 'A');
+  drawCheckX(page1, fontBold, B1.chkEdadH, tieneEdad008 && d.condicionEdad === 'H');
+  drawCheckX(page1, fontBold, B1.chkEdadD, tieneEdad008 && d.condicionEdad === 'D');
+  drawCheckX(page1, fontBold, B1.chkEdadM, tieneEdad008 && d.condicionEdad === 'M');
+  drawCheckX(page1, fontBold, B1.chkEdadA, tieneEdad008 && d.condicionEdad === 'A');
   const gp = up(d.grupoPrioritario || '');
   drawCheckX(page1, fontBold, B1.chkGrupoSi, gp === 'SI');
   drawCheckX(page1, fontBold, B1.chkGrupoNo, gp === 'NO');
@@ -2013,7 +2018,7 @@ function estamparForm008(page1, page2, d, fontBold) {
 
   drawBoxText(page1, fontBold, d.fechaAtencion, B1.fechaInicioAt, { fontSize: 6.8 });
   drawBoxText(page1, fontBold, horaFmt, B1.horaInicioAt, { fontSize: 6.8 });
-  drawCheckX(page1, fontBold, B1.chkLlegaEstable, d.condicionLlegada === 'ESTABLE' || !d.condicionLlegada);
+  drawCheckX(page1, fontBold, B1.chkLlegaEstable, d.condicionLlegada === 'ESTABLE');
   drawCheckX(page1, fontBold, B1.chkLlegaInestable, d.condicionLlegada === 'INESTABLE');
   drawCheckX(page1, fontBold, B1.chkLlegaFallecido, d.condicionLlegada === 'FALLECIDO');
   drawBoxText(page1, fontBold, d.motivoAtencion, B1.motivoAtencion, { multiline: true, align: 'left', fontSize: 6.6, minSize: 4.5 });
@@ -2035,11 +2040,14 @@ function estamparForm008(page1, page2, d, fontBold) {
       }
     });
 
-    const notifSi = d.notifPolicia !== undefined ? Boolean(d.notifPolicia) : (d.esAccidenteTransito || d.custodiaPolicial === 'SI');
-    drawCheckX(page1, fontBold, B1.chkCustSi, d.custodiaPolicial === 'SI');
-    drawCheckX(page1, fontBold, B1.chkCustNo, d.custodiaPolicial !== 'SI');
+    const custUp = up(d.custodiaPolicial);
+    const notifUp = typeof d.notifPolicia === 'boolean' ? (d.notifPolicia ? 'SI' : 'NO') : up(d.notifPolicia);
+    const notifSi = notifUp === 'SI' || (notifUp === '' && (Boolean(d.esAccidenteTransito) || custUp === 'SI'));
+    const notifNo = notifUp === 'NO';
+    drawCheckX(page1, fontBold, B1.chkCustSi, custUp === 'SI');
+    drawCheckX(page1, fontBold, B1.chkCustNo, custUp === 'NO');
     drawCheckX(page1, fontBold, B1.chkNotifSi, notifSi);
-    drawCheckX(page1, fontBold, B1.chkNotifNo, !notifSi);
+    drawCheckX(page1, fontBold, B1.chkNotifNo, !notifSi && notifNo);
     const obsD = d.obsPuntoD !== undefined ? d.obsPuntoD : d.relatoAccidente;
     drawBoxText(page1, fontBold, obsD, B1.obsPuntoD, {
       multiline: true, align: 'left', fontSize: 7.0, minSize: 4.5, topAlign: true
@@ -2049,9 +2057,11 @@ function estamparForm008(page1, page2, d, fontBold) {
 
   // E. Antecedentes 008-E
   const appSel = Array.isArray(d.appSeleccionados) ? d.appSeleccionados : [];
-  const tieneAntText = Boolean(d.antecedentesDetalle && !['NO APLICA', 'NINGUNO', 'NIEGA'].includes(d.antecedentesDetalle));
+  const antUp008 = up(d.antecedentesDetalle);
+  const tieneAntText = Boolean(antUp008 && !['NO APLICA', 'NINGUNO', 'NIEGA'].includes(antUp008));
   const tieneApp = appSel.length > 0 || tieneAntText;
-  drawCheckX(page1, fontBold, B1.chkAppNoAplica, !tieneApp);
+  const antNoAplicaExp = ['NO APLICA', 'NINGUNO', 'NIEGA'].includes(antUp008) || d.appNoAplica === true;
+  drawCheckX(page1, fontBold, B1.chkAppNoAplica, !tieneApp && antNoAplicaExp);
   appSel.forEach(num => {
     if (B1.appChecks[num]) drawCheckX(page1, fontBold, B1.appChecks[num], true);
   });
@@ -2135,13 +2145,14 @@ function estamparForm008(page1, page2, d, fontBold) {
     drawCheckX(page2, fontBold, E.contracciones, Boolean(emb.contracciones));
     drawBoxText(page2, fontBold, emb.scoreMama, E.scoreMama, { align: 'left', fontSize: 6.0 });
   } else {
-    drawCheckX(page2, fontBold, B2.chkEmbNoAplica, true);
+    const esMascEmb = up(d.sexo).startsWith('M');
+    drawCheckX(page2, fontBold, B2.chkEmbNoAplica, esMascEmb || d.embNoAplica === true);
   }
 
   // K. Exámenes Complementarios
   const { estImg, compSet, hayComp } = resolverCompChecksConImagen(d);
   if (!hayComp || d.compNoAplica) {
-    drawCheckX(page2, fontBold, B2.chkCompNoAplica, true);
+    drawCheckX(page2, fontBold, B2.chkCompNoAplica, d.compNoAplica === true);
   } else {
     compSet.forEach(num => {
       if (B2.compChecks?.[num]) drawCheckX(page2, fontBold, B2.compChecks[num], true);
@@ -2193,12 +2204,13 @@ function estamparForm008(page1, page2, d, fontBold) {
   });
 
   // O. Condición al Egreso de Emergencia
-  const egrVitalUp = up(d.egresoVital || 'VIVO');
-  const egrEstadoUp = up(d.egresoEstado || 'ESTABLE');
+  const egrVitalUp = up(d.egresoVital || '');
+  const egrEstadoUp = up(d.egresoEstado || '');
   const esFallecidoEgr = egrVitalUp === 'FALLECIDO' || egrEstadoUp === 'FALLECIDO';
-  drawCheckX(page2, fontBold, B2.chkEgrVivo, !esFallecidoEgr);
+  const esVivoEgr = egrVitalUp === 'VIVO';
+  drawCheckX(page2, fontBold, B2.chkEgrVivo, esVivoEgr);
   drawCheckX(page2, fontBold, B2.chkEgrFallecido, esFallecidoEgr);
-  drawCheckX(page2, fontBold, B2.chkEgrEstable, !esFallecidoEgr && egrEstadoUp !== 'INESTABLE');
+  drawCheckX(page2, fontBold, B2.chkEgrEstable, !esFallecidoEgr && egrEstadoUp === 'ESTABLE');
   drawCheckX(page2, fontBold, B2.chkEgrInestable, !esFallecidoEgr && egrEstadoUp === 'INESTABLE');
   drawCheckX(page2, fontBold, B2.chkEgrAlta, d.egresoDestino === 'ALTA' || d.egresoDestino === 'ALTA DEFINITIVA');
   drawCheckX(page2, fontBold, B2.chkEgrConsulta, d.egresoDestino === 'CONSULTA' || d.egresoDestino === 'CONSULTA EXTERNA');
@@ -2237,12 +2249,13 @@ function estamparForm012A(page, d, fontBold) {
   drawBoxText(page, fontBold, d.segundoNombre, B.nom2, { fontSize: 7.2 });
   drawBoxText(page, fontBold, d.sexo ? d.sexo.slice(0, 1) : '', B.sexo, { fontSize: 7.2 });
   drawBoxText(page, fontBold, d.fechaNacimiento, B.fechaNac, { fontSize: 7.0 });
+  const tieneEdad012a = Boolean(up(d.edad));
   drawBoxText(page, fontBold, d.edad, B.edad, { fontSize: 7.2 });
 
-  drawCheckX(page, fontBold, B.chkEdadH, d.condicionEdad === 'H');
-  drawCheckX(page, fontBold, B.chkEdadD, d.condicionEdad === 'D');
-  drawCheckX(page, fontBold, B.chkEdadM, d.condicionEdad === 'M');
-  drawCheckX(page, fontBold, B.chkEdadA, d.condicionEdad === 'A');
+  drawCheckX(page, fontBold, B.chkEdadH, tieneEdad012a && d.condicionEdad === 'H');
+  drawCheckX(page, fontBold, B.chkEdadD, tieneEdad012a && d.condicionEdad === 'D');
+  drawCheckX(page, fontBold, B.chkEdadM, tieneEdad012a && d.condicionEdad === 'M');
+  drawCheckX(page, fontBold, B.chkEdadA, tieneEdad012a && d.condicionEdad === 'A');
 
   drawCheckX(page, fontBold, B.chkServEmerg, true);
   drawBoxText(page, fontBold, 'EMERGENCIA', B.especialidad, { fontSize: 7.0 });
@@ -2332,7 +2345,7 @@ export function construirDatosEpicrisisDesdeSppat(d) {
   const epiMed1Esp = up(d.epiMed1Esp || (epiMed1Nombre || epiMed1Doc ? 'MEDICO TRATANTE' : ''));
   const respFecha = d.fechaAtencion || '';
   const respHora = (d.epiHora || d.epicrisisHora || '').slice(0, 5);
-  const condVitalEpi = up(d.epiCondVital || 'VIVO');
+  const condVitalEpi = up(d.epiCondVital || '');
 
   const med2Nom = up(d.epiMed2Nombre ?? d.epicrisisMed2Nombre ?? '');
   const med2Esp = up(d.epiMed2Esp ?? d.epicrisisMed2Esp ?? '');
@@ -2353,7 +2366,7 @@ export function construirDatosEpicrisisDesdeSppat(d) {
     segundo_nombre: up(d.segundoNombre),
     sexo: up(d.sexo),
     edad: up(d.edad),
-    condicion_edad: up(d.condicionEdad || 'A'),
+    condicion_edad: up(d.edad) ? up(d.condicionEdad || 'A') : '',
 
     cuadro_clinico: cuadroClinico,
     evolucion,
@@ -2377,7 +2390,7 @@ export function construirDatosEpicrisisDesdeSppat(d) {
     cie_causa_ext: up(d.epiCausaExtCie ?? d.epicrisisCausaExtCie ?? ''),
 
     cond_vital: condVitalEpi,
-    cond_vivo: condVitalEpi !== 'FALLECIDO',
+    cond_vivo: condVitalEpi === 'VIVO',
     cond_fallecido: condVitalEpi === 'FALLECIDO',
     tipo_alta: up(d.epiTipoAlta || ''),
     dias_estada: up(d.epiDiasEstada || ''),

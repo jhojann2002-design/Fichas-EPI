@@ -433,6 +433,7 @@ function drawGeneralReverso({ txt, wrap, drawLines, chk }, datosObj, ctx) {
     const cSexo = up(c.sexo);
     const dirVal = up(c.dir !== undefined ? c.dir : c.direccion);
     const enfermoSi = up(c.enfermo) === 'SI';
+    const enfermoNo = up(c.enfermo) === 'NO';
     wrap(p, `C${r2}`, up(c.nombre), 2, { align: 'left', fontSize: 5.2, minSize: 3.5, padRight: 4 });
     txt(p, `J${r2}`, c.edad || '', { fontSize: 5.5 });
     chk(p, `L${r2}`, cSexo === 'M', { fontSize: 5.8 });
@@ -441,7 +442,7 @@ function drawGeneralReverso({ txt, wrap, drawLines, chk }, datosObj, ctx) {
     wrap(p, `S${r2}`, dirVal, 2, { align: 'left', fontSize: 5.0, minSize: 3.4, padRight: 4 });
     wrap(p, `Z${r2}`, up(c.lugar), 2, { align: 'center', fontSize: 5.0, minSize: 3.4, padRight: 4 });
     chk(p, `AC${r2}`, enfermoSi, { fontSize: 5.8 });
-    chk(p, `AD${r2}`, !enfermoSi, { fontSize: 5.8 });
+    chk(p, `AD${r2}`, enfermoNo, { fontSize: 5.8 });
     if (enfermoSi) {
       txt(p, `AE${r2}`, c.fecha || '', { fontSize: 5.1, minSize: 3.6, padRight: 2 });
       wrap(p, `AG${r2}`, up(c.obs), 2, { align: 'left', fontSize: 5.0, minSize: 3.4, padRight: 4 });

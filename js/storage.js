@@ -9,7 +9,7 @@ import {
   sincronizarCopiasTB, actualizarFormatoSegunEstablecimiento, toggleModuloEsavi, toggleModuloHepatitis,
   sincronizarNombreMadreYContacto, toggleLugarProbable
 } from './formLogic.js';
-import { dividirNombreEnCuatro, obtenerFechaLocalISO } from './epiUtils.js';
+import { dividirNombreEnCuatro, obtenerFechaLocalISO, escapeHtml } from './epiUtils.js';
 
 let saveTimeout;
 let isInitializing = true; // Bandera para evitar autoguardados durante la carga inicial o cambio de formulario
@@ -118,6 +118,19 @@ function resetearCamposBaseEnDOM(modo) {
   }
 
   if (window.tomSelectCie10) window.tomSelectCie10.clear(true);
+
+  const fNacReset = document.getElementById('fecha_nacimiento');
+  if (fNacReset) delete fNacReset.dataset.lastEdadFnac;
+  const badgeEdadGlobal = document.getElementById('badge_edad_calculada');
+  if (badgeEdadGlobal) {
+    badgeEdadGlobal.style.display = 'none';
+    badgeEdadGlobal.textContent = '';
+  }
+  ['epicrisis_resp_nombre', 'epicrisis_resp_primer_ape', 'epicrisis_resp_segundo_ape', 'epicrisis_resp_doc', 'epicrisis_med1_periodo_desde'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) delete el.dataset.edited;
+  });
+  window.resetearEstadoManualEpicrisis?.();
 
   if (modo !== 'epicrisis') {
     let provDef = "MANABI";
@@ -728,7 +741,7 @@ export function guardarBorradorLocal() {
   Swal.fire({
     icon: 'success',
     title: '¡Borrador Guardado!',
-    html: `Guardado en la memoria de este equipo:<br><b>${nombre}</b> (C.I: ${cedula})<br><br><small style="color: var(--apple-text-muted);">Total de borradores: ${borradores.length}</small>`,
+    html: `Guardado en la memoria de este equipo:<br><b>${escapeHtml(nombre)}</b> (C.I: ${escapeHtml(cedula)})<br><br><small style="color: var(--apple-text-muted);">Total de borradores: ${borradores.length}</small>`,
     confirmButtonColor: 'var(--apple-blue)',
     timer: 2500
   });
@@ -766,21 +779,22 @@ export function abrirModalBorradores() {
 
   borradores.forEach((b) => {
     const fechaStr = new Date(b.fecha).toLocaleDateString() + ' ' + new Date(b.fecha).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-    const busqueda = `${b.cedula} ${b.nombre} ${b.cie10}`.toLowerCase();
+    const busquedaSafe = escapeHtml(`${b.cedula} ${b.nombre} ${b.cie10}`.toLowerCase());
+    const idSafe = escapeHtml(String(b.id || '').replace(/['"\\]/g, ''));
     htmlContent += `
-      <div class="list-group-item item-borrador flex-column align-items-start mb-2 p-3" data-busqueda="${busqueda}" style="border-radius: 8px; border: 1px solid var(--apple-border); background: var(--apple-subcard-bg);">
+      <div class="list-group-item item-borrador flex-column align-items-start mb-2 p-3" data-busqueda="${busquedaSafe}" style="border-radius: 8px; border: 1px solid var(--apple-border); background: var(--apple-subcard-bg);">
         <div class="d-flex justify-content-between align-items-center w-100 mb-2">
           <div style="line-height: 1.3;">
-            <strong style="color: var(--apple-blue); font-size: 1rem;">C.I: ${b.cedula}</strong><br>
-            <span style="color: var(--apple-text); font-weight: 500;">${b.nombre}</span><br>
-            <small style="color: var(--apple-text-muted); font-size: 0.78rem;">${b.cie10}</small><br>
-            <small style="color: var(--apple-text-muted); font-size: 0.75rem;">Guardado: ${fechaStr}</small>
+            <strong style="color: var(--apple-blue); font-size: 1rem;">C.I: ${escapeHtml(b.cedula)}</strong><br>
+            <span style="color: var(--apple-text); font-weight: 500;">${escapeHtml(b.nombre)}</span><br>
+            <small style="color: var(--apple-text-muted); font-size: 0.78rem;">${escapeHtml(b.cie10)}</small><br>
+            <small style="color: var(--apple-text-muted); font-size: 0.75rem;">Guardado: ${escapeHtml(fechaStr)}</small>
           </div>
-          <button class="btn btn-sm btn-del-contacto" onclick="eliminarBorradorLocal('${b.id}')" title="Eliminar este borrador">
+          <button class="btn btn-sm btn-del-contacto" onclick="eliminarBorradorLocal('${idSafe}')" title="Eliminar este borrador">
             <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
           </button>
         </div>
-        <button class="btn btn-sm btn-apple w-100" style="padding: 8px; font-size: 0.88rem;" onclick="cargarBorradorLocal('${b.id}')">
+        <button class="btn btn-sm btn-apple w-100" style="padding: 8px; font-size: 0.88rem;" onclick="cargarBorradorLocal('${idSafe}')">
           Cargar en Formulario
         </button>
       </div>
