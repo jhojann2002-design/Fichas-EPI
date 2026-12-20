@@ -200,6 +200,7 @@ export function registrarFichaGenerada(datos = {}) {
   // 8. Preparar datos de telemetría para Google Apps Script
   const partesNom = paciente.split(' ');
   const payloadSync = {
+    requestId: `stat_${entry.id}`,
     cedula: cedula,
     primer_apellido: datos.primer_apellido || partesNom[0] || '',
     segundo_apellido: datos.segundo_apellido || (partesNom.length > 2 ? partesNom[1] : ''),

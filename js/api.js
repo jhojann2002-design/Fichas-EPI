@@ -224,6 +224,9 @@ export async function obtenerBlobDocumento(formato) {
         throw errLocal;
       }
       console.warn('Fallback a generación remota de Excel:', errLocal);
+      if (!datosObj.requestId) {
+        datosObj.requestId = `epi_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+      }
       const payloadFinal = JSON.stringify(datosObj);
       const response = await fetch(API_URL, {
         method: 'POST',
