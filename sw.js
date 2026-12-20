@@ -1,5 +1,5 @@
 // Service Worker para Fichas EPI - Capacidad Offline y PWA
-const CACHE_NAME = 'fichas-epi-cache-v113';
+const CACHE_NAME = 'fichas-epi-cache-v114';
 
 const APP_SHELL_ASSETS = [
   './',
@@ -159,32 +159,30 @@ self.addEventListener('fetch', (event) => {
       return;
     }
 
-    // HTML / JS / CSS: Network-First con respaldo offline en caché (ignorando ?v=...)
+    // HTML / JS / CSS: Stale-While-Revalidate (apertura instantánea desde caché + actualización en segundo plano)
     event.respondWith(
-      fetch(event.request, { cache: 'no-cache' })
-        .then(async (networkResponse) => {
-          if (networkResponse && networkResponse.status === 200) {
-            const responseToCache = networkResponse.clone();
-            caches.open(CACHE_NAME).then((cache) => {
-              cache.put(event.request, responseToCache);
-            });
+      caches.match(event.request, { ignoreSearch: true }).then((cachedResponse) => {
+        const networkPromise = fetch(event.request)
+          .then((networkResponse) => {
+            if (networkResponse && networkResponse.status === 200) {
+              const responseToCache = networkResponse.clone();
+              caches.open(CACHE_NAME).then((cache) => {
+                cache.put(event.request, responseToCache);
+              });
+            }
             return networkResponse;
-          }
-          if (networkResponse && networkResponse.status >= 500) {
-            const fallback = await caches.match(event.request, { ignoreSearch: true });
-            if (fallback) return fallback;
-          }
-          return networkResponse;
-        })
-        .catch(async () => {
-          const cached = await caches.match(event.request, { ignoreSearch: true });
-          if (cached) return cached;
-          if (event.request.mode === 'navigate') {
-            const idx = await caches.match('./index.html', { ignoreSearch: true });
-            if (idx) return idx;
-          }
-          return new Response('', { status: 504, statusText: 'Offline' });
-        })
+          })
+          .catch(async () => {
+            if (cachedResponse) return cachedResponse;
+            if (event.request.mode === 'navigate') {
+              const idx = await caches.match('./index.html', { ignoreSearch: true });
+              if (idx) return idx;
+            }
+            return new Response('', { status: 504, statusText: 'Offline' });
+          });
+
+        return cachedResponse || networkPromise;
+      })
     );
     return;
   }
