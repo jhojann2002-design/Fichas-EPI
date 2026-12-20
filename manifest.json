@@ -1,7 +1,7 @@
 {
-  "name": "Fichas EPI - Vigilancia Epidemiológica",
-  "short_name": "Fichas EPI",
-  "description": "Formularios oficiales de Investigación Epidemiológica (EPI) y Tuberculosis para el Sistema Nacional de Salud.",
+  "name": "Ángel de la Guardia",
+  "short_name": "Ángel Guardia",
+  "description": "Formularios clínicos de guardia: EPI, SPPAT, Formulario 008 y Epicrisis 006.",
   "start_url": "./index.html",
   "display": "standalone",
   "orientation": "any",
