@@ -76,13 +76,13 @@ export const BOXES_SPPAT = {
     observaciones: [88.0, 593.0, 418.0, 9.5],
     respMedioNom: [246.0, 480.8, 260.0, 8.0],
     respMedioCed: [246.0, 472.9, 260.0, 8.0],
-    ciudad: [114.0, 452.0, 74.0, 8.5],
-    aLas: [207.0, 452.0, 45.0, 8.5],
-    mes: [312.0, 452.0, 62.0, 8.5],
-    anio: [402.0, 452.0, 54.0, 8.5],
-    yo: [136.0, 415.8, 76.0, 8.5],
-    calidad: [276.0, 415.8, 88.0, 8.5],
-    pacienteObs: [85.0, 407.9, 136.0, 8.5],
+    ciudad: [110.0, 449.0, 74.0, 8.5],
+    aLas: [195.0, 449.0, 45.0, 8.5],
+    mes: [287.0, 449.0, 62.0, 8.5],
+    anio: [374.0, 449.0, 50.0, 8.5],
+    yo: [135.0, 413.2, 78.0, 8.5],
+    calidad: [275.0, 413.2, 88.0, 8.5],
+    pacienteObs: [85.0, 405.5, 114.0, 8.5],
     respFinalNom: [215.0, 249.6, 210.0, 8.5]
   },
 
@@ -1668,9 +1668,9 @@ function estamparActa(page, d, fontReg, fontBold) {
   drawBoxText(page, fontReg, mes, B.mes, { fontSize: 6.2 });
   drawBoxText(page, fontReg, anio, B.anio, { fontSize: 6.2 });
 
-  drawBoxText(page, fontReg, nomDecl, B.yo, { fontSize: 6.0, minSize: 4.0 });
+  drawBoxText(page, fontReg, nomDecl, B.yo, { fontSize: 5.5, minSize: 3.5, padLeft: 1, padRight: 1 });
   drawBoxText(page, fontReg, calidad, B.calidad, { fontSize: 6.0 });
-  drawBoxText(page, fontReg, d.nombreCompleto, B.pacienteObs, { fontSize: 6.0 });
+  drawBoxText(page, fontReg, d.nombreCompleto, B.pacienteObs, { fontSize: 5.5, minSize: 3.8, padLeft: 1, padRight: 1 });
 }
 
 function estamparReclamacion(page, d, fontBold) {
