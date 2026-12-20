@@ -34,10 +34,21 @@
         document.documentElement.setAttribute('data-theme', 'dark');
         document.documentElement.setAttribute('data-bs-theme', 'dark');
       }
+      var modoInit = localStorage.getItem('modoAppActual');
+      if (modoInit !== 'epi' && modoInit !== 'sppat' && modoInit !== 'f008' && modoInit !== 'epicrisis') {
+        modoInit = 'epi';
+      }
+      window.__modoInicial = modoInit;
+      document.documentElement.setAttribute('data-modo', modoInit);
+      document.documentElement.classList.add('app-initializing');
+      setTimeout(function() {
+        document.documentElement.classList.remove('app-initializing');
+      }, 4000);
     })();
   </script>
 </head>
 <body>
+<script>document.body.setAttribute('data-modo', window.__modoInicial || 'epi');</script>
 
 <div class="spinner-overlay" id="loader">
   <div class="spinner-border" style="width: 3.5rem; height: 3.5rem;" role="status"></div>
@@ -377,7 +388,13 @@
             <div class="row g-4 align-items-end">
               <div class="col-6 col-md-3">
                 <div class="d-flex justify-content-between align-items-center mb-1 gap-1">
-                  <label id="lblCedulaCampo" for="cedula" class="mb-0">Cédula:</label>
+                  <label id="lblCedulaCampo" for="cedula" class="mb-0 ocultar-en-f008">Cédula:</label>
+                  <select id="f008_tipo_doc" class="form-select form-select-sm save-state mostrar-solo-f008 f008-tipo-doc-inline" aria-label="Tipo de documento">
+                    <option value="CC/CI" selected>Cédula:</option>
+                    <option value="PAS">Pasaporte:</option>
+                    <option value="CARNE">Carné:</option>
+                    <option value="SD">S/D:</option>
+                  </select>
                   <button type="button" id="btnPegarAs400" class="btn btn-sm btn-outline-primary py-0 px-2" style="font-size: 0.72rem; border-radius: 999px; white-space: nowrap;" onclick="window.abrirModalPegarAs400Paciente?.()" title="Pegar cabecera copiada del AS400">Pegar AS400</button>
                 </div>
                 <input type="tel" id="cedula" class="form-control save-state numeric-input" maxlength="10">
@@ -445,20 +462,11 @@
                 </div>
               </div>
 
-              <div class="col-6 col-md-4 mostrar-solo-f008">
-                <label for="f008_tipo_doc">Tipo Documento:</label>
-                <select id="f008_tipo_doc" class="form-select save-state">
-                  <option value="CC/CI" selected>CC / CI (Cédula)</option>
-                  <option value="PAS">Pasaporte</option>
-                  <option value="CARNE">Carné</option>
-                  <option value="SD">S/D</option>
-                </select>
-              </div>
-              <div class="col-6 col-md-4 mostrar-solo-f008">
+              <div class="col-12 col-md-5 mostrar-solo-f008">
                 <label for="f008_tel_fijo">Teléfono Fijo (Opcional):</label>
                 <input type="tel" id="f008_tel_fijo" class="form-control save-state numeric-input" placeholder="Ej: 052631122">
               </div>
-              <div class="col-12 col-md-4 mostrar-solo-f008">
+              <div class="col-12 col-md-7 mostrar-solo-f008">
                 <div class="d-flex justify-content-between align-items-center mb-1 gap-1">
                   <label for="f008_lugar_nacimiento" class="mb-0">Lugar de Nacimiento:</label>
                   <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" style="font-size: 0.7rem; border-radius: 999px;" onclick="window.copiarResidenciaALugarNacF008?.()">Igual a residencia</button>

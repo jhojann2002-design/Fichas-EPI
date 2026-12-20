@@ -49,6 +49,7 @@ export function mostrarLoader(msg, tituloExplicito) {
 }
 
 export function ocultarLoader() { 
+  document.documentElement.classList.remove('app-initializing');
   const ldr = document.getElementById('loader');
   if (ldr) ldr.style.display = 'none'; 
 }

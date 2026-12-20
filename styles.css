@@ -1126,6 +1126,31 @@ body:not([data-modo="f008"]) .mostrar-solo-f008 {
   display: none !important;
 }
 
+.f008-tipo-doc-inline {
+  width: auto !important;
+  min-width: 0;
+  max-width: 118px;
+  padding: 0 22px 0 4px !important;
+  height: auto !important;
+  min-height: 0 !important;
+  line-height: 1.25 !important;
+  font-size: 0.875rem !important;
+  font-weight: 600 !important;
+  color: var(--apple-text) !important;
+  background-color: transparent !important;
+  border: 1px solid transparent !important;
+  border-radius: 6px !important;
+  box-shadow: none !important;
+  cursor: pointer;
+}
+
+.f008-tipo-doc-inline:hover,
+.f008-tipo-doc-inline:focus {
+  border-color: rgba(0, 113, 227, 0.35) !important;
+  background-color: var(--apple-blue-tint) !important;
+  box-shadow: none !important;
+}
+
 /* ========================================================
    DISEÑO UNIFICADO DE TARJETAS (APPLE-CARD) Y MODO EPICRISIS
    ======================================================== */
@@ -2443,4 +2468,22 @@ body[data-modo="epicrisis"] #optSwitchEpiMobile .icon-wrap-switch {
 
 .bienvenida-detalles summary::-webkit-details-marker {
   display: none;
+}
+
+/* Anti-flashazo de modo y carga inicial */
+#epiForm {
+  transition: opacity 0.16s ease;
+}
+
+html.app-initializing #loader {
+  display: flex;
+}
+
+html.app-initializing #epiForm,
+html.app-initializing #contenedorSppat,
+html.app-initializing #contenedorF008,
+html.app-initializing #contenedorEpicrisis {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
 }

@@ -167,9 +167,20 @@ function setupValidacionCedula() {
   let ultimaCedulaAutocompletada = '';
   const doneTypingInterval = 800; // 800ms de inactividad para validar
 
+  const tipoDocF008El = document.getElementById('f008_tipo_doc');
+
+  function obtenerTipoDocActivo() {
+    if (window.modoAppActual === 'f008' && tipoDocF008El) {
+      return (tipoDocF008El.value || 'CC/CI').toUpperCase();
+    }
+    return 'CC/CI';
+  }
+
   function sincronizarModoInputCedula() {
     const nac = nacionalidadInput.value.trim().toUpperCase();
-    if (nac === 'ECUATORIANA' || nac === '') {
+    const tipoDoc = obtenerTipoDocActivo();
+    const esCedulaEc = (tipoDoc === 'CC/CI') && (nac === 'ECUATORIANA' || nac === '');
+    if (esCedulaEc) {
       // Se permite más de 10 dígitos momentáneamente para que pueda ver el error si se pasa
       cedulaInput.setAttribute('maxlength', '15');
       cedulaInput.setAttribute('type', 'tel');
@@ -184,7 +195,22 @@ function setupValidacionCedula() {
   function ejecutarValidacion() {
     sincronizarModoInputCedula();
     const nac = nacionalidadInput.value.trim().toUpperCase();
+    const tipoDoc = obtenerTipoDocActivo();
     const val = cedulaInput.value.trim();
+
+    if (window.modoAppActual === 'f008' && tipoDoc !== 'CC/CI') {
+      if (tipoDoc === 'SD') {
+        cedulaInput.classList.remove('input-error');
+        tipoDocF008El?.style.setProperty('color', 'var(--apple-text)');
+      } else if (val.length === 0) {
+        cedulaInput.classList.add('input-error');
+        tipoDocF008El?.style.setProperty('color', 'var(--apple-red)');
+      } else {
+        cedulaInput.classList.remove('input-error');
+        tipoDocF008El?.style.setProperty('color', 'var(--apple-blue)');
+      }
+      return;
+    }
 
     if (nac === 'ECUATORIANA' || nac === '') {
       if (val.length === 0) {
@@ -193,18 +219,21 @@ function setupValidacionCedula() {
           labelCedula.innerText = 'Cédula (Requerida):';
           labelCedula.style.color = 'var(--apple-red)';
         }
+        tipoDocF008El?.style.setProperty('color', 'var(--apple-red)');
       } else if (val.length !== 10 || !validarFormatoCedulaPaciente(val)) {
         cedulaInput.classList.add('input-error');
         if (labelCedula) {
           labelCedula.innerText = 'Cédula (Inválida):';
           labelCedula.style.color = 'var(--apple-red)';
         }
+        tipoDocF008El?.style.setProperty('color', 'var(--apple-red)');
       } else {
         cedulaInput.classList.remove('input-error');
         if (labelCedula) {
           labelCedula.innerText = 'Cédula (Válida):';
           labelCedula.style.color = 'var(--apple-blue)';
         }
+        tipoDocF008El?.style.setProperty('color', 'var(--apple-blue)');
         if (val !== ultimaCedulaAutocompletada && typeof window.buscarPacientePorCedulaCache === 'function') {
           ultimaCedulaAutocompletada = val;
           window.buscarPacientePorCedulaCache(val).then((encontrado) => {
@@ -257,6 +286,10 @@ function setupValidacionCedula() {
   cedulaInput.addEventListener('blur', () => {
       clearTimeout(typingTimer);
       ejecutarValidacion(); // Valida de golpe al cambiar de celda
+  });
+  tipoDocF008El?.addEventListener('change', () => {
+      clearTimeout(typingTimer);
+      ejecutarValidacion();
   });
   
   nacionalidadInput.addEventListener('input', () => {
@@ -1318,6 +1351,7 @@ export function cambiarModoApp(modo, esCargaInicial = false) {
   }
   modoAppActual = modo;
   window.modoAppActual = modo;
+  document.documentElement.setAttribute('data-modo', modo);
   document.body.setAttribute('data-modo', modo);
   try { localStorage.setItem('modoAppActual', modo); } catch(e) {}
   if (!esCargaInicial && modoAnterior !== modo) {
