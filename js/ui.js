@@ -89,3 +89,76 @@ export function initTheme() {
     });
   }
 }
+
+let _visorPdfBlobUrlActual = '';
+
+export function abrirVisorPdf(blob, fileName = 'documento.pdf') {
+  if (!blob) return;
+  const modalEl = document.getElementById('modalVisorPdf');
+  const iframeEl = document.getElementById('visorPdfIframe');
+  const tituloEl = document.getElementById('visorPdfTitulo');
+  const linkAbrir = document.getElementById('linkVisorPdfAbrir');
+  const btnDescargar = document.getElementById('btnVisorPdfDescargar');
+  const btnImprimir = document.getElementById('btnVisorPdfImprimir');
+
+  if (!modalEl || !iframeEl || typeof bootstrap === 'undefined') {
+    const fallbackUrl = URL.createObjectURL(blob);
+    window.open(fallbackUrl, '_blank', 'noopener');
+    setTimeout(() => URL.revokeObjectURL(fallbackUrl), 60000);
+    return;
+  }
+
+  if (_visorPdfBlobUrlActual) {
+    try { URL.revokeObjectURL(_visorPdfBlobUrlActual); } catch (_) {}
+    _visorPdfBlobUrlActual = '';
+  }
+
+  const blobUrl = URL.createObjectURL(blob);
+  _visorPdfBlobUrlActual = blobUrl;
+
+  if (tituloEl) tituloEl.textContent = fileName;
+  iframeEl.src = blobUrl;
+  if (linkAbrir) linkAbrir.href = blobUrl;
+
+  if (btnDescargar) {
+    btnDescargar.onclick = () => {
+      const a = document.createElement('a');
+      a.href = blobUrl;
+      a.download = fileName;
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(() => { try { document.body.removeChild(a); } catch (_) {} }, 500);
+    };
+  }
+
+  if (btnImprimir) {
+    btnImprimir.onclick = () => {
+      try {
+        const win = iframeEl.contentWindow;
+        if (win) {
+          win.focus();
+          win.print();
+          return;
+        }
+      } catch (_) {}
+      window.open(blobUrl, '_blank', 'noopener');
+    };
+  }
+
+  if (!modalEl.dataset.visorBound) {
+    modalEl.dataset.visorBound = '1';
+    modalEl.addEventListener('hidden.bs.modal', () => {
+      iframeEl.src = 'about:blank';
+      if (_visorPdfBlobUrlActual) {
+        try { URL.revokeObjectURL(_visorPdfBlobUrlActual); } catch (_) {}
+        _visorPdfBlobUrlActual = '';
+      }
+    });
+  }
+
+  bootstrap.Modal.getOrCreateInstance(modalEl).show();
+}
+
+if (typeof window !== 'undefined') {
+  window.abrirVisorPdf = abrirVisorPdf;
+}

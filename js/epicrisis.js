@@ -44,7 +44,7 @@ export async function asegurarPdfLib() {
   return _pdfLibPromise;
 }
 
-import { mostrarLoader, ocultarLoader, enfocarElementoSeguro } from './ui.js';
+import { mostrarLoader, ocultarLoader, enfocarElementoSeguro, abrirVisorPdf } from './ui.js';
 import { registrarFichaGenerada } from './counter.js';
 import { registrarMedicoAlExportar } from './medicos.js';
 import { calcularEdadExacta } from './epiUtils.js';
@@ -1719,7 +1719,7 @@ export async function generarEpicrisisPdf(d) {
 // -------------------------------------------------------------
 // DESCARGA SEGURA DE EPICRISIS (EXCEL Y PDF)
 // -------------------------------------------------------------
-export async function descargarEpicrisisSegura(formato = 'excel') {
+export async function descargarEpicrisisSegura(formato = 'excel', opciones = {}) {
   if (!getVal('primer_apellido') || !getVal('primer_nombre')) {
     Swal.fire({
       icon: 'warning',
@@ -1748,6 +1748,11 @@ export async function descargarEpicrisisSegura(formato = 'excel') {
     }
 
     const fileName = `Epicrisis_006_${aCed}_${aApe}_${aNom}.${extension}`;
+    if (opciones?.soloVistaPrevia && formato === 'pdf') {
+      ocultarLoader();
+      abrirVisorPdf(blobFinal, fileName);
+      return;
+    }
     const url = URL.createObjectURL(blobFinal);
     const a = document.createElement('a');
     a.href = url;

@@ -1,6 +1,6 @@
 // js/main.js
 import { dbSintomas, dbVacunas } from './constants.js';
-import { initTheme, enfocarElementoSeguro, mostrarLoader, ocultarLoader } from './ui.js';
+import { initTheme, enfocarElementoSeguro, mostrarLoader, ocultarLoader, abrirVisorPdf } from './ui.js';
 import { setupAutoSave, saveFormData, loadFormData, desbloquearInicializacion } from './storage.js';
 import { obtenerFechaLocalISO, dividirNombreEnCuatro, parsearBloquePacienteAS400 } from './epiUtils.js';
 import { initData, initApiListeners } from './api.js';
@@ -2037,7 +2037,7 @@ export function seleccionarObservacionEntrega(obs) {
   }
 }
 
-export async function descargarExpedienteSppat() {
+export async function descargarExpedienteSppat(opciones = {}) {
   const cedula = (document.getElementById('cedula')?.value || '').trim();
   const apellido = (document.getElementById('primer_apellido')?.value || '').trim();
   const nombre = (document.getElementById('primer_nombre')?.value || '').trim();
@@ -2059,6 +2059,11 @@ export async function descargarExpedienteSppat() {
     mostrarLoader(`Compilando expediente oficial SPPAT (${docsPrev} documentos / ${pagsPrev} páginas)...`);
     const { blob, fileName, pageCount, includes012a, includesEpicrisis } = await generarExpedienteSppatBlob(datos);
     ocultarLoader();
+
+    if (opciones?.soloVistaPrevia) {
+      abrirVisorPdf(blob, fileName);
+      return;
+    }
 
     // Descarga segura multiplataforma
     const url = URL.createObjectURL(blob);
@@ -2268,7 +2273,7 @@ export function sincronizarMedicoSppatABloques() {
   sincronizarMedicoPorPrefijoABloques('sppat');
 }
 
-async function exportarDocumentoSolo008(formato = 'pdf') {
+async function exportarDocumentoSolo008(formato = 'pdf', opciones = {}) {
   const cedula = (document.getElementById('cedula')?.value || '').trim();
   const apellido = (document.getElementById('primer_apellido')?.value || '').trim();
   const nombre = (document.getElementById('primer_nombre')?.value || '').trim();
@@ -2291,6 +2296,11 @@ async function exportarDocumentoSolo008(formato = 'pdf') {
       ? await generarExcelSolo008Blob(datos)
       : await generarPdfSolo008Blob(datos);
     ocultarLoader();
+
+    if (!esExcel && opciones?.soloVistaPrevia) {
+      abrirVisorPdf(blob, fileName);
+      return;
+    }
 
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -3495,3 +3505,10 @@ window.eliminarFilaDx008 = eliminarFilaDx008;
 window.copiarPresuntivosADefinitivos = copiarPresuntivosADefinitivos;
 window.abrirModalPegarAs400Paciente = abrirModalPegarAs400Paciente;
 window.aplicarDatosPacienteAutocompletado = aplicarDatosPacienteAutocompletado;
+window.previsualizarPdfActual = function previsualizarPdfActual() {
+  const modo = window.modoAppActual || 'epi';
+  if (modo === 'sppat') return descargarExpedienteSppat({ soloVistaPrevia: true });
+  if (modo === 'f008') return exportarDocumentoSolo008('pdf', { soloVistaPrevia: true });
+  if (modo === 'epicrisis') return window.descargarEpicrisisSegura?.('pdf', { soloVistaPrevia: true });
+  return window.descargarFichaSegura?.('pdf', false, true);
+};

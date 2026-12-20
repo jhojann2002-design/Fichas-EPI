@@ -1,7 +1,7 @@
 // js/api.js
 // Orquestador de catálogos, inicialización y descarga de Fichas EPI (delegando PDF a epiPdf.js y Excel a epiExcel.js)
 import { API_URL } from './constants.js';
-import { mostrarLoader, ocultarLoader, enfocarElementoSeguro } from './ui.js';
+import { mostrarLoader, ocultarLoader, enfocarElementoSeguro, abrirVisorPdf } from './ui.js';
 import { setCatData, catData, fillCantones, fillParroquias, getVal, recopilarDatos, calcularZonaDistrito, actualizarFormatoSegunEstablecimiento } from './formLogic.js';
 import { loadFormData } from './storage.js';
 import { registrarFichaGenerada, mostrarModalEstadisticas } from './counter.js';
@@ -246,7 +246,7 @@ export async function obtenerBlobDocumento(formato) {
   }
 }
 
-export async function descargarFichaSegura(formato = 'pdf', retornarBlob = false) {
+export async function descargarFichaSegura(formato = 'pdf', retornarBlob = false, soloVistaPrevia = false) {
   if (!getVal('cedula') || !getVal('primer_apellido') || !getVal('primer_nombre')) { 
     Swal.fire('Falta información', 'Por favor, ingrese Cédula, Primer Apellido y Primer Nombre.', 'warning'); 
     return; 
@@ -298,6 +298,12 @@ export async function descargarFichaSegura(formato = 'pdf', retornarBlob = false
     
     if (retornarBlob) {
         return blob;
+    }
+
+    if (soloVistaPrevia && formato === 'pdf') {
+      ocultarLoader();
+      abrirVisorPdf(blob, nFinal);
+      return;
     }
 
     const url = URL.createObjectURL(blob);
