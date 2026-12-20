@@ -421,7 +421,8 @@ export const BOXES_SPPAT = {
       15: [557.5, 510.8, 16.8, 8.5],
       16: [557.5, 501.3, 16.8, 9.1]
     },
-    compDetalle: [18.5, 492.6, 557.9, 8.7],
+    compDetalle: [20.7, 493.7, 553.0, 6.7],
+    compDetalle2: [20.7, 487.0, 553.0, 6.1],
     dxPres1: [29.5, 452.3, 228.4, 23.5],
     dxPresCie1: [260.0, 452.3, 31.4, 23.5],
     dxPres2: [29.2, 437.6, 229.1, 13.6],
@@ -2139,7 +2140,7 @@ function estamparForm008(page1, page2, d, fontBold) {
       estImg ? (d.compDetalleExtra ? `IMAGEN: ${estImg}` : `SOLICITUD: ${estImg}`) : ''
     ].filter(Boolean).join(' | ');
     if (detalleTxt) {
-      drawBoxText(page2, fontBold, detalleTxt, B2.compDetalle, { align: 'left', fontSize: 6.0, minSize: 4.5 });
+      drawSegmentedParagraph(page2, fontBold, detalleTxt, B2.compDetalle, B2.compDetalle2);
     }
   }
 

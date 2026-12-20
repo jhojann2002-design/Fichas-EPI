@@ -1,7 +1,7 @@
 // Service Worker para Fichas EPI - Capacidad Offline y PWA
-const CACHE_NAME = 'fichas-epi-cache-v102';
+const CACHE_NAME = 'fichas-epi-cache-v104';
 
-const STATIC_ASSETS = [
+const APP_SHELL_ASSETS = [
   './',
   './index.html',
   './styles.css',
@@ -10,21 +10,6 @@ const STATIC_ASSETS = [
   './icon-192.png',
   './icon-512.png',
   './catalogos.json',
-  './cie10.json',
-  './catalogo_imagen_iess.json',
-  './plantilla_epi_nuevo.xlsx',
-  './plantilla_epi_general.xlsx',
-  './plantilla_epicrisis.xlsx',
-  './plantilla_epicrisis.pdf',
-  './formato_epi.pdf',
-  './formato_epi_general.pdf',
-  './formato_tb.pdf',
-  './plantillas_sppat/acta_y_autorizacion.pdf',
-  './plantillas_sppat/form_024_consentimiento.pdf',
-  './plantillas_sppat/reclamacion_sppat.pdf',
-  './plantillas_sppat/form_008_emergencia.pdf',
-  './plantillas_sppat/form_012a_imagenologia.pdf',
-  './008.xlsx',
   './js/main.js',
   './js/constants.js',
   './js/formLogic.js',
@@ -45,26 +30,52 @@ const STATIC_ASSETS = [
   './js/form008Excel.js',
   './js/epicrisis.js',
   './js/counter.js',
-  './vendor/pdf-lib.min.js',
   './navidad/navidad.css',
-  './navidad/navidad.js',
+  './navidad/navidad.js'
+];
+
+// Activos pesados: se cachean bajo demanda y en segundo plano sin bloquear la apertura inicial
+const HEAVY_ASSETS = [
+  './cie10.json',
+  './catalogo_imagen_iess.json',
+  './plantilla_epi_nuevo.xlsx',
+  './plantilla_epi_general.xlsx',
+  './plantilla_epicrisis.xlsx',
+  './plantilla_epicrisis.pdf',
+  './formato_epi.pdf',
+  './formato_epi_general.pdf',
+  './formato_tb.pdf',
+  './plantillas_sppat/acta_y_autorizacion.pdf',
+  './plantillas_sppat/form_024_consentimiento.pdf',
+  './plantillas_sppat/reclamacion_sppat.pdf',
+  './plantillas_sppat/form_008_emergencia.pdf',
+  './plantillas_sppat/form_012a_imagenologia.pdf',
+  './008.xlsx',
+  './vendor/pdf-lib.min.js',
   './navidad/elfos_navidad.png'
 ];
+
+const STATIC_ASSETS = [...APP_SHELL_ASSETS, ...HEAVY_ASSETS];
 
 const EXTERNAL_ASSETS = [
   'https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css',
   'https://cdn.jsdelivr.net/npm/tom-select@2.2.2/dist/css/tom-select.bootstrap5.min.css',
   'https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js',
   'https://cdn.jsdelivr.net/npm/sweetalert2@11',
-  'https://cdn.jsdelivr.net/npm/tom-select@2.2.2/dist/js/tom-select.complete.min.js',
-  'https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/+esm'
+  'https://cdn.jsdelivr.net/npm/tom-select@2.2.2/dist/js/tom-select.complete.min.js'
 ];
+
+function esActivoCacheFirstLocal(pathname) {
+  return /\.(?:pdf|xlsx|png|svg|jpg|jpeg|webp)$/i.test(pathname)
+    || /\/(?:catalogos|cie10|catalogo_imagen_iess)\.json$/i.test(pathname)
+    || /\/vendor\/pdf-lib\.min\.js$/i.test(pathname);
+}
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then(async (cache) => {
       await Promise.all(
-        STATIC_ASSETS.map((assetUrl) => cache.add(new Request(assetUrl, { cache: 'reload' })))
+        APP_SHELL_ASSETS.map((assetUrl) => cache.add(new Request(assetUrl, { cache: 'reload' })))
       );
       await Promise.allSettled(
         EXTERNAL_ASSETS.map((url) =>
@@ -83,7 +94,16 @@ self.addEventListener('activate', (event) => {
       return Promise.all(
         keys.filter((key) => key !== CACHE_NAME).map((key) => caches.delete(key))
       );
-    }).then(() => self.clients.claim())
+    }).then(() => self.clients.claim()).then(() => {
+      // Precargar activos pesados en segundo plano sin bloquear la activación
+      caches.open(CACHE_NAME).then((cache) => {
+        HEAVY_ASSETS.forEach((assetUrl) => {
+          cache.match(assetUrl, { ignoreSearch: true }).then((hit) => {
+            if (!hit) fetch(assetUrl).then((res) => { if (res.ok) cache.put(assetUrl, res); }).catch(() => {});
+          }).catch(() => {});
+        });
+      }).catch(() => {});
+    })
   );
 });
 
@@ -120,8 +140,26 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Archivos locales de la app: Network-First con respaldo offline en caché (ignorando ?v=...)
+  // Archivos locales de la app
   if (url.origin === self.location.origin) {
+    // Catálogos, plantillas PDF/XLSX, imágenes y pdf-lib: Cache-First con actualización silenciosa en segundo plano
+    if (esActivoCacheFirstLocal(url.pathname)) {
+      event.respondWith(
+        caches.match(event.request, { ignoreSearch: true }).then((cachedResponse) => {
+          const networkPromise = fetch(event.request).then((networkResponse) => {
+            if (networkResponse && networkResponse.status === 200) {
+              const clone = networkResponse.clone();
+              caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+            }
+            return networkResponse;
+          }).catch(() => cachedResponse || new Response('', { status: 504, statusText: 'Offline' }));
+          return cachedResponse || networkPromise;
+        })
+      );
+      return;
+    }
+
+    // HTML / JS / CSS: Network-First con respaldo offline en caché (ignorando ?v=...)
     event.respondWith(
       fetch(event.request, { cache: 'no-cache' })
         .then(async (networkResponse) => {
