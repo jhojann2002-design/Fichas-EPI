@@ -44,7 +44,7 @@ export async function asegurarPdfLib() {
   return _pdfLibPromise;
 }
 
-import { mostrarLoader, ocultarLoader, enfocarElementoSeguro, abrirVisorPdf } from './ui.js';
+import { mostrarLoader, ocultarLoader, enfocarElementoSeguro, abrirVisorPdf, debeUsarVisorPdf } from './ui.js';
 import { registrarFichaGenerada } from './counter.js';
 import { registrarMedicoAlExportar } from './medicos.js';
 import { calcularEdadExacta } from './epiUtils.js';
@@ -1748,21 +1748,19 @@ export async function descargarEpicrisisSegura(formato = 'excel', opciones = {})
     }
 
     const fileName = `Epicrisis_006_${aCed}_${aApe}_${aNom}.${extension}`;
-    if (opciones?.soloVistaPrevia && formato === 'pdf') {
-      ocultarLoader();
-      abrirVisorPdf(blobFinal, fileName);
-      return;
+    const usarVisor = formato === 'pdf' && (opciones?.soloVistaPrevia || debeUsarVisorPdf());
+    if (!usarVisor) {
+      const url = URL.createObjectURL(blobFinal);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = fileName;
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(() => {
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      }, 2000);
     }
-    const url = URL.createObjectURL(blobFinal);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = fileName;
-    document.body.appendChild(a);
-    a.click();
-    setTimeout(() => {
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
-    }, 2000);
 
     // Registro seguro en contador local y telemetría
     try {
@@ -1816,13 +1814,17 @@ export async function descargarEpicrisisSegura(formato = 'excel', opciones = {})
     }
 
     ocultarLoader();
-    Swal.fire({
-      icon: 'success',
-      title: 'Documento Generado',
-      text: `Se descargó exitosamente ${fileName}`,
-      timer: 2000,
-      showConfirmButton: false
-    });
+    if (usarVisor) {
+      abrirVisorPdf(blobFinal, fileName);
+    } else {
+      Swal.fire({
+        icon: 'success',
+        title: 'Documento Generado',
+        text: `Se descargó exitosamente ${fileName}`,
+        timer: 2000,
+        showConfirmButton: false
+      });
+    }
   } catch (err) {
     ocultarLoader();
     console.error('Error al generar Epicrisis:', err);

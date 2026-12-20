@@ -1915,11 +1915,11 @@ function estamparForm008(page1, page2, d, fontBold) {
 
   drawBoxText(page1, fontBold, d.fechaAtencion, B1.fechaAdm, { fontSize: 7.0 });
   const admisionistaNombre = up(
-    [d.primerApellidoMed, d.segundoApellidoMed, d.primerNombreMed, d.segundoNombreMed].filter(Boolean).join(' ')
+    d.admisionista
+    || [d.primerApellidoMed, d.segundoApellidoMed, d.primerNombreMed, d.segundoNombreMed].filter(Boolean).join(' ')
     || d.medicoNombre
   );
   drawBoxText(page1, fontBold, admisionistaNombre, B1.admisionista, { fontSize: 6.8 });
-  drawBoxText(page1, fontBold, d.admisionista || d.medicoNombre, B1.admisionista, { fontSize: 6.5 });
   drawCheckX(page1, fontBold, B1.chkHcSi, true);
   drawCheckX(page1, fontBold, B1.chkHcNo, false);
 

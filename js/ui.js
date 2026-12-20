@@ -92,6 +92,14 @@ export function initTheme() {
 
 let _visorPdfBlobUrlActual = '';
 
+export function debeUsarVisorPdf() {
+  if (typeof window === 'undefined' || typeof navigator === 'undefined') return false;
+  const ua = navigator.userAgent || '';
+  const esMovilUA = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(ua);
+  const esTouchPequeno = Boolean(window.matchMedia && window.matchMedia('(max-width: 768px)').matches && navigator.maxTouchPoints > 0);
+  return !(esMovilUA || esTouchPequeno);
+}
+
 export function abrirVisorPdf(blob, fileName = 'documento.pdf') {
   if (!blob) return;
   const modalEl = document.getElementById('modalVisorPdf');

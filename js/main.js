@@ -1,6 +1,6 @@
 // js/main.js
 import { dbSintomas, dbVacunas } from './constants.js';
-import { initTheme, enfocarElementoSeguro, mostrarLoader, ocultarLoader, abrirVisorPdf } from './ui.js';
+import { initTheme, enfocarElementoSeguro, mostrarLoader, ocultarLoader, abrirVisorPdf, debeUsarVisorPdf } from './ui.js';
 import { setupAutoSave, saveFormData, loadFormData, desbloquearInicializacion } from './storage.js';
 import { obtenerFechaLocalISO, dividirNombreEnCuatro, parsearBloquePacienteAS400 } from './epiUtils.js';
 import { initData, initApiListeners } from './api.js';
@@ -2060,22 +2060,20 @@ export async function descargarExpedienteSppat(opciones = {}) {
     const { blob, fileName, pageCount, includes012a, includesEpicrisis } = await generarExpedienteSppatBlob(datos);
     ocultarLoader();
 
-    if (opciones?.soloVistaPrevia) {
-      abrirVisorPdf(blob, fileName);
-      return;
+    const usarVisor = Boolean(opciones?.soloVistaPrevia || debeUsarVisorPdf());
+    if (!usarVisor) {
+      // Descarga segura multiplataforma
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = fileName;
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(() => {
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      }, 2000);
     }
-
-    // Descarga segura multiplataforma
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = fileName;
-    document.body.appendChild(a);
-    a.click();
-    setTimeout(() => {
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
-    }, 2000);
 
     // Registro seguro en contador local y sincronización
     try {
@@ -2140,21 +2138,25 @@ export async function descargarExpedienteSppat(opciones = {}) {
     const totalDocs = 5 + (includesEpicrisis ? 1 : 0) + (includes012a ? 1 : 0);
     const itemEpiHtml = includesEpicrisis ? `<li>Epicrisis (Form. 006 - Pág. 1 y 2)</li>` : '';
     const item012aHtml = includes012a ? `<li>Formulario 012A Imagenología / Rayos X</li>` : '';
-    Swal.fire({
-      icon: 'success',
-      title: '¡Expediente Generado con Éxito!',
-      html: `Se descargó <b>${fileName}</b> (${pageCount} páginas).<br><br>Incluye <b>${totalDocs} documentos</b> en el orden reglamentario del hospital:<br>` +
-            `<ol class="text-start small ps-4 mt-2">` +
-            `<li>Autorización al Hospital</li>` +
-            `<li>Consentimiento Informado (Form. 024 - Pág. 2 en blanco)</li>` +
-            `<li>Acta Entrega-Recepción Servicios</li>` +
-            `<li>Formulario Único Reclamación SPPAT</li>` +
-            `<li>Formulario 008 Emergencia (Pág. 1 y 2)</li>` +
-            itemEpiHtml +
-            item012aHtml +
-            `</ol>`,
-      confirmButtonColor: 'var(--apple-blue)'
-    });
+    if (usarVisor) {
+      abrirVisorPdf(blob, fileName);
+    } else {
+      Swal.fire({
+        icon: 'success',
+        title: '¡Expediente Generado con Éxito!',
+        html: `Se descargó <b>${fileName}</b> (${pageCount} páginas).<br><br>Incluye <b>${totalDocs} documentos</b> en el orden reglamentario del hospital:<br>` +
+              `<ol class="text-start small ps-4 mt-2">` +
+              `<li>Autorización al Hospital</li>` +
+              `<li>Consentimiento Informado (Form. 024 - Pág. 2 en blanco)</li>` +
+              `<li>Acta Entrega-Recepción Servicios</li>` +
+              `<li>Formulario Único Reclamación SPPAT</li>` +
+              `<li>Formulario 008 Emergencia (Pág. 1 y 2)</li>` +
+              itemEpiHtml +
+              item012aHtml +
+              `</ol>`,
+        confirmButtonColor: 'var(--apple-blue)'
+      });
+    }
   } catch (err) {
     ocultarLoader();
     console.error('Error generando SPPAT:', err);
@@ -2187,18 +2189,22 @@ export async function descargarSoloEpicrisisSppat() {
     const { blob, fileName, pageCount } = await generarSoloEpicrisisDesdeSppatBlob(datos);
     ocultarLoader();
     window.guardarPacienteEnCache?.();
-    const link = document.createElement('a');
-    link.href = URL.createObjectURL(blob);
-    link.download = fileName;
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(link.href), 15000);
-    Swal.fire({
-      icon: 'success',
-      title: 'Epicrisis Generada',
-      text: `Se descargó ${fileName} (${pageCount} páginas).`,
-      timer: 2200,
-      showConfirmButton: false
-    });
+    if (debeUsarVisorPdf()) {
+      abrirVisorPdf(blob, fileName);
+    } else {
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.download = fileName;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 15000);
+      Swal.fire({
+        icon: 'success',
+        title: 'Epicrisis Generada',
+        text: `Se descargó ${fileName} (${pageCount} páginas).`,
+        timer: 2200,
+        showConfirmButton: false
+      });
+    }
   } catch (err) {
     ocultarLoader();
     Swal.fire({
@@ -2297,21 +2303,19 @@ async function exportarDocumentoSolo008(formato = 'pdf', opciones = {}) {
       : await generarPdfSolo008Blob(datos);
     ocultarLoader();
 
-    if (!esExcel && opciones?.soloVistaPrevia) {
-      abrirVisorPdf(blob, fileName);
-      return;
+    const usarVisor = !esExcel && Boolean(opciones?.soloVistaPrevia || debeUsarVisorPdf());
+    if (!usarVisor) {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = fileName;
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(() => {
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      }, 2500);
     }
-
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = fileName;
-    document.body.appendChild(a);
-    a.click();
-    setTimeout(() => {
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
-    }, 2500);
 
     try {
       registrarFichaGenerada({
@@ -2348,13 +2352,17 @@ async function exportarDocumentoSolo008(formato = 'pdf', opciones = {}) {
       console.warn('Aviso en contador Form. 008:', eCnt);
     }
 
-    Swal.fire({
-      icon: 'success',
-      title: esExcel ? '¡Formulario 008 Excel Generado!' : '¡Formulario 008 Generado!',
-      text: `Se descargó ${fileName}${esExcel ? '' : ' (2 páginas)'}.`,
-      timer: 2200,
-      showConfirmButton: false
-    });
+    if (usarVisor) {
+      abrirVisorPdf(blob, fileName);
+    } else {
+      Swal.fire({
+        icon: 'success',
+        title: esExcel ? '¡Formulario 008 Excel Generado!' : '¡Formulario 008 Generado!',
+        text: `Se descargó ${fileName}${esExcel ? '' : ' (2 páginas)'}.`,
+        timer: 2200,
+        showConfirmButton: false
+      });
+    }
   } catch (err) {
     ocultarLoader();
     console.error('Error generando Form. 008:', err);

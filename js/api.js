@@ -1,7 +1,7 @@
 // js/api.js
 // Orquestador de catálogos, inicialización y descarga de Fichas EPI (delegando PDF a epiPdf.js y Excel a epiExcel.js)
 import { API_URL } from './constants.js';
-import { mostrarLoader, ocultarLoader, enfocarElementoSeguro, abrirVisorPdf } from './ui.js';
+import { mostrarLoader, ocultarLoader, enfocarElementoSeguro, abrirVisorPdf, debeUsarVisorPdf } from './ui.js';
 import { setCatData, catData, fillCantones, fillParroquias, getVal, recopilarDatos, calcularZonaDistrito, actualizarFormatoSegunEstablecimiento } from './formLogic.js';
 import { loadFormData } from './storage.js';
 import { registrarFichaGenerada, mostrarModalEstadisticas } from './counter.js';
@@ -300,22 +300,19 @@ export async function descargarFichaSegura(formato = 'pdf', retornarBlob = false
         return blob;
     }
 
-    if (soloVistaPrevia && formato === 'pdf') {
-      ocultarLoader();
-      abrirVisorPdf(blob, nFinal);
-      return;
+    const usarVisor = formato === 'pdf' && (soloVistaPrevia || debeUsarVisorPdf());
+    if (!usarVisor) {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = nFinal;
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(() => {
+        try { document.body.removeChild(a); } catch (_) {}
+        URL.revokeObjectURL(url);
+      }, 2500);
     }
-
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = nFinal;
-    document.body.appendChild(a);
-    a.click();
-    setTimeout(() => {
-      try { document.body.removeChild(a); } catch (_) {}
-      URL.revokeObjectURL(url);
-    }, 2500);
 
     // Registro seguro en contador local y telemetría
     try {
@@ -348,7 +345,11 @@ export async function descargarFichaSegura(formato = 'pdf', retornarBlob = false
     }
 
     ocultarLoader();
-    Swal.fire({ icon: 'success', title: '¡Documento Generado!', timer: 3000, showConfirmButton: false });
+    if (usarVisor) {
+      abrirVisorPdf(blob, nFinal);
+    } else {
+      Swal.fire({ icon: 'success', title: '¡Documento Generado!', timer: 3000, showConfirmButton: false });
+    }
   } catch (err) {
     if (!retornarBlob) ocultarLoader(); 
     if (retornarBlob) {
