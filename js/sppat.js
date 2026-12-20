@@ -270,6 +270,8 @@ export const BOXES_SPPAT = {
     parrRes: [312.4, 524.2, 92.0, 10.7],
     barrioRes: [405.8, 524.2, 167.6, 10.7],
     callePrincipal: [71.2, 493.6, 163.0, 17.3],
+    calleSecundaria: [236.0, 493.6, 159.5, 17.3],
+    referenciaDir: [397.5, 493.6, 176.5, 17.3],
     repNombre: [20.8, 469.8, 179.6, 10.7],
     repParentesco: [201.8, 469.8, 75.0, 10.7],
     repDir: [278.3, 469.8, 194.0, 10.7],
@@ -1995,11 +1997,14 @@ function estamparForm008(page1, page2, d, fontBold) {
   drawBoxText(page1, fontBold, d.canton, B1.cantRes, { fontSize: 6.5 });
   drawBoxText(page1, fontBold, d.parroquia, B1.parrRes, { fontSize: 6.5 });
   drawBoxText(page1, fontBold, d.barrio, B1.barrioRes, { fontSize: 6.5 });
-  const dirUnidaPdf = [
-    (d.callePrincipal && d.calleSecundaria) ? `${d.callePrincipal} Y ${d.calleSecundaria}` : (d.callePrincipal || d.calleSecundaria),
-    d.referenciaDireccion
-  ].filter(Boolean).join('. ') || d.direccion;
-  drawBoxText(page1, fontBold, dirUnidaPdf, B1.callePrincipal, { multiline: true, align: 'left', fontSize: 6.5 });
+  const tieneDirSeparada = Boolean(d.callePrincipal || d.calleSecundaria || d.referenciaDireccion);
+  if (tieneDirSeparada) {
+    drawBoxText(page1, fontBold, d.callePrincipal || '', B1.callePrincipal, { multiline: true, align: 'left', fontSize: 6.5, minSize: 4.5 });
+    drawBoxText(page1, fontBold, d.calleSecundaria || '', B1.calleSecundaria, { multiline: true, align: 'left', fontSize: 6.5, minSize: 4.5 });
+    drawBoxText(page1, fontBold, d.referenciaDireccion || '', B1.referenciaDir, { multiline: true, align: 'left', fontSize: 6.5, minSize: 4.5 });
+  } else if (d.direccion) {
+    drawBoxText(page1, fontBold, d.direccion, B1.callePrincipal, { multiline: true, align: 'left', fontSize: 6.5, minSize: 4.5 });
+  }
 
   drawBoxText(page1, fontBold, d.acomNombre, B1.repNombre, { fontSize: 6.5 });
   drawBoxText(page1, fontBold, d.acomNombre ? (d.acomParentesco || 'FAMILIAR') : '', B1.repParentesco, { fontSize: 6.5 });

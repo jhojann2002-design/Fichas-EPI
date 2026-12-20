@@ -2483,6 +2483,12 @@ input[type="email"].form-control {
   text-transform: none !important;
 }
 
+#sppatRowAtencion .form-select {
+  font-size: 0.84rem;
+  padding-left: 0.65rem;
+  padding-right: 1.75rem;
+}
+
 [data-theme="dark"] .f008-badge-purple,
 [data-theme="dark"] #headerBadgeFormulario[style*="6f42c1"] {
   color: #da8fff !important;
