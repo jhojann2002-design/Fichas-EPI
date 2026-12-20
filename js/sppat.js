@@ -1250,7 +1250,7 @@ export function recopilarDatosSppat() {
     ? 'IESS'
     : (instRaw.includes('MINISTERIO DE SALUD') || instRaw === 'MSP' ? 'MSP' : (instRaw || 'IESS'));
 
-  const fechaAtencion = getVal('fecha_atencion') || new Date().toISOString().slice(0, 10);
+  const fechaAtencion = getVal('fecha_atencion') || obtenerFechaLocalISO();
   const fechaNacimiento = getVal('fecha_nacimiento');
   const edadInfo = calcularEdadSppat(fechaNacimiento, fechaAtencion);
 
@@ -1299,8 +1299,8 @@ export function recopilarDatosSppat() {
   const incluir012aModo = up(getVal('sppat_incluir_012a') || 'AUTO');
   const incluir012a = incluir012aModo === 'SI' || (incluir012aModo !== 'NO' && Boolean(estudioImagenSolicitado));
 
-  const fechaAccidente = getVal('sppat_fecha_accidente') || fechaAtencion;
-  const horaAccidente = getVal('sppat_hora_accidente') || getVal('sppat_hora_atencion');
+  const fechaAccidente = getVal('sppat_fecha_accidente');
+  const horaAccidente = getVal('sppat_hora_accidente');
   const incluirReclPuntos3a5 = typeof document !== 'undefined' && document.getElementById('sppat_recl_incluir_p3_5')
     ? getChk('sppat_recl_incluir_p3_5')
     : false;
@@ -1387,17 +1387,20 @@ export function recopilarDatosSppat() {
     acomCedula,
     acomParentesco,
     esRepresentante,
-    acomTelefono: (getVal('sppat_acom_telefono') || getVal('telefono')).trim(),
+    acomTelefono: getVal('sppat_acom_telefono').trim(),
 
     // Atención y Accidente
     fechaAtencion,
+    callePrincipal: up(getVal('sppat_calle_principal')),
+    calleSecundaria: up(getVal('sppat_calle_secundaria')),
+    referenciaDireccion: up(getVal('sppat_referencia_dir')),
     horaAtencion: getVal('sppat_hora_atencion'),
     fechaAccidente,
     horaAccidente,
     motivoAtencion: up(getVal('sppat_motivo_atencion') || 'TRAUMA POR ACCIDENTE DE TRÁNSITO'),
     condicionLlegada: up(getVal('sppat_condicion_llegada') || 'ESTABLE'),
-    lugarAccidente: up(getVal('sppat_lugar_evento') || getVal('direccion')),
-    direccionAccidente: up(getVal('sppat_lugar_evento') || getVal('direccion')),
+    lugarAccidente: up(getVal('sppat_lugar_evento')),
+    direccionAccidente: up(getVal('sppat_lugar_evento')),
     condicionAccidentado: up(getVal('sppat_condicion_accidentado') || 'CONDUCTOR'),
     relatoAccidente,
     relatoReclamacion,
@@ -1566,8 +1569,8 @@ function estamparAutorizacion(page, d, fontReg, fontBold) {
   const anio = String(fAt.getFullYear());
   const fechaDma = `${dia}/${String(fAt.getMonth() + 1).padStart(2, '0')}/${anio}`;
 
-  const nomDecl = d.esRepresentante ? (d.acomNombre || d.nombreCompleto) : d.nombreCompleto;
-  const cedDecl = d.esRepresentante ? (d.acomCedula || d.cedula) : d.cedula;
+  const nomDecl = d.esRepresentante ? (d.acomNombre || '') : d.nombreCompleto;
+  const cedDecl = d.esRepresentante ? (d.acomCedula || '') : d.cedula;
   const aseguradora = d.vehiculoAseguradora || 'SPPAT';
 
   drawBoxText(page, fontReg, dia, B.dia, { fontSize: 9.0 });
@@ -1667,12 +1670,14 @@ function estamparActa(page, d, fontReg, fontBold) {
 function estamparReclamacion(page, d, fontBold) {
   const B = BOXES_SPPAT.reclamacion;
   const fYmd = (d.fechaAtencion || '').replace(/-/g, '');
-  const fAccYmd = (d.fechaAccidente || d.fechaAtencion || '').replace(/-/g, '');
+  const fAccYmd = (d.fechaAccidente || '').replace(/-/g, '');
   const fNac = (d.fechaNacimiento || '').replace(/-/g, '');
   const fPolD = (d.polizaDesde || '').replace(/-/g, '');
   const fPolH = (d.polizaHasta || '').replace(/-/g, '');
-  const hAt = (d.horaAtencion || '').replace(/:/g, '').padEnd(4, '0');
-  const hAcc = (d.horaAccidente || d.horaAtencion || '').replace(/:/g, '').padEnd(4, '0');
+  const hAtRaw = (d.horaAtencion || '').replace(/:/g, '');
+  const hAt = hAtRaw.length >= 3 ? hAtRaw.padStart(4, '0').slice(0, 4) : '';
+  const hAccRaw = (d.horaAccidente || '').replace(/:/g, '');
+  const hAcc = hAccRaw.length >= 3 ? hAccRaw.padStart(4, '0').slice(0, 4) : '';
   const dirEstab = [d.cantonEstablecimiento, d.provinciaEstablecimiento, d.parroquiaEstablecimiento].filter(Boolean).join(' - ')
     || [d.canton, d.provincia].filter(Boolean).join(' - ');
 
@@ -1688,7 +1693,11 @@ function estamparReclamacion(page, d, fontBold) {
   drawBoxText(page, fontBold, d.cedula, B.cedula, { fontSize: 7.2 });
   drawBoxText(page, fontBold, d.sexo.startsWith('M') ? 'M' : (d.sexo ? 'F' : ''), B.sexo, { fontSize: 7.5 });
 
-  drawBoxText(page, fontBold, d.direccion, B.dirPx, { fontSize: 6.8 });
+  const dirPxRecl = [
+    [d.callePrincipal, d.calleSecundaria].filter(Boolean).join(' Y '),
+    d.referenciaDireccion
+  ].filter(Boolean).join('. ') || d.direccion;
+  drawBoxText(page, fontBold, dirPxRecl, B.dirPx, { multiline: true, align: 'left', fontSize: 6.5, minSize: 4.5 });
   drawBoxText(page, fontBold, d.canton, B.ciudadPx, { fontSize: 6.8 });
   drawBoxText(page, fontBold, d.telefono, B.telPx, { fontSize: 7.0 });
 
@@ -1703,7 +1712,7 @@ function estamparReclamacion(page, d, fontBold) {
   drawCheckX(page, fontBold, B.chkPeaton, d.condicionAccidentado === 'PEATON');
 
   // 2.2 Ubicación, Fecha y Hora DEL ACCIDENTE
-  drawBoxText(page, fontBold, d.direccionAccidente, B.callesAcc, { fontSize: 6.8 });
+  drawBoxText(page, fontBold, d.direccionAccidente, B.callesAcc, { multiline: true, align: 'left', fontSize: 6.5, minSize: 4.5 });
   [B.accA1, B.accA2, B.accA3, B.accA4, B.accM1, B.accM2, B.accD1, B.accD2].forEach((bx, idx) => {
     drawBoxText(page, fontBold, fAccYmd[idx] || '', bx, { fontSize: 7.2 });
   });
@@ -1711,10 +1720,10 @@ function estamparReclamacion(page, d, fontBold) {
     drawBoxText(page, fontBold, hAcc[idx] || '', bx, { fontSize: 7.2 });
   });
 
-  drawBoxText(page, fontBold, d.provincia, B.provAcc, { fontSize: 6.8 });
-  drawBoxText(page, fontBold, d.canton, B.cantAcc, { fontSize: 6.8 });
-  drawBoxText(page, fontBold, d.parroquia, B.parrAcc, { fontSize: 6.8 });
-  drawBoxText(page, fontBold, d.barrio, B.barrioAcc, { fontSize: 6.8 });
+  drawBoxText(page, fontBold, d.provinciaAccidente || '', B.provAcc, { fontSize: 6.8 });
+  drawBoxText(page, fontBold, d.cantonAccidente || '', B.cantAcc, { fontSize: 6.8 });
+  drawBoxText(page, fontBold, d.parroquiaAccidente || '', B.parrAcc, { fontSize: 6.8 });
+  drawBoxText(page, fontBold, d.barrioAccidente || '', B.barrioAcc, { fontSize: 6.8 });
 
   // Relato segmentado alineado estrictamente sobre ambas rayas impresas (x=219..559)
   drawSegmentedParagraph(page, fontBold, d.relatoReclamacion || d.relatoAccidente, B.relatoLinea1, B.relatoLinea2);
@@ -1748,7 +1757,8 @@ function estamparReclamacion(page, d, fontBold) {
   if (d.incluirReclPuntos3a5) {
     // 3.1 Información de la Atención Médica
     const fIngYmd = (d.reclFechaIngreso || d.fechaAtencion || '').replace(/-/g, '') || fYmd;
-    const hIng = (d.reclHoraIngreso || d.horaAtencion || '').replace(/:/g, '').padEnd(4, '0') || hAt;
+    const hIngRaw = (d.reclHoraIngreso || d.horaAtencion || '').replace(/:/g, '');
+    const hIng = (hIngRaw.length >= 3 ? hIngRaw.padStart(4, '0').slice(0, 4) : '') || hAt;
     [B.ingA1, B.ingA2, B.ingA3, B.ingA4, B.ingM1, B.ingM2, B.ingD1, B.ingD2].forEach((bx, idx) => {
       drawBoxText(page, fontBold, fIngYmd[idx] || '', bx, { fontSize: 7.0 });
     });
@@ -1949,7 +1959,7 @@ function estamparForm008(page1, page2, d, fontBold) {
   drawBoxText(page1, fontBold, telCelPdf, B1.telCel, { fontSize: 6.8 });
   drawBoxText(page1, fontBold, d.fechaNacimiento, B1.fechaNac, { fontSize: 6.8 });
 
-  drawBoxText(page1, fontBold, d.lugarNacimiento !== undefined ? d.lugarNacimiento : d.canton, B1.lugarNac, { fontSize: 6.8 });
+  drawBoxText(page1, fontBold, d.lugarNacimiento || '', B1.lugarNac, { fontSize: 6.8 });
   drawBoxText(page1, fontBold, d.nacionalidad, B1.nacionalidad, { fontSize: 6.8 });
   drawBoxText(page1, fontBold, d.edad, B1.edad, { fontSize: 7.0 });
   drawCheckX(page1, fontBold, B1.chkEdadH, d.condicionEdad === 'H');
@@ -1995,8 +2005,8 @@ function estamparForm008(page1, page2, d, fontBold) {
   drawCheckX(page1, fontBold, B1.chkLlegAmbu, d.modoLlegada === 'AMBULANCIA');
   drawCheckX(page1, fontBold, B1.chkLlegOtro, d.modoLlegada === 'OTRO');
   const fuente = d.fuenteInfoManual || (d.esRepresentante ? (d.acomParentesco || 'FAMILIAR') : (d.nombreCompleto ? 'PACIENTE' : ''));
-  const entrega = d.entregaPersona || (d.modoLlegada === 'AMBULANCIA' ? 'AMBULANCIA 911' : (d.acomNombre || 'PACIENTE'));
-  const telEntrega = d.entregaTelefono || (d.entregaPersona ? '' : (d.modoLlegada === 'AMBULANCIA' ? (d.acomTelefono || '') : (d.acomNombre ? (d.acomTelefono || '') : (d.telefonoCelular || d.telefono || ''))));
+  const entrega = d.entregaPersona || '';
+  const telEntrega = d.entregaTelefono || '';
   drawBoxText(page1, fontBold, fuente, B1.fuenteInfo, { fontSize: 6.5 });
   drawBoxText(page1, fontBold, entrega, B1.instEntrega, { fontSize: 6.5 });
   drawBoxText(page1, fontBold, telEntrega, B1.telEntrega, { fontSize: 6.5 });
@@ -2006,11 +2016,11 @@ function estamparForm008(page1, page2, d, fontBold) {
   drawCheckX(page1, fontBold, B1.chkLlegaEstable, d.condicionLlegada === 'ESTABLE' || !d.condicionLlegada);
   drawCheckX(page1, fontBold, B1.chkLlegaInestable, d.condicionLlegada === 'INESTABLE');
   drawCheckX(page1, fontBold, B1.chkLlegaFallecido, d.condicionLlegada === 'FALLECIDO');
-  drawBoxText(page1, fontBold, d.motivoAtencion, B1.motivoAtencion, { align: 'left', fontSize: 6.8 });
+  drawBoxText(page1, fontBold, d.motivoAtencion, B1.motivoAtencion, { multiline: true, align: 'left', fontSize: 6.6, minSize: 4.5 });
 
   if (d.aplicaPuntoD !== false) {
-    const fechaAcc = d.fechaAccidente || d.fechaAtencion;
-    const horaAccFmt = (d.horaAccidente || d.horaAtencion || '').slice(0, 5);
+    const fechaAcc = d.fechaAccidente || '';
+    const horaAccFmt = (d.horaAccidente || '').slice(0, 5);
     drawBoxText(page1, fontBold, fechaAcc, B1.fechaPuntoD, { fontSize: 6.8 });
     drawBoxText(page1, fontBold, horaAccFmt, B1.horaPuntoD, { fontSize: 6.8 });
     drawBoxText(page1, fontBold, d.lugarAccidente, B1.lugarPuntoD, { fontSize: 6.5 });
@@ -2074,13 +2084,14 @@ function estamparForm008(page1, page2, d, fontBold) {
     drawBoxText(page2, fontBold, d.glasgowM, B2.glasgowM, { fontSize: 6.5 });
   } else {
     const gTot = parseInt(d.glasgow, 10);
-    if (!isNaN(gTot) && gTot >= 3 && gTot <= 15) {
-      const gO = gTot === 15 ? '4' : String(Math.min(4, Math.max(1, Math.round(gTot * 4 / 15))));
-      const gV = gTot === 15 ? '5' : String(Math.min(5, Math.max(1, Math.round(gTot * 5 / 15))));
-      const gM = gTot === 15 ? '6' : String(Math.min(6, Math.max(1, Math.round(gTot * 6 / 15))));
-      drawBoxText(page2, fontBold, gO, B2.glasgowO, { fontSize: 6.5 });
-      drawBoxText(page2, fontBold, gV, B2.glasgowV, { fontSize: 6.5 });
-      drawBoxText(page2, fontBold, gM, B2.glasgowM, { fontSize: 6.5 });
+    if (gTot === 15) {
+      drawBoxText(page2, fontBold, '4', B2.glasgowO, { fontSize: 6.5 });
+      drawBoxText(page2, fontBold, '5', B2.glasgowV, { fontSize: 6.5 });
+      drawBoxText(page2, fontBold, '6', B2.glasgowM, { fontSize: 6.5 });
+    } else if (gTot === 3) {
+      drawBoxText(page2, fontBold, '1', B2.glasgowO, { fontSize: 6.5 });
+      drawBoxText(page2, fontBold, '1', B2.glasgowV, { fontSize: 6.5 });
+      drawBoxText(page2, fontBold, '1', B2.glasgowM, { fontSize: 6.5 });
     }
   }
   const pupDerVal = d.pupilaDer || compactarPupilas(d.pupilas);
@@ -2182,10 +2193,13 @@ function estamparForm008(page1, page2, d, fontBold) {
   });
 
   // O. Condición al Egreso de Emergencia
-  drawCheckX(page2, fontBold, B2.chkEgrVivo, d.egresoVital !== 'FALLECIDO');
-  drawCheckX(page2, fontBold, B2.chkEgrFallecido, d.egresoVital === 'FALLECIDO');
-  drawCheckX(page2, fontBold, B2.chkEgrEstable, d.egresoEstado !== 'INESTABLE' && d.egresoVital !== 'FALLECIDO');
-  drawCheckX(page2, fontBold, B2.chkEgrInestable, d.egresoEstado === 'INESTABLE');
+  const egrVitalUp = up(d.egresoVital || 'VIVO');
+  const egrEstadoUp = up(d.egresoEstado || 'ESTABLE');
+  const esFallecidoEgr = egrVitalUp === 'FALLECIDO' || egrEstadoUp === 'FALLECIDO';
+  drawCheckX(page2, fontBold, B2.chkEgrVivo, !esFallecidoEgr);
+  drawCheckX(page2, fontBold, B2.chkEgrFallecido, esFallecidoEgr);
+  drawCheckX(page2, fontBold, B2.chkEgrEstable, !esFallecidoEgr && egrEstadoUp !== 'INESTABLE');
+  drawCheckX(page2, fontBold, B2.chkEgrInestable, !esFallecidoEgr && egrEstadoUp === 'INESTABLE');
   drawCheckX(page2, fontBold, B2.chkEgrAlta, d.egresoDestino === 'ALTA' || d.egresoDestino === 'ALTA DEFINITIVA');
   drawCheckX(page2, fontBold, B2.chkEgrConsulta, d.egresoDestino === 'CONSULTA' || d.egresoDestino === 'CONSULTA EXTERNA');
   drawCheckX(page2, fontBold, B2.chkEgrObservacion, d.egresoDestino === 'OBSERVACION');
@@ -2194,7 +2208,7 @@ function estamparForm008(page1, page2, d, fontBold) {
   drawCheckX(page2, fontBold, B2.chkEgrRefInversa, d.egresoDestino === 'REFERENCIA_INV' || d.egresoDestino === 'REFERENCIA INVERSA');
   drawCheckX(page2, fontBold, B2.chkEgrDerivacion, d.egresoDestino === 'DERIVACION');
   drawBoxText(page2, fontBold, d.egresoEstablecimiento, B2.egrEstablecimiento, { fontSize: 5.8 });
-  drawBoxText(page2, fontBold, d.egresoObs, B2.egrObs, { align: 'left', fontSize: 6.2 });
+  drawBoxText(page2, fontBold, d.egresoObs, B2.egrObs, { multiline: true, align: 'left', fontSize: 6.2, minSize: 4.5 });
   drawBoxText(page2, fontBold, d.diasReposo, B2.egrDiasReposo, { fontSize: 6.5 });
 
   // P. Profesional Responsable
@@ -2245,13 +2259,11 @@ function estamparForm012A(page, d, fontBold) {
     drawCheckX(page, fontBold, B.chkImgEco, estImg.includes('ECO'));
     drawCheckX(page, fontBold, B.chkImgRxConv, /\bRX\b/.test(estImg) && !estImg.includes('PORTATIL'));
   }
-  drawCheckX(page, fontBold, B.chkSedNo, Boolean(estImg));
   drawBoxText(page, fontBold, estImg, B.estudioDetalle, { multiline: true, align: 'left', fontSize: 7.2, minSize: 4.8 });
 
   if (d.fum012a) {
     drawBoxText(page, fontBold, d.fum012a, B.fum, { fontSize: 6.8 });
   }
-  drawCheckX(page, fontBold, B.chkContamNo, Boolean(estImg));
   drawBoxText(page, fontBold, d.motivoImagen, B.motivoSolicitud, { multiline: true, align: 'left', fontSize: 7.2, minSize: 4.8 });
 
   const resumenPartes = [d.relatoAccidente, d.examenFisicoDetalle, d.examenTraumaDetalle]
@@ -2274,7 +2286,7 @@ function estamparForm012A(page, d, fontBold) {
     drawBoxText(page, fontBold, r.desc, s.b, { multiline: true, align: 'left', fontSize: 6.5, minSize: 4.5 });
     drawBoxText(page, fontBold, r.cie, s.c, { fontSize: 7.2 });
     drawCheckX(page, fontBold, s.p, r.tipo === 'PRE' || r.tipo === 'AMBOS');
-    drawCheckX(page, fontBold, s.df, r.tipo === 'DEF');
+    drawCheckX(page, fontBold, s.df, r.tipo === 'DEF' || r.tipo === 'AMBOS');
   });
 
   drawBoxText(page, fontBold, d.fechaAtencion, B.respFecha, { fontSize: 6.8 });

@@ -251,6 +251,15 @@ export function recopilarDemograficosPacienteDOM() {
   const paciente_nombre_completo = (g('paciente_nombre_completo') || [primer_apellido, segundo_apellido, primer_nombre, segundo_nombre].filter(Boolean).join(' ')).toUpperCase();
   if (!paciente_nombre_completo && !primer_apellido) return null;
 
+  const modoAct = window.modoAppActual || 'epi';
+  const c1 = g(modoAct === 'f008' ? 'f008_calle_principal' : (modoAct === 'sppat' ? 'sppat_calle_principal' : '')).toUpperCase();
+  const c2 = g(modoAct === 'f008' ? 'f008_calle_secundaria' : (modoAct === 'sppat' ? 'sppat_calle_secundaria' : '')).toUpperCase();
+  const refDir = g(modoAct === 'f008' ? 'f008_referencia_dir' : (modoAct === 'sppat' ? 'sppat_referencia_dir' : '')).toUpperCase();
+  const dirUnida = [
+    (c1 && c2) ? `${c1} Y ${c2}` : (c1 || c2),
+    refDir
+  ].filter(Boolean).join('. ') || g('direccion').toUpperCase();
+
   return {
     cedula,
     historia_clinica: g('historia_clinica'),
@@ -266,7 +275,10 @@ export function recopilarDemograficosPacienteDOM() {
     prov_residencia: g('prov_residencia').toUpperCase(),
     canton_residencia: g('canton_residencia').toUpperCase(),
     parroquia_residencia: g('parroquia_residencia').toUpperCase(),
-    direccion: g('direccion').toUpperCase(),
+    direccion: dirUnida,
+    calle_principal: c1,
+    calle_secundaria: c2,
+    referencia_dir: refDir,
     estado_civil: g('estado_civil').toUpperCase(),
     etnia: g('etnia').toUpperCase(),
     escolaridad: g('escolaridad').toUpperCase(),
@@ -310,6 +322,14 @@ function normalizarPayloadDesdeDatosFicha(cedula, d = {}) {
 
   if (!paciente_nombre_completo && !primer_apellido) return null;
 
+  const c1 = String(d.calle_principal || d.f008_calle_principal || d.sppat_calle_principal || '').trim().toUpperCase();
+  const c2 = String(d.calle_secundaria || d.f008_calle_secundaria || d.sppat_calle_secundaria || '').trim().toUpperCase();
+  const refDir = String(d.referencia_dir || d.f008_referencia_dir || d.sppat_referencia_dir || '').trim().toUpperCase();
+  const dirNorm = String(d.direccion || '').trim().toUpperCase() || [
+    (c1 && c2) ? `${c1} Y ${c2}` : (c1 || c2),
+    refDir
+  ].filter(Boolean).join('. ');
+
   return {
     cedula: c,
     historia_clinica: String(d.historia_clinica || '').trim(),
@@ -325,7 +345,10 @@ function normalizarPayloadDesdeDatosFicha(cedula, d = {}) {
     prov_residencia: String(d.prov_residencia || '').trim().toUpperCase(),
     canton_residencia: String(d.canton_residencia || '').trim().toUpperCase(),
     parroquia_residencia: String(d.parroquia_residencia || '').trim().toUpperCase(),
-    direccion: String(d.direccion || '').trim().toUpperCase(),
+    direccion: dirNorm,
+    calle_principal: c1,
+    calle_secundaria: c2,
+    referencia_dir: refDir,
     estado_civil: String(d.estado_civil || '').trim().toUpperCase(),
     etnia: String(d.etnia || '').trim().toUpperCase(),
     escolaridad: String(d.escolaridad || '').trim().toUpperCase(),
@@ -414,8 +437,10 @@ export async function buscarPacientePorCedulaCache(cedula) {
 }
 
 export async function guardarFichaNube() {
-  const cedula = document.getElementById('cedula').value.trim();
-  if (!cedula) return Swal.fire('Falta Cédula', 'Ingrese el número de cédula del paciente antes de guardar.', 'warning');
+  const cedulaRaw = document.getElementById('cedula').value.trim();
+  const esSdF008 = window.modoAppActual === 'f008' && (document.getElementById('f008_tipo_doc')?.value || '').toUpperCase() === 'SD';
+  if (!cedulaRaw && !esSdF008) return Swal.fire('Falta Cédula', 'Ingrese el número de cédula del paciente antes de guardar.', 'warning');
+  const cedula = cedulaRaw || 'SD';
 
   // Si no hay conexión a internet, se guarda automáticamente en borradores locales
   if (!navigator.onLine) {

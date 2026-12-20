@@ -1122,7 +1122,16 @@ body:not([data-modo="sppat"]):not([data-modo="f008"]) .mostrar-solo-008-y-sppat 
   display: none !important;
 }
 
+body[data-modo="sppat"] .ocultar-en-008-y-sppat,
+body[data-modo="f008"] .ocultar-en-008-y-sppat {
+  display: none !important;
+}
+
 body:not([data-modo="f008"]) .mostrar-solo-f008 {
+  display: none !important;
+}
+
+body:not([data-modo="sppat"]) .mostrar-solo-sppat {
   display: none !important;
 }
 
@@ -1949,7 +1958,7 @@ body[data-modo="sppat"] .form-select:focus {
   box-shadow: 0 0 0 4px rgba(255, 69, 58, 0.18) !important;
 }
 
-body[data-modo="sppat"] .form-check-input:checked {
+body[data-modo="sppat"] .form-check-input:not([type="radio"]):checked {
   background-color: #ff453a !important;
 }
 
@@ -2147,7 +2156,7 @@ body[data-modo="f008"] #btnSaveCloudBottom {
   box-shadow: 0 6px 18px rgba(111, 66, 193, 0.28) !important;
 }
 
-body[data-modo="f008"] .form-check-input:checked {
+body[data-modo="f008"] .form-check-input:not([type="radio"]):checked {
   background-color: var(--apple-blue) !important;
   border-color: var(--apple-blue) !important;
 }
@@ -2284,7 +2293,7 @@ body[data-modo="epicrisis"] #optSwitchEpiMobile .icon-wrap-switch {
   opacity: 0.85;
 }
 .sppat-epi-btn-integrated::after {
-  margin-left: 2px !important;
+  margin-left: auto !important;
 }
 .sppat-epi-btn-integrated.sppat-epi-locked::after {
   opacity: 0.35;
@@ -2468,6 +2477,15 @@ body[data-modo="epicrisis"] #optSwitchEpiMobile .icon-wrap-switch {
 
 .bienvenida-detalles summary::-webkit-details-marker {
   display: none;
+}
+
+input[type="email"].form-control {
+  text-transform: none !important;
+}
+
+[data-theme="dark"] .f008-badge-purple,
+[data-theme="dark"] #headerBadgeFormulario[style*="6f42c1"] {
+  color: #da8fff !important;
 }
 
 /* Anti-flashazo de modo y carga inicial */

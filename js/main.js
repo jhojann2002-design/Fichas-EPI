@@ -280,6 +280,7 @@ function setupValidacionCedula() {
   }
 
   sincronizarModoInputCedula();
+  window.sincronizarModoInputCedula = sincronizarModoInputCedula;
 
   // Eventos
   cedulaInput.addEventListener('input', onInputHandler);
@@ -373,6 +374,12 @@ async function aplicarDatosPacienteAutocompletado(datos, origen = 'AS400') {
       elCed.classList.remove('input-error');
       const lbl = document.getElementById('lblCedulaCampo');
       if (lbl) { lbl.innerText = 'Cédula (Válida):'; lbl.style.color = 'var(--apple-blue)'; }
+      const tdEl = document.getElementById('f008_tipo_doc');
+      if (tdEl && modoAppActual === 'f008') {
+        if (origen === 'AS400') tdEl.value = 'CC/CI';
+        tdEl.style.color = 'var(--apple-blue)';
+      }
+      window.sincronizarModoInputCedula?.();
     }
   }
   setIfVal('historia_clinica', hc);
@@ -449,7 +456,21 @@ async function aplicarDatosPacienteAutocompletado(datos, origen = 'AS400') {
       }
     }
   }
-  if (dir) setIfVal('direccion', dir);
+  if (modoAppActual === 'f008' || modoAppActual === 'sppat') {
+    const prefDir = modoAppActual === 'f008' ? 'f008' : 'sppat';
+    const c1 = (datos.calle_principal || '').trim().toUpperCase();
+    const c2 = (datos.calle_secundaria || '').trim().toUpperCase();
+    const refD = (datos.referencia_dir || '').trim().toUpperCase();
+    if (c1 || c2 || refD) {
+      if (c1) setIfVal(`${prefDir}_calle_principal`, c1);
+      if (c2) setIfVal(`${prefDir}_calle_secundaria`, c2);
+      if (refD) setIfVal(`${prefDir}_referencia_dir`, refD);
+    } else if (dir) {
+      setIfVal(`${prefDir}_calle_principal`, dir);
+    }
+  } else if (dir) {
+    setIfVal('direccion', dir);
+  }
 
   if (origen === 'AS400') {
     // Fecha y hora SOLO de atención (nunca fecha/hora de accidente o evento)
@@ -1357,6 +1378,7 @@ export function cambiarModoApp(modo, esCargaInicial = false) {
   if (!esCargaInicial && modoAnterior !== modo) {
     loadFormData(modo, true);
   }
+  window.sincronizarModoInputCedula?.();
 
   // 1. Elementos del Switcher Superior Izquierdo (Desktop)
   const headerTitulo = document.getElementById('headerTituloFormulario');
@@ -1624,7 +1646,7 @@ export function cambiarModoApp(modo, esCargaInicial = false) {
   const anchorFechaEst = document.getElementById('anchorFechaAtencionEstablecimiento');
   if (colFechaAtencion) {
     if (modo === 'sppat' && sppatRowAtencion) {
-      colFechaAtencion.className = 'col-6 col-md-3';
+      colFechaAtencion.className = 'col-6 col-md-2';
       sppatRowAtencion.insertBefore(colFechaAtencion, sppatRowAtencion.firstChild);
     } else if (anchorFechaEst && anchorFechaEst.parentNode) {
       colFechaAtencion.className = 'col-12 col-md-4';
@@ -2174,7 +2196,7 @@ export async function descargarSoloEpicrisisSppat() {
   const cedula = getVal('cedula');
   const ape = getVal('primer_apellido');
   const nom = getVal('primer_nombre');
-  if (!cedula || !ape || !nom) {
+  if (!cedula && !ape && !nom) {
     return Swal.fire({
       icon: 'warning',
       title: 'Datos del Paciente',
@@ -2188,15 +2210,48 @@ export async function descargarSoloEpicrisisSppat() {
     const datos = recopilarDatosSppat();
     const { blob, fileName, pageCount } = await generarSoloEpicrisisDesdeSppatBlob(datos);
     ocultarLoader();
-    window.guardarPacienteEnCache?.();
+    try {
+      registrarFichaGenerada({
+        modo: 'epicrisis',
+        subtipo: 'sppat_epicrisis',
+        formato: 'pdf',
+        paciente: `${ape} ${nom}`.trim(),
+        primer_apellido: ape,
+        primer_nombre: nom,
+        cedula,
+        establecimiento: datos.establecimiento || 'HOSPITAL GENERAL PORTOVIEJO',
+        institucion: datos.institucionCorta || 'IESS',
+        medico: datos.medicoNombre || '',
+        diagnostico: datos.diagnosticoPrincipal || ''
+      });
+      window.guardarPacienteEnCache?.();
+      if (datos.medicoNombre || datos.medicoCedula) {
+        registrarMedicoAlExportar({
+          nombreCompleto: datos.medicoNombre,
+          primerNombre: datos.primerNombreMed,
+          segundoNombre: datos.segundoNombreMed,
+          primerApellido: datos.primerApellidoMed,
+          segundoApellido: datos.segundoApellidoMed,
+          cedula: datos.medicoCedula,
+          registroMsp: datos.medicoCedula,
+          especialidad: datos.medicoEspecialidad || 'MEDICO',
+          institucion: datos.institucionCorta || 'IESS',
+          establecimiento: datos.establecimiento || 'HOSPITAL GENERAL PORTOVIEJO'
+        });
+      }
+    } catch (_) {}
     if (debeUsarVisorPdf()) {
       abrirVisorPdf(blob, fileName);
     } else {
       const link = document.createElement('a');
       link.href = URL.createObjectURL(blob);
       link.download = fileName;
+      document.body.appendChild(link);
       link.click();
-      setTimeout(() => URL.revokeObjectURL(link.href), 15000);
+      setTimeout(() => {
+        try { document.body.removeChild(link); } catch (_) {}
+        URL.revokeObjectURL(link.href);
+      }, 15000);
       Swal.fire({
         icon: 'success',
         title: 'Epicrisis Generada',
@@ -3451,19 +3506,28 @@ window.copiarDireccionPacienteAFamiliarF008 = () => {
   }
 };
 window.recalcularGlasgowF008 = () => {
-  const oRaw = (document.getElementById('f008_glasgow_o')?.value || '').trim();
-  const vRaw = (document.getElementById('f008_glasgow_v')?.value || '').trim();
-  const mRaw = (document.getElementById('f008_glasgow_m')?.value || '').trim();
+  const clampVal = (id, min, max) => {
+    const el = document.getElementById(id);
+    if (!el) return null;
+    const raw = (el.value || '').trim();
+    if (!raw) return null;
+    const num = parseInt(raw, 10);
+    if (isNaN(num)) { el.value = ''; return null; }
+    const clamped = Math.min(max, Math.max(min, num));
+    if (String(clamped) !== raw) el.value = String(clamped);
+    return clamped;
+  };
+  const o = clampVal('f008_glasgow_o', 1, 4);
+  const v = clampVal('f008_glasgow_v', 1, 5);
+  const m = clampVal('f008_glasgow_m', 1, 6);
   const totEl = document.getElementById('f008_glasgow');
   if (!totEl) return;
-  if (!oRaw && !vRaw && !mRaw) {
+  if (o === null && v === null && m === null) {
     totEl.value = '';
+    totEl.dispatchEvent(new Event('change', { bubbles: true }));
     return;
   }
-  const o = parseInt(oRaw, 10) || 0;
-  const v = parseInt(vRaw, 10) || 0;
-  const m = parseInt(mRaw, 10) || 0;
-  const sum = o + v + m;
+  const sum = (o || 0) + (v || 0) + (m || 0);
   totEl.value = sum > 0 ? String(Math.min(15, sum)) : '';
   totEl.dispatchEvent(new Event('change', { bubbles: true }));
 };

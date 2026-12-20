@@ -88,13 +88,14 @@ function ajustarAltoFila(doc, rowNum, ht) {
 
 function estamparHoja1Form008(doc, d, setCellValue) {
   const horaFmt = (d.horaAtencion || '').slice(0, 5);
-  const seg = up(d.seguroSalud || 'NING');
-  const esIessG = seg.includes('GENERAL') || seg === 'IESS';
-  const esIessC = seg.includes('CAMPESINO');
-  const esIsspol = seg.includes('ISSPOL');
-  const esIssfa = seg.includes('ISSFA');
-  const esPriv = seg.includes('PRIV');
-  const esNing = !esIessG && !esIessC && !esIsspol && !esIssfa && !esPriv;
+  const segRaw = up(d.seguroSalud || '');
+  const instRaw = up(d.institucionCorta || d.institucion || '');
+  const esIessG = segRaw.includes('GENERAL') || segRaw === 'IESS-G' || segRaw === 'IESS' || (!segRaw && instRaw.includes('IESS'));
+  const esIessC = segRaw.includes('CAMPESINO') || segRaw === 'IESS-C';
+  const esIsspol = segRaw.includes('ISSPOL');
+  const esIssfa = segRaw.includes('ISSFA');
+  const esPriv = segRaw.includes('PRIV');
+  const esNing = segRaw.includes('NING') || (!esIessG && !esIessC && !esIsspol && !esIssfa && !esPriv);
 
   // Limpiar marcas residuales de la plantilla base
   ['A13', 'C13', 'E13', 'G13', 'I13', 'K13', 'M13'].forEach(ref => setCellValue(doc, ref, ''));
@@ -141,7 +142,7 @@ function estamparHoja1Form008(doc, d, setCellValue) {
   setCellValue(doc, 'BL14', gp === 'NO' ? 'X' : '');
   setCellValue(doc, 'BA15', gp === 'SI' ? up(d.especGrupoPrioritario) : '');
 
-  setCellValue(doc, 'A16', up(d.lugarNacimiento !== undefined ? d.lugarNacimiento : d.canton));
+  setCellValue(doc, 'A16', up(d.lugarNacimiento || ''));
   setCellValue(doc, 'R16', up(d.nacionalidad));
   setCellValue(doc, 'AH16', up(d.edad));
   const condEdad = up(d.condicionEdad || '');
@@ -188,12 +189,8 @@ function estamparHoja1Form008(doc, d, setCellValue) {
   setCellValue(doc, 'O29', modoLlegada === 'AMBULANCIA' ? 'X' : '');
   setCellValue(doc, 'V29', modoLlegada === 'OTRO' ? 'X' : '');
   const fuente = up(d.fuenteInfoManual || (d.esRepresentante ? (d.acomParentesco || 'FAMILIAR') : (d.nombreCompleto ? 'PACIENTE' : '')));
-  const entrega = up(d.entregaPersona || (modoLlegada === 'AMBULANCIA' ? 'AMBULANCIA 911' : (d.acomNombre || 'PACIENTE')));
-  const telEntrega = d.entregaTelefono || (d.entregaPersona ? '' : (
-    modoLlegada === 'AMBULANCIA'
-      ? (d.acomTelefono || '')
-      : (d.acomNombre ? (d.acomTelefono || '') : (d.telefonoCelular || d.telefono || ''))
-  ));
+  const entrega = up(d.entregaPersona || '');
+  const telEntrega = d.entregaTelefono || '';
   setCellValue(doc, 'X29', fuente);
   setCellValue(doc, 'AK29', entrega);
   setCellValue(doc, 'BC29', telEntrega);
@@ -209,8 +206,8 @@ function estamparHoja1Form008(doc, d, setCellValue) {
 
   // D. Accidente, Violencia, Intoxicación
   if (d.aplicaPuntoD !== false) {
-    const fechaAcc = d.fechaAccidente || d.fechaAtencion || '';
-    const horaAccFmt = (d.horaAccidente || d.horaAtencion || '').slice(0, 5);
+    const fechaAcc = d.fechaAccidente || '';
+    const horaAccFmt = (d.horaAccidente || '').slice(0, 5);
     setCellValue(doc, 'A37', fechaAcc);
     setCellValue(doc, 'H37', horaAccFmt);
     setCellValue(doc, 'O37', up(d.lugarAccidente));
@@ -229,10 +226,10 @@ function estamparHoja1Form008(doc, d, setCellValue) {
     const mapEvtCeldas = {
       ACCIDENTE_TRANSITO: 'G38', CAIDA: 'O38', QUEMADURA: 'W38', MORDEDURA: 'AE38',
       AHOGAMIENTO: 'AM38', CUERPO_EXTRANO: 'AU38', APLASTAMIENTO: 'BD38', OTRO_ACCIDENTE: 'BL38',
-      VIOLENCIA_ARMA_FUEGO: 'G39', VIOLENCIA_ARMA_CORTOPUNZANTE: 'O39', VIOLENCIA_RINA: 'W39',
+      VIOLENCIA_ARMA_FUEGO: 'G39', VIOLENCIA_ARMA_PUNZANTE: 'O39', VIOLENCIA_RINA: 'W39',
       VIOLENCIA_FAMILIAR: 'AE39', VIOLENCIA_FISICA: 'AM39', VIOLENCIA_PSICOLOGICA: 'AU39', VIOLENCIA_SEXUAL: 'BD39',
-      INTOX_ALCOHOLICA: 'G41', INTOX_ALIMENTARIA: 'O41', INTOX_DROGAS: 'W41', INHALACION_GASES: 'AE41',
-      OTRA_INTOX: 'AM41', PICADURA: 'AU41', ENVENENAMIENTO: 'BD41', ANAFILAXIA: 'BL41'
+      INTOXICACION_ALCOHOLICA: 'G41', INTOXICACION_ALIMENTARIA: 'O41', INTOXICACION_DROGAS: 'W41', INHALACION_GASES: 'AE41',
+      OTRA_INTOXICACION: 'AM41', PICADURA: 'AU41', ENVENENAMIENTO: 'BD41', ANAFILAXIA: 'BL41'
     };
     Object.entries(mapEvtCeldas).forEach(([k, ref]) => {
       setCellValue(doc, ref, evtSet.has(k) ? 'X' : '');
@@ -294,13 +291,18 @@ function estamparHoja2Form008(doc, d, setCellValue) {
     setCellValue(doc, 'AF4', up(d.glasgowM));
   } else {
     const gTot = parseInt(d.glasgow, 10);
-    if (!isNaN(gTot) && gTot >= 3 && gTot <= 15) {
-      const gO = gTot === 15 ? '4' : String(Math.min(4, Math.max(1, Math.round(gTot * 4 / 15))));
-      const gV = gTot === 15 ? '5' : String(Math.min(5, Math.max(1, Math.round(gTot * 5 / 15))));
-      const gM = gTot === 15 ? '6' : String(Math.min(6, Math.max(1, Math.round(gTot * 6 / 15))));
-      setCellValue(doc, 'L4', gO);
-      setCellValue(doc, 'V4', gV);
-      setCellValue(doc, 'AF4', gM);
+    if (gTot === 15) {
+      setCellValue(doc, 'L4', '4');
+      setCellValue(doc, 'V4', '5');
+      setCellValue(doc, 'AF4', '6');
+    } else if (gTot === 3) {
+      setCellValue(doc, 'L4', '1');
+      setCellValue(doc, 'V4', '1');
+      setCellValue(doc, 'AF4', '1');
+    } else {
+      setCellValue(doc, 'L4', '');
+      setCellValue(doc, 'V4', '');
+      setCellValue(doc, 'AF4', '');
     }
   }
   const pupDerVal = up(d.pupilaDer || compactarPupilas(d.pupilas));
@@ -373,7 +375,10 @@ function estamparHoja2Form008(doc, d, setCellValue) {
       estImg ? (d.compDetalleExtra ? `IMAGEN: ${estImg}` : `SOLICITUD: ${estImg}`) : ''
     ].filter(Boolean).join(' | ');
     setCellValue(doc, 'A36', detalleTxt);
-    if (detalleTxt.length > 95) ajustarAltoFila(doc, 36, 26);
+    if (detalleTxt.length > 95) {
+      const lineas = Math.ceil(detalleTxt.length / 95);
+      ajustarAltoFila(doc, 36, Math.min(72, 16 + lineas * 10));
+    }
   }
 
   // L & M. Diagnósticos Presuntivos y Definitivos (hasta 3 de cada tipo)
@@ -403,13 +408,14 @@ function estamparHoja2Form008(doc, d, setCellValue) {
   }
 
   // O. Condición al Egreso de Emergencia
-  const egrVital = up(d.egresoVital || 'VIVO');
-  const egrEstado = up(d.egresoEstado || 'ESTABLE');
+  const egrVitalRaw = up(d.egresoVital || 'VIVO');
+  const egrEstadoRaw = up(d.egresoEstado || 'ESTABLE');
+  const esFallecido = egrVitalRaw === 'FALLECIDO' || egrEstadoRaw === 'FALLECIDO';
   const egrDest = up(d.egresoDestino || '');
-  setCellValue(doc, 'I56', egrVital !== 'FALLECIDO' ? 'X' : '');
-  setCellValue(doc, 'R56', (egrEstado !== 'INESTABLE' && egrVital !== 'FALLECIDO') ? 'X' : '');
-  setCellValue(doc, 'AA56', egrEstado === 'INESTABLE' ? 'X' : '');
-  setCellValue(doc, 'AJ56', egrVital === 'FALLECIDO' ? 'X' : '');
+  setCellValue(doc, 'I56', !esFallecido ? 'X' : '');
+  setCellValue(doc, 'R56', (!esFallecido && egrEstadoRaw !== 'INESTABLE') ? 'X' : '');
+  setCellValue(doc, 'AA56', (!esFallecido && egrEstadoRaw === 'INESTABLE') ? 'X' : '');
+  setCellValue(doc, 'AJ56', esFallecido ? 'X' : '');
 
   setCellValue(doc, 'AR56', (egrDest === 'ALTA' || egrDest === 'ALTA DEFINITIVA') ? 'X' : '');
   setCellValue(doc, 'AZ56', (egrDest === 'CONSULTA' || egrDest === 'CONSULTA EXTERNA') ? 'X' : '');

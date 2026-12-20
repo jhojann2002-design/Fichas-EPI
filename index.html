@@ -387,7 +387,7 @@
           <div class="accordion-body">
             <div class="row g-4 align-items-end">
               <div class="col-6 col-md-3">
-                <div class="d-flex justify-content-between align-items-center mb-1 gap-1">
+                <div class="d-flex justify-content-between align-items-center flex-wrap mb-1 gap-1">
                   <label id="lblCedulaCampo" for="cedula" class="mb-0 ocultar-en-f008">Cédula:</label>
                   <select id="f008_tipo_doc" class="form-select form-select-sm save-state mostrar-solo-f008 f008-tipo-doc-inline" aria-label="Tipo de documento">
                     <option value="CC/CI" selected>Cédula:</option>
@@ -502,7 +502,7 @@
                 </select>
               </div>
               
-              <div class="col-12 col-md-12 ocultar-en-epicrisis ocultar-en-f008">
+              <div class="col-12 col-md-12 ocultar-en-epicrisis ocultar-en-008-y-sppat">
                 <label>Dirección Domiciliaria:</label>
                 <input type="text" id="direccion" class="form-control save-state">
               </div>
@@ -517,6 +517,18 @@
               <div class="col-12 col-md-4 mostrar-solo-f008">
                 <label for="f008_referencia_dir">Referencia:</label>
                 <input type="text" id="f008_referencia_dir" class="form-control save-state" placeholder="Ej: FRENTE A LA IGLESIA">
+              </div>
+              <div class="col-12 col-md-4 mostrar-solo-sppat">
+                <label for="sppat_calle_principal">Calle Principal:</label>
+                <input type="text" id="sppat_calle_principal" class="form-control save-state" placeholder="Ej: AV. REALES TAMARINDOS">
+              </div>
+              <div class="col-12 col-md-4 mostrar-solo-sppat">
+                <label for="sppat_calle_secundaria">Calle Secundaria:</label>
+                <input type="text" id="sppat_calle_secundaria" class="form-control save-state" placeholder="Ej: CALLE COSTA DEL SOL">
+              </div>
+              <div class="col-12 col-md-4 mostrar-solo-sppat">
+                <label for="sppat_referencia_dir">Referencia:</label>
+                <input type="text" id="sppat_referencia_dir" class="form-control save-state" placeholder="Ej: FRENTE A LA IGLESIA">
               </div>
 
               <div class="col-6 col-md-3 ocultar-en-epicrisis">
@@ -1735,19 +1747,19 @@
                 <label for="sppat_hora_atencion">Hora Atención:</label>
                 <input type="time" id="sppat_hora_atencion" class="form-control save-state">
               </div>
-              <div class="col-6 col-md-3">
-                <div class="d-flex justify-content-between align-items-center mb-1">
-                  <label for="sppat_fecha_accidente" class="mb-0">Fecha Accidente:</label>
-                  <button type="button" class="btn btn-link p-0 text-decoration-none" style="font-size: 0.74rem;" onclick="window.copiarAtencionAAccidenteSppat?.()">Igual atención</button>
+              <div class="col-6 col-md-2">
+                <div class="d-flex justify-content-between align-items-center mb-1 gap-1">
+                  <label for="sppat_fecha_accidente" class="mb-0">Fecha Acc:</label>
+                  <button type="button" class="btn btn-link p-0 text-decoration-none" style="font-size: 0.7rem;" onclick="window.copiarAtencionAAccidenteSppat?.()">Igual</button>
                 </div>
                 <input type="date" id="sppat_fecha_accidente" class="form-control save-state">
               </div>
               <div class="col-6 col-md-2">
-                <label for="sppat_hora_accidente">Hora Accidente:</label>
+                <label for="sppat_hora_accidente">Hora Acc:</label>
                 <input type="time" id="sppat_hora_accidente" class="form-control save-state">
               </div>
-              <div class="col-6 col-md-3">
-                <label for="sppat_condicion_accidentado">Condición Accidentado:</label>
+              <div class="col-6 col-md-2">
+                <label for="sppat_condicion_accidentado">Condición:</label>
                 <select id="sppat_condicion_accidentado" class="form-select save-state">
                   <option value="CONDUCTOR" selected>Conductor</option>
                   <option value="OCUPANTE">Ocupante / Pasajero</option>

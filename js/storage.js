@@ -37,12 +37,14 @@ export function saveFormData(modoExplicito) {
     const esCampoF008 = el.id?.startsWith('f008_') || el.name?.startsWith('f008_') || Boolean(el.closest('#contenedorF008'));
     const esCampoEpicrisis = el.id?.startsWith('epicrisis_') || el.id?.endsWith('_epicrisis') || el.name?.startsWith('epicrisis_') || Boolean(el.closest('#contenedorEpicrisis'));
     const esCampoExclusivoEpi = el.classList.contains('ocultar-en-sppat') || Boolean(el.closest('.ocultar-en-sppat')) || Boolean(el.closest('#contenedorEpiTb'));
+    const esDirUnica = el.id === 'direccion' || Boolean(el.closest('.ocultar-en-008-y-sppat'));
+    const esSolo008Sppat = Boolean(el.closest('.mostrar-solo-008-y-sppat'));
 
     // Evitar mezclar campos entre formularios
-    if (modo === 'sppat' && (esCampoExclusivoEpi || esCampoEpicrisis || esCampoF008)) return;
-    if (modo === 'f008' && (esCampoExclusivoEpi || esCampoEpicrisis || esCampoSppat)) return;
-    if (modo === 'epicrisis' && (esCampoExclusivoEpi || esCampoSppat || esCampoF008)) return;
-    if (modo === 'epi' && (esCampoSppat || esCampoEpicrisis || esCampoF008)) return;
+    if (modo === 'sppat' && (esCampoExclusivoEpi || esCampoEpicrisis || esCampoF008 || esDirUnica)) return;
+    if (modo === 'f008' && (esCampoExclusivoEpi || esCampoEpicrisis || esCampoSppat || esDirUnica)) return;
+    if (modo === 'epicrisis' && (esCampoExclusivoEpi || esCampoSppat || esCampoF008 || esSolo008Sppat)) return;
+    if (modo === 'epi' && (esCampoSppat || esCampoEpicrisis || esCampoF008 || esSolo008Sppat)) return;
 
     if (el.type === 'checkbox') {
       data[el.id] = el.checked; 
@@ -142,8 +144,8 @@ function resetearCamposBaseEnDOM(modo) {
   const etniaEl = document.getElementById('etnia');
   if (etniaEl) etniaEl.innerHTML = '<option value="" selected disabled>Seleccione...</option>';
 
-  // Si estamos en SPPAT o Epicrisis, no arrastrar médico de EPI
-  if (modo === 'sppat' || modo === 'epicrisis') {
+  // Si estamos en SPPAT, Form. 008 o Epicrisis, no arrastrar médico de EPI
+  if (modo === 'sppat' || modo === 'f008' || modo === 'epicrisis') {
     const medEpi = document.getElementById('medico_tratante');
     if (medEpi) medEpi.value = '';
     const medCargo = document.getElementById('medico_cargo');
@@ -169,10 +171,6 @@ function resetearCamposBaseEnDOM(modo) {
     const sppatHora = document.getElementById('sppat_hora_atencion');
     if (sppatHora && !sppatHora.value) {
       sppatHora.value = new Date().toTimeString().slice(0, 5);
-    }
-    const sppatFechaAcc = document.getElementById('sppat_fecha_accidente');
-    if (sppatFechaAcc && !sppatFechaAcc.value && fAte?.value) {
-      sppatFechaAcc.value = fAte.value;
     }
     const defaultsSppat = {
       sppat_unicodigo: '13D01',
@@ -202,6 +200,8 @@ function resetearCamposBaseEnDOM(modo) {
     }
     const indSppat = document.getElementById('sppat_epi_indicaciones');
     if (indSppat) delete indSppat.dataset.editadoManual;
+    const evolSppat = document.getElementById('sppat_epi_evolucion');
+    if (evolSppat) delete evolSppat.dataset.editadoManual;
     window.alternarQuienFirmaSppat?.('PACIENTE');
     window.alternarReclamacionPuntos3a5Sppat?.(false);
     window.alternarGrupoPrioritario?.('');
@@ -389,11 +389,13 @@ export function loadFormData(modoExplicito = null, desdeCambioModo = false) {
       const esCampoF008 = el.id?.startsWith('f008_') || el.name?.startsWith('f008_') || Boolean(el.closest('#contenedorF008'));
       const esCampoEpicrisis = el.id?.startsWith('epicrisis_') || el.id?.endsWith('_epicrisis') || el.name?.startsWith('epicrisis_') || Boolean(el.closest('#contenedorEpicrisis'));
       const esCampoExclusivoEpi = el.classList.contains('ocultar-en-sppat') || Boolean(el.closest('.ocultar-en-sppat')) || Boolean(el.closest('#contenedorEpiTb'));
+      const esDirUnica = el.id === 'direccion' || Boolean(el.closest('.ocultar-en-008-y-sppat'));
+      const esSolo008Sppat = Boolean(el.closest('.mostrar-solo-008-y-sppat'));
 
-      if (modo === 'sppat' && (esCampoExclusivoEpi || esCampoEpicrisis || esCampoF008)) return;
-      if (modo === 'f008' && (esCampoExclusivoEpi || esCampoEpicrisis || esCampoSppat)) return;
-      if (modo === 'epicrisis' && (esCampoExclusivoEpi || esCampoSppat || esCampoF008)) return;
-      if (modo === 'epi' && (esCampoSppat || esCampoEpicrisis || esCampoF008)) return;
+      if (modo === 'sppat' && (esCampoExclusivoEpi || esCampoEpicrisis || esCampoF008 || esDirUnica)) return;
+      if (modo === 'f008' && (esCampoExclusivoEpi || esCampoEpicrisis || esCampoSppat || esDirUnica)) return;
+      if (modo === 'epicrisis' && (esCampoExclusivoEpi || esCampoSppat || esCampoF008 || esSolo008Sppat)) return;
+      if (modo === 'epi' && (esCampoSppat || esCampoEpicrisis || esCampoF008 || esSolo008Sppat)) return;
 
       if (el.type === 'checkbox') {
         if (data[el.id] !== undefined) el.checked = data[el.id];
@@ -574,7 +576,7 @@ export function loadFormData(modoExplicito = null, desdeCambioModo = false) {
       window.renderizarChipsRx?.();
       const chkEpi = document.getElementById('sppat_incluir_epicrisis');
       if (chkEpi && data.sppat_incluir_epicrisis !== undefined) {
-        window.alternarEpicrisisSppat?.(Boolean(data.sppat_incluir_epicrisis), true);
+        window.alternarEpicrisisSppat?.(Boolean(data.sppat_incluir_epicrisis), false);
       } else {
         window.sincronizarEgresoConEpicrisisSppat?.();
       }
@@ -601,14 +603,10 @@ export function loadFormData(modoExplicito = null, desdeCambioModo = false) {
       if (typeof window.actualizarVisibilidadDiagnosticosSecundarios === 'function') {
         window.actualizarVisibilidadDiagnosticosSecundarios();
       }
-      window.sincronizarNombresUnificadosAlCargar?.();
-    window.sincronizarNombresUnificadosAlCargar?.();
-  window.actualizarBadgeEdad?.();
     }
 
     window.sincronizarNombresUnificadosAlCargar?.();
-    window.sincronizarNombresUnificadosAlCargar?.();
-  window.actualizarBadgeEdad?.();
+    window.actualizarBadgeEdad?.();
 
     if (!desdeCambioModo && typeof window.cambiarModoApp === 'function') {
       window.cambiarModoApp(modo, true);
@@ -688,9 +686,11 @@ export function guardarBorradorLocal() {
   const nombre = `${data.primer_apellido || ''} ${data.primer_nombre || ''}`.trim() || 'Paciente sin nombre';
   const cie10 = modo === 'sppat'
     ? (`[SPPAT] ${data.sppat_diag_principal_cie || ''} ${data.sppat_diag_principal_txt || ''}`.trim() || '[SPPAT] Accidente de Tránsito')
-    : (modo === 'epicrisis'
-        ? (`[006] ${data.epicrisis_cie_principal || ''} ${data.epicrisis_diag_principal || ''}`.trim() || '[006] Epicrisis')
-        : (data.diagnostico_cie10 || 'Sin diagnóstico'));
+    : (modo === 'f008'
+        ? (`[008] ${data.f008_diag_principal_cie || ''} ${data.f008_diag_principal_txt || ''}`.trim() || '[008] Emergencia')
+        : (modo === 'epicrisis'
+            ? (`[006] ${data.epicrisis_cie_principal || ''} ${data.epicrisis_diag_principal || ''}`.trim() || '[006] Epicrisis')
+            : (data.diagnostico_cie10 || 'Sin diagnóstico')));
   const idBorrador = `${modo}_${cedula}_${Date.now()}`;
 
   let borradores = [];

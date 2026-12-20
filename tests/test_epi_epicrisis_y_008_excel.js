@@ -537,6 +537,48 @@ print('F008_EXT_OK')
   assert.strictEqual(check008Ext.trim(), 'F008_EXT_OK');
   console.log('  ✓ PASS: Formulario 008 Excel mapea Admisionista, HC=SI, tipoDoc, teléfonos separados, lugar nacimiento, dirección 3 campos, entrega, perímetro cefálico, Glasgow O/V/M y pupilas independientes');
 
+  // 8. Verificar correcciones de auditoría Excel 008 (claves Punto D, seguro IESS-G, Glasgow=13 sin inventar, FALLECIDO)
+  const d008Aud = {
+    ...d008,
+    seguroSalud: 'IESS-G',
+    eventosPuntoD: ['VIOLENCIA_ARMA_PUNZANTE', 'INTOXICACION_ALCOHOLICA', 'OTRA_INTOXICACION'],
+    fechaAccidente: '',
+    horaAccidente: '',
+    glasgow: '13',
+    glasgowO: '',
+    glasgowV: '',
+    glasgowM: '',
+    egresoVital: 'VIVO',
+    egresoEstado: 'FALLECIDO'
+  };
+  const { blob: f008AudBlob } = await f008ExcelMod.generarExcelSolo008Blob(d008Aud);
+  const tmp008Aud = '/tmp/test_008_aud.xlsx';
+  fs.writeFileSync(tmp008Aud, Buffer.from(await f008AudBlob.arrayBuffer()));
+  const check008Aud = execFileSync('python3', ['-c', `
+import zipfile, xml.etree.ElementTree as ET
+ns = {'s': 'http://schemas.openxmlformats.org/spreadsheetml/2006/main'}
+def get_val(root, ref):
+    for c in root.findall('.//s:c', ns):
+        if c.get('r') == ref:
+            t = c.find('.//s:t', ns)
+            if t is not None: return t.text or ''
+            v = c.find('s:v', ns)
+            if v is not None: return v.text or ''
+    return ''
+
+with zipfile.ZipFile('${tmp008Aud}', 'r') as z:
+    s1 = ET.fromstring(z.read('xl/worksheets/sheet1.xml'))
+    s2 = ET.fromstring(z.read('xl/worksheets/sheet2.xml'))
+    assert get_val(s1, 'A21') == 'X' or get_val(s1, 'G21') == 'X' or get_val(s1, 'H21') == 'X' or get_val(s1, 'BK21') == '', 'IESS-G no debe caer en NING (BK21)'
+    assert get_val(s1, 'O39') == 'X' and get_val(s1, 'G41') == 'X' and get_val(s1, 'AM41') == 'X', 'Claves Punto D corregidas'
+    assert get_val(s1, 'A37') == '' and get_val(s1, 'H37') == '', 'No copiar fecha/hora atencion al accidente vacio'
+    assert get_val(s2, 'L4') == '' and get_val(s2, 'V4') == '' and get_val(s2, 'AF4') == '', 'No inventar subpuntajes Glasgow para 13'
+    assert get_val(s2, 'AJ56') == 'X' and get_val(s2, 'I56') == '' and get_val(s2, 'R56') == '', 'egresoEstado FALLECIDO marca AJ56 sin VIVO/ESTABLE'
+print('F008_AUD_OK')
+`], { cwd: ROOT, encoding: 'utf8' });
+  assert.strictEqual(check008Aud.trim(), 'F008_AUD_OK');
+  console.log('  ✓ PASS: Auditoría Excel 008 verificada (IESS-G, claves Punto D, sin copia fecha/hora accidente, sin Glasgow inventado, FALLECIDO)');
+
   console.log('\n✔ ALL EPI / EPICRISIS / FORM 008 EXCEL INTEGRATION TESTS PASSED!');
 }
 
