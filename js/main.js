@@ -617,13 +617,21 @@ async function aplicarDatosPacienteAutocompletado(datos, origen = 'AS400') {
   if (typeof Swal !== 'undefined') {
     if (medicoAs400NoGuardado) {
       const medEsc = medicoAs400NoGuardado.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+      const targetMedId = modoAppActual === 'epicrisis'
+        ? 'epicrisis_med1_doc'
+        : (modoAppActual === 'f008'
+            ? 'f008_medico_cedula'
+            : (modoAppActual === 'sppat' ? 'sppat_medico_cedula' : 'medico_tratante'));
       Swal.fire({
         icon: 'warning',
-        title: 'Datos del médico incompletos',
-        html: `Los datos de <b>${medEsc}</b> no están completos o el médico aún no está guardado con cédula válida en la nube.<br><br>` +
-              `Como el AS400 suele recortar la cédula y los nombres largos, por favor verifica y <b>completa su cédula de 10 dígitos, nombre completo y especialidad</b>.`,
-        confirmButtonText: 'Entendido',
+        title: 'Corrige los datos del médico',
+        html: `<b>${medEsc}</b> no está guardado con datos completos en la nube.<br><br>` +
+              `El AS400 <b>no da la cédula completa</b> y a veces <b>los nombres se cortan</b>. Por favor verifica y corrige su <b>cédula de 10 dígitos, nombre completo y especialidad</b>.`,
+        confirmButtonText: 'Corregir médico',
         confirmButtonColor: 'var(--apple-blue)'
+      }).then(() => {
+        const elMed = document.getElementById(targetMedId);
+        if (elMed) enfocarElementoSeguro(elMed);
       });
     } else {
       Swal.fire({
