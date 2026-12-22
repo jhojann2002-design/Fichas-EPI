@@ -295,10 +295,13 @@ export function parsearBloquePacienteAS400(textoRaw = '') {
 
   let fechaAtencion = '';
   let horaAtencion = '';
-  const mAt = txt.match(/\bF\s*:\s*(\d{4})[\/\-](\d{2})[\/\-](\d{2})(?:\s+(\d{2}:\d{2}))?/i);
+  const mAt = txt.match(/\bF\s*:\s*(\d{4})[\/\-](\d{2})[\/\-](\d{2})(?:\s+(\d{1,2}:\d{2}))?/i);
   if (mAt) {
     fechaAtencion = `${mAt[1]}-${mAt[2]}-${mAt[3]}`;
-    horaAtencion = mAt[4] || '';
+    if (mAt[4]) {
+      const [hh, mm] = mAt[4].split(':');
+      horaAtencion = `${hh.padStart(2, '0')}:${mm}`;
+    }
   }
 
   let edad = '';
@@ -316,7 +319,7 @@ export function parsearBloquePacienteAS400(textoRaw = '') {
   let medicoCodigoMt = '';
   let medicoCedula = '';
   let medicoNombre = '';
-  const mMed = txt.match(/M[eé]dico\.*\s*:\s*(?:(MT[A-Z0-9]+)\s+)?(?:(\d{6,13})\s+)?([A-ZÁÉÍÓÚÜÑ][A-ZÁÉÍÓÚÜÑ\s.'-]{2,}?)(?=\s+F\s*:|\n|$)/i);
+  const mMed = txt.match(/M[eé]dico\.*\s*:\s*(?:([A-Z]{2,3}\d[A-Z0-9]*)\s+)?(?:(\d{6,13})\s+)?([A-ZÁÉÍÓÚÜÑ][A-ZÁÉÍÓÚÜÑ\s.'-]{2,}?)(?=\s+F\s*:|\n|$)/i);
   if (mMed) {
     medicoCodigoMt = (mMed[1] || '').trim().toUpperCase();
     medicoCedula = (mMed[2] || '').trim();
