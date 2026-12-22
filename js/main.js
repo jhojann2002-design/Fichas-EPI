@@ -1117,8 +1117,10 @@ export function actualizarBadgeEdad() {
     return;
   }
 
-  const nac = parsearFechaISOEstricta(fNacVal);
-  const refDate = fAteVal ? parsearFechaISOEstricta(fAteVal) : new Date();
+  const nacP = parsearFechaISOEstricta(fNacVal);
+  const refP = fAteVal ? parsearFechaISOEstricta(fAteVal) : null;
+  const nac = nacP ? nacP.date : null;
+  const refDate = refP ? refP.date : (fAteVal ? null : new Date());
 
   if (!nac || !refDate || isNaN(nac.getTime()) || isNaN(refDate.getTime()) || nac > refDate) {
     badge.style.display = 'inline-flex';
