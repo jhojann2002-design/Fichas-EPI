@@ -443,7 +443,7 @@ async function aplicarDatosPacienteAutocompletado(datos, origen = 'AS400') {
   if (datos.tipo_empresa_trabajo) setIfVal('tipo_empresa_trabajo', String(datos.tipo_empresa_trabajo).trim().toUpperCase());
   if (datos.ocupacion) setIfVal('ocupacion', String(datos.ocupacion).trim().toUpperCase());
   setIfVal('fecha_nacimiento', fNac);
-  if ((datos.edad || datos.condicionEdad || datos.condicion_edad) && (!fNac || datos.condicionEdad === 'H' || datos.condicion_edad === 'H')) {
+  if (datos.edad || datos.condicionEdad || datos.condicion_edad) {
     const elEdadEp = document.getElementById('edad_epicrisis');
     const elCondEp = document.getElementById('condicion_edad_epicrisis');
     if (elEdadEp && datos.edad) {
