@@ -622,26 +622,31 @@ async function aplicarDatosPacienteAutocompletado(datos, origen = 'AS400') {
         : (modoAppActual === 'f008'
             ? 'f008_medico_cedula'
             : (modoAppActual === 'sppat' ? 'sppat_medico_cedula' : 'medico_tratante'));
-      Swal.fire({
-        icon: 'warning',
-        title: 'Corrige los datos del médico',
-        html: `<b>${medEsc}</b> no está guardado con datos completos en la nube.<br><br>` +
-              `El AS400 <b>no da la cédula completa</b> y a veces <b>los nombres se cortan</b>. Por favor verifica y corrige su <b>cédula de 10 dígitos, nombre completo y especialidad</b>.`,
-        confirmButtonText: 'Corregir médico',
-        confirmButtonColor: 'var(--apple-blue)'
-      }).then(() => {
-        const elMed = document.getElementById(targetMedId);
-        if (elMed) enfocarElementoSeguro(elMed);
-      });
+      setTimeout(() => {
+        Swal.fire({
+          icon: 'warning',
+          title: 'Corrige los datos del médico',
+          html: `<b>${medEsc}</b> no está guardado con datos completos en la nube.<br><br>` +
+                `El AS400 <b>no da la cédula completa</b> y a veces <b>los nombres se cortan</b>. Por favor verifica y corrige su <b>cédula de 10 dígitos, nombre completo y especialidad</b>.`,
+          confirmButtonText: 'Corregir médico',
+          confirmButtonColor: 'var(--apple-blue)',
+          allowOutsideClick: false
+        }).then(() => {
+          const elMed = document.getElementById(targetMedId);
+          if (elMed) enfocarElementoSeguro(elMed);
+        });
+      }, 180);
     } else {
-      Swal.fire({
-        toast: true,
-        position: 'top-end',
-        icon: 'success',
-        title: origen === 'AS400' ? 'Datos importados desde AS400' : 'Paciente autocompletado',
-        showConfirmButton: false,
-        timer: 1900
-      });
+      setTimeout(() => {
+        Swal.fire({
+          toast: true,
+          position: 'top-end',
+          icon: 'success',
+          title: origen === 'AS400' ? 'Datos importados desde AS400' : 'Paciente autocompletado',
+          showConfirmButton: false,
+          timer: 1900
+        });
+      }, 120);
     }
   }
   return true;
