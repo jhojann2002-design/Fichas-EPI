@@ -572,6 +572,10 @@ export function registrarOActualizarMedico(medico, opciones = {}) {
  * Llamar únicamente al exportar (PDF/Excel) un formulario para sumar frecuencia o publicar si cumple validación.
  */
 export function registrarMedicoAlExportar(medico, opts = {}) {
+  const cedulaTrim = String(medico?.cedula || '').replace(/\D/g, '');
+  if (cedulaTrim && !validarCedulaEcuatoriana(cedulaTrim)) {
+    return null;
+  }
   return registrarOActualizarMedico(medico, {
     ...opts,
     incrementarUso: true,

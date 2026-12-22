@@ -533,18 +533,20 @@ async function aplicarDatosPacienteAutocompletado(datos, origen = 'AS400') {
         }) || null;
       } catch (_) {}
 
-      if (!medMatch) {
-        medicoAs400NoGuardado = (datos.medicoNombre || datos.medicoCedula || '').trim().toUpperCase();
-      }
-
       // Priorizar los datos completos guardados en la nube (el AS400 suele recortar cédula a 8 dígitos y nombres largos)
-      const medFull = (medMatch?.nombreCompleto || datos.medicoNombre || '').trim().toUpperCase();
-      const medDoc = (medMatch?.cedula || medMatch?.registroMsp || datos.medicoCedula || '').trim();
-      const medEsp = (medMatch?.especialidad || medMatch?.cargo || '').trim().toUpperCase();
-      const pNom = (medMatch?.primerNombre || datos.medicoPrimerNombre || '').trim().toUpperCase();
-      const sNom = (medMatch?.segundoNombre || datos.medicoSegundoNombre || '').trim().toUpperCase();
-      const pApe = (medMatch?.primerApellido || datos.medicoPrimerApellido || '').trim().toUpperCase();
-      const sApe = (medMatch?.segundoApellido || datos.medicoSegundoApellido || '').trim().toUpperCase();
+      const medMatchValido = (medMatch && validarCedulaEcuatoriana(String(medMatch.cedula || '').replace(/\D/g, ''))) ? medMatch : null;
+      const medFull = (medMatchValido?.nombreCompleto || medMatch?.nombreCompleto || datos.medicoNombre || '').trim().toUpperCase();
+      const medDoc = (medMatchValido?.cedula || medMatchValido?.registroMsp || medMatch?.cedula || datos.medicoCedula || '').trim();
+      const medEsp = (medMatchValido?.especialidad || medMatchValido?.cargo || medMatch?.especialidad || medMatch?.cargo || '').trim().toUpperCase();
+      const pNom = (medMatchValido?.primerNombre || medMatch?.primerNombre || datos.medicoPrimerNombre || '').trim().toUpperCase();
+      const sNom = (medMatchValido?.segundoNombre || medMatch?.segundoNombre || datos.medicoSegundoNombre || '').trim().toUpperCase();
+      const pApe = (medMatchValido?.primerApellido || medMatch?.primerApellido || datos.medicoPrimerApellido || '').trim().toUpperCase();
+      const sApe = (medMatchValido?.segundoApellido || medMatch?.segundoApellido || datos.medicoSegundoApellido || '').trim().toUpperCase();
+
+      const medDocDigits = medDoc.replace(/\D/g, '');
+      if (!medMatchValido || !validarCedulaEcuatoriana(medDocDigits) || !medEsp) {
+        medicoAs400NoGuardado = medFull || medDoc || (datos.medicoNombre || datos.medicoCedula || '').trim().toUpperCase();
+      }
 
       if (modoAppActual === 'epicrisis') {
         if (pNom) setIfVal('epicrisis_med1_primer_nombre', pNom);
@@ -617,9 +619,9 @@ async function aplicarDatosPacienteAutocompletado(datos, origen = 'AS400') {
       const medEsc = medicoAs400NoGuardado.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
       Swal.fire({
         icon: 'warning',
-        title: 'Médico no guardado en la nube',
-        html: `No se encontró a <b>${medEsc}</b> en Médicos Frecuentes.<br><br>` +
-              `Como el AS400 suele recortar la cédula y los nombres largos, por favor verifica y <b>completa sus datos</b> (cédula de 10 dígitos, nombre completo y especialidad).`,
+        title: 'Datos del médico incompletos',
+        html: `Los datos de <b>${medEsc}</b> no están completos o el médico aún no está guardado con cédula válida en la nube.<br><br>` +
+              `Como el AS400 suele recortar la cédula y los nombres largos, por favor verifica y <b>completa su cédula de 10 dígitos, nombre completo y especialidad</b>.`,
         confirmButtonText: 'Entendido',
         confirmButtonColor: 'var(--apple-blue)'
       });
