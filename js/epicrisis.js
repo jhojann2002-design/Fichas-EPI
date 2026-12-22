@@ -2115,7 +2115,7 @@ let cie10Cargando = false;
 export function formatearCie10Codigo(c) {
   if (!c) return '';
   const s = String(c).trim().toUpperCase();
-  if (s.length === 4 && !s.includes('.') && /^[A-Z][0-9]{3}$/.test(s)) {
+  if (s.length >= 4 && !s.includes('.') && /^[A-Z][0-9]{3,}$/.test(s)) {
     return s.slice(0, 3) + '.' + s.slice(3);
   }
   return s;
