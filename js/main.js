@@ -489,6 +489,7 @@ async function aplicarDatosPacienteAutocompletado(datos, origen = 'AS400') {
     setIfVal('direccion', dir);
   }
 
+  let medicoAs400NoGuardado = '';
   if (origen === 'AS400') {
     // Fecha y hora SOLO de atención (nunca fecha/hora de accidente o evento)
     if (datos.fechaAtencion) {
@@ -517,19 +518,33 @@ async function aplicarDatosPacienteAutocompletado(datos, origen = 'AS400') {
         const listaMeds = obtenerMedicos(obtenerEstablecimientoActivo(), { incluirTodos: true }) || [];
         medMatch = listaMeds.find(m => {
           const mCed = String(m.cedula || m.registroMsp || '').replace(/\D/g, '');
-          if (cedDigits && mCed && (mCed === cedDigits || mCed.endsWith(cedDigits) || cedDigits.endsWith(mCed))) return true;
+          if (cedDigits && mCed && (
+            mCed === cedDigits ||
+            mCed.endsWith(cedDigits) ||
+            cedDigits.endsWith(mCed) ||
+            (cedDigits.length >= 6 && mCed.startsWith(cedDigits))
+          )) return true;
           const mNom = normKey(m.nombreCompleto || [m.primerApellido, m.segundoApellido, m.primerNombre, m.segundoNombre].filter(Boolean).join(' '));
-          return Boolean(nomKey && mNom && mNom === nomKey);
+          if (nomKey && mNom) {
+            if (mNom === nomKey) return true;
+            if (nomKey.length >= 10 && mNom.startsWith(nomKey)) return true;
+          }
+          return false;
         }) || null;
       } catch (_) {}
 
-      const medFull = (datos.medicoNombre || medMatch?.nombreCompleto || '').trim().toUpperCase();
-      const medDoc = (medMatch?.cedula || datos.medicoCedula || medMatch?.registroMsp || '').trim();
+      if (!medMatch) {
+        medicoAs400NoGuardado = (datos.medicoNombre || datos.medicoCedula || '').trim().toUpperCase();
+      }
+
+      // Priorizar los datos completos guardados en la nube (el AS400 suele recortar cédula a 8 dígitos y nombres largos)
+      const medFull = (medMatch?.nombreCompleto || datos.medicoNombre || '').trim().toUpperCase();
+      const medDoc = (medMatch?.cedula || medMatch?.registroMsp || datos.medicoCedula || '').trim();
       const medEsp = (medMatch?.especialidad || medMatch?.cargo || '').trim().toUpperCase();
-      const pNom = (datos.medicoPrimerNombre || medMatch?.primerNombre || '').trim().toUpperCase();
-      const sNom = (datos.medicoSegundoNombre || medMatch?.segundoNombre || '').trim().toUpperCase();
-      const pApe = (datos.medicoPrimerApellido || medMatch?.primerApellido || '').trim().toUpperCase();
-      const sApe = (datos.medicoSegundoApellido || medMatch?.segundoApellido || '').trim().toUpperCase();
+      const pNom = (medMatch?.primerNombre || datos.medicoPrimerNombre || '').trim().toUpperCase();
+      const sNom = (medMatch?.segundoNombre || datos.medicoSegundoNombre || '').trim().toUpperCase();
+      const pApe = (medMatch?.primerApellido || datos.medicoPrimerApellido || '').trim().toUpperCase();
+      const sApe = (medMatch?.segundoApellido || datos.medicoSegundoApellido || '').trim().toUpperCase();
 
       if (modoAppActual === 'epicrisis') {
         if (pNom) setIfVal('epicrisis_med1_primer_nombre', pNom);
@@ -598,14 +613,26 @@ async function aplicarDatosPacienteAutocompletado(datos, origen = 'AS400') {
   saveFormData(modoAppActual);
 
   if (typeof Swal !== 'undefined') {
-    Swal.fire({
-      toast: true,
-      position: 'top-end',
-      icon: 'success',
-      title: origen === 'AS400' ? 'Datos importados desde AS400' : 'Paciente autocompletado',
-      showConfirmButton: false,
-      timer: 1900
-    });
+    if (medicoAs400NoGuardado) {
+      const medEsc = medicoAs400NoGuardado.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+      Swal.fire({
+        icon: 'warning',
+        title: 'Médico no guardado en la nube',
+        html: `No se encontró a <b>${medEsc}</b> en Médicos Frecuentes.<br><br>` +
+              `Como el AS400 suele recortar la cédula y los nombres largos, por favor verifica y <b>completa sus datos</b> (cédula de 10 dígitos, nombre completo y especialidad).`,
+        confirmButtonText: 'Entendido',
+        confirmButtonColor: 'var(--apple-blue)'
+      });
+    } else {
+      Swal.fire({
+        toast: true,
+        position: 'top-end',
+        icon: 'success',
+        title: origen === 'AS400' ? 'Datos importados desde AS400' : 'Paciente autocompletado',
+        showConfirmButton: false,
+        timer: 1900
+      });
+    }
   }
   return true;
 }
