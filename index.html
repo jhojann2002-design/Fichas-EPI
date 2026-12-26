@@ -1950,7 +1950,10 @@
 
                 <!-- G. Constantes Vitales -->
                 <div class="p-3 p-md-4 sppat-subcard mb-4">
-                  <small class="fw-bold text-primary d-block mb-3" style="font-size: 0.85rem;">G. Constantes Vitales</small>
+                  <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+                    <small class="fw-bold text-primary mb-0" style="font-size: 0.85rem;">G. Constantes Vitales</small>
+                    <button type="button" class="btn btn-sm btn-outline-primary py-0 px-2" style="font-size: 0.72rem; border-radius: 999px; white-space: nowrap;" onclick="window.abrirModalPegarSignosAS400?.('sppat')" title="Pegar signos vitales copiados del AS400">Pegar AS400</button>
+                  </div>
                   <div class="row g-3 mb-3">
                     <div class="col-6 col-md-2">
                       <label>P. Arterial:</label>
@@ -2485,20 +2488,24 @@
                   <!-- H & I/J. Estadía, Reposo y Médico de Epicrisis -->
                   <div class="p-3 p-md-4 sppat-subcard">
                     <div class="row g-3 mb-4 align-items-end">
-                      <div class="col-6 col-md-3">
+                      <div class="col-6 col-md-2">
                         <label for="sppat_epi_cond_vital">Condición Vital:</label>
                         <select id="sppat_epi_cond_vital" class="form-select save-state">
                           <option value="VIVO" selected>Vivo</option>
                           <option value="FALLECIDO">Fallecido</option>
                         </select>
                       </div>
-                      <div class="col-6 col-md-3">
+                      <div class="col-6 col-md-2">
                         <label for="sppat_epi_dias_estada">Días Estada:</label>
                         <input type="number" id="sppat_epi_dias_estada" class="form-control save-state text-center" min="0" placeholder="0">
                       </div>
-                      <div class="col-6 col-md-3">
+                      <div class="col-6 col-md-2">
                         <label for="sppat_epi_dias_reposo">Días Reposo:</label>
                         <input type="number" id="sppat_epi_dias_reposo" class="form-control save-state text-center" min="0" placeholder="0">
+                      </div>
+                      <div class="col-6 col-md-3">
+                        <label for="sppat_epi_fecha">Fecha Epicrisis:</label>
+                        <input type="date" id="sppat_epi_fecha" class="form-control save-state">
                       </div>
                       <div class="col-6 col-md-3">
                         <label for="sppat_epi_hora">Hora Egreso:</label>
@@ -2817,7 +2824,10 @@
 
                 <!-- G. Constantes Vitales -->
                 <div class="p-3 p-md-4 f008-subcard mb-4">
-                  <small class="fw-bold text-primary d-block mb-3" style="font-size: 0.85rem;">G. Constantes Vitales</small>
+                  <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+                    <small class="fw-bold text-primary mb-0" style="font-size: 0.85rem;">G. Constantes Vitales</small>
+                    <button type="button" class="btn btn-sm btn-outline-primary py-0 px-2" style="font-size: 0.72rem; border-radius: 999px; white-space: nowrap;" onclick="window.abrirModalPegarSignosAS400?.('f008')" title="Pegar signos vitales copiados del AS400">Pegar AS400</button>
+                  </div>
                   <div class="row g-3 mb-3">
                     <div class="col-6 col-md-2"><label>P. Arterial:</label><input type="text" id="f008_pa" class="form-control save-state" placeholder="120/80"></div>
                     <div class="col-6 col-md-2"><label>Pulso:</label><input type="text" id="f008_pulso" class="form-control save-state numeric-input" placeholder="75"></div>
@@ -3595,7 +3605,7 @@
 <!-- pdf-lib local para 100% offline -->
 <script src="./vendor/pdf-lib.min.js" defer></script>
 <!-- Tu lógica separada -->
-<script type="module" src="./js/main.js?v=6.6"></script>
+<script type="module" src="./js/main.js?v=6.7"></script>
 <!-- NAVIDAD DICIEMBRE: QUITAR ESTA LÍNEA EN ENERO -->
 <script type="module" src="./navidad/navidad.js?v=1.0"></script>
 </body>

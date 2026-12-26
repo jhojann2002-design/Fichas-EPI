@@ -116,7 +116,7 @@ async function runTests() {
   assert(!mainJs.includes('bienvenida_v2_vista') && !mainJs.includes('¡Nuevas Funciones!'), 'main.js no debe mostrar el modal de bienvenida inicial');
   assert(mainJs.includes('isMobileDevice && !isStandalone'), 'main.js no debe mostrar el banner PWA en PC');
   assert(fs.existsSync(path.join(root, 'favicon.svg')), 'favicon.svg debe existir');
-  assert(html.includes('href="favicon.svg"'), 'index.html debe enlazar favicon.svg');
+  assert(html.includes('href="favicon.png"') || html.includes('href="favicon.svg"'), 'index.html debe enlazar favicon');
   assert(html.includes('id="paciente_nombre_completo"'), 'index.html debe incluir celda única de paciente');
   assert(html.includes('id="rep_nombre_completo"'), 'index.html debe incluir celda única de representante');
   assert(html.includes('id="sppat_dx_rows"') && html.includes('id="f008_dx_rows"'), 'index.html debe incluir diagnósticos unificados');

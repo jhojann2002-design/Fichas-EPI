@@ -2,7 +2,7 @@
 import { dbSintomas, dbVacunas } from './constants.js';
 import { initTheme, enfocarElementoSeguro, mostrarLoader, ocultarLoader, abrirVisorPdf, debeUsarVisorPdf } from './ui.js';
 import { setupAutoSave, saveFormData, loadFormData, desbloquearInicializacion } from './storage.js';
-import { obtenerFechaLocalISO, dividirNombreEnCuatro, parsearBloquePacienteAS400, parsearFechaISOEstricta } from './epiUtils.js';
+import { obtenerFechaLocalISO, dividirNombreEnCuatro, parsearBloquePacienteAS400, parsearSignosVitalesAS400, parsearFechaISOEstricta } from './epiUtils.js';
 import { initData, initApiListeners } from './api.js';
 import { 
   toggleElementos, toggleExposicion, validarProcedenciaAgua, 
@@ -3197,6 +3197,14 @@ export function alternarEpicrisisSppat(activo, manual = false) {
   const btnHeader = document.getElementById('btnAccordionSppatEpicrisis');
   const on = Boolean(activo);
 
+  if (on) {
+    const fEpiEl = document.getElementById('sppat_epi_fecha');
+    const fAteVal = document.getElementById('fecha_atencion')?.value || '';
+    if (fEpiEl && !fEpiEl.value && fAteVal) {
+      fEpiEl.value = fAteVal;
+    }
+  }
+
   if (chk) {
     chk.checked = on;
     if (manual) chk.dataset.editadoManual = '1';
@@ -3657,6 +3665,67 @@ window.agregarFilaDxUnificada = agregarFilaDxUnificada;
 window.eliminarFilaDx008 = eliminarFilaDx008;
 window.copiarPresuntivosADefinitivos = copiarPresuntivosADefinitivos;
 window.abrirModalPegarAs400Paciente = abrirModalPegarAs400Paciente;
+window.abrirModalPegarSignosAS400 = async function abrirModalPegarSignosAS400(modo = 'f008') {
+  if (typeof Swal === 'undefined') return;
+  const pref = modo === 'sppat' ? 'sppat' : 'f008';
+  const { value: texto } = await Swal.fire({
+    title: 'Pegar signos vitales AS400',
+    input: 'textarea',
+    inputPlaceholder: 'Pega aquí los signos vitales copiados del AS400 (001 Temperatura, 002 Tensión Arterial, 003 Pulso, 004 Frecuencia respiratoria, 005 Peso, 013 Saturacion Oxigeno)...',
+    inputAttributes: { rows: 6, style: 'font-family: monospace; font-size: 0.78rem;' },
+    showCancelButton: true,
+    confirmButtonText: 'Rellenar signos',
+    cancelButtonText: 'Cancelar',
+    confirmButtonColor: 'var(--apple-blue)',
+    didOpen: () => {
+      setTimeout(() => Swal.getInput()?.focus(), 120);
+    }
+  });
+  if (!texto) return;
+  const sv = parsearSignosVitalesAS400(texto);
+  if (!sv) {
+    Swal.fire({
+      icon: 'warning',
+      title: 'Formato no reconocido',
+      text: 'No se detectaron signos vitales válidos (PA, Pulso, FR, Peso, Talla, SpO2 o Temperatura).',
+      confirmButtonColor: 'var(--apple-blue)'
+    });
+    return;
+  }
+  const setCampo = (suffix, val) => {
+    if (!val) return false;
+    const el = document.getElementById(`${pref}_${suffix}`);
+    if (!el) return false;
+    el.value = val;
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+    return true;
+  };
+  const llenados = [];
+  if (setCampo('pa', sv.pa)) llenados.push(`PA: ${sv.pa}`);
+  if (setCampo('pulso', sv.pulso)) llenados.push(`Pulso: ${sv.pulso}`);
+  if (setCampo('fr', sv.fr)) llenados.push(`FR: ${sv.fr}`);
+  if (setCampo('spo2', sv.spo2)) llenados.push(`SpO2: ${sv.spo2}%`);
+  if (setCampo('peso', sv.peso)) llenados.push(`Peso: ${sv.peso} kg`);
+  if (setCampo('talla', sv.talla)) llenados.push(`Talla: ${sv.talla} cm`);
+  if (sv.temperatura && !document.getElementById(`${pref}_temp`)) {
+    llenados.push(`Temp leída: ${sv.temperatura} °C (sin casilla en este formulario)`);
+  } else if (setCampo('temp', sv.temperatura)) {
+    llenados.push(`Temp: ${sv.temperatura} °C`);
+  }
+  saveFormData(pref);
+  setTimeout(() => {
+    Swal.fire({
+      toast: true,
+      position: 'top-end',
+      icon: 'success',
+      title: llenados.length > 0 ? 'Signos vitales importados' : 'Sin campos coincidentes',
+      text: llenados.join(' · '),
+      showConfirmButton: false,
+      timer: 2600
+    });
+  }, 140);
+};
 window.aplicarDatosPacienteAutocompletado = aplicarDatosPacienteAutocompletado;
 window.previsualizarPdfActual = function previsualizarPdfActual() {
   const modo = window.modoAppActual || 'epi';

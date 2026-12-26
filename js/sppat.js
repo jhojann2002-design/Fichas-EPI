@@ -1520,6 +1520,7 @@ export function recopilarDatosSppat() {
     epiCondVital: up(getVal('sppat_epi_cond_vital')),
     epiDiasEstada: up(getVal('sppat_epi_dias_estada')),
     epiDiasReposo: up(getVal('sppat_epi_dias_reposo')),
+    epiFecha: getVal('sppat_epi_fecha'),
     epiHora: getVal('sppat_epi_hora'),
     epiMed1PrimerNombre: up(getVal('sppat_epi_med1_primer_nombre')),
     epiMed1SegundoNombre: up(getVal('sppat_epi_med1_segundo_nombre')),
@@ -2349,7 +2350,7 @@ export function construirDatosEpicrisisDesdeSppat(d) {
 
   const epiMed1Doc = up(d.epiMed1Doc || '');
   const epiMed1Esp = up(d.epiMed1Esp || (epiMed1Nombre || epiMed1Doc ? 'MEDICO TRATANTE' : ''));
-  const respFecha = d.fechaAtencion || '';
+  const respFecha = d.epiFecha || d.fechaAtencion || '';
   const respHora = (d.epiHora || d.epicrisisHora || '').slice(0, 5);
   const condVitalEpi = up(d.epiCondVital || '');
 

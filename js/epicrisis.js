@@ -1436,7 +1436,23 @@ export async function generarEpicrisisPdfDoc(d) {
     try {
       const field = form.getTextField(name);
       if (!field) return;
-      const strVal = String(val ?? '').replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+      const limpiarParaWinAnsi = (texto) => String(texto ?? '')
+        .replace(/\r\n/g, '\n')
+        .replace(/\r/g, '\n')
+        .replace(/\u00D7/g, 'X')
+        .replace(/[\u039C\u03BC\u00B5]/g, 'U')
+        .replace(/\u00B2/g, '2')
+        .replace(/\u00B3/g, '3')
+        .replace(/\u2264/g, '<=')
+        .replace(/\u2265/g, '>=')
+        .replace(/\u2192/g, '->')
+        .replace(/[\u2013\u2014]/g, '-')
+        .replace(/[\u201C\u201D]/g, '"')
+        .replace(/[\u2018\u2019]/g, "'")
+        .replace(/\u2022/g, '-')
+        .replace(/\u2026/g, '...')
+        .replace(/[^\x0A\x20-\x7E\xA0-\xFF]/g, '');
+      const strVal = limpiarParaWinAnsi(val);
       if (typeof field.disableCombing === 'function') field.disableCombing();
       if (field.acroField?.dict) {
         field.acroField.dict.delete(PDFName.of('MaxLen'));

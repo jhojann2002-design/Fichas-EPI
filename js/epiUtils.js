@@ -600,3 +600,88 @@ export function prepararContextoEpiGeneral(datosObj) {
     totalSintomaticos
   };
 }
+
+/**
+ * Extrae signos vitales copiados desde AS400 (soporta códigos 001..013 y nombres con mojibake).
+ */
+export function parsearSignosVitalesAS400(textoRaw = '') {
+  const txt = String(textoRaw || '')
+    .replace(/Â°/g, '°')
+    .replace(/Ã³/g, 'ó').replace(/Ã¡/g, 'á').replace(/Ã©/g, 'é').replace(/Ã­/g, 'í').replace(/Ãº/g, 'ú')
+    .replace(/Ã“/g, 'Ó').replace(/Ã\u0081/g, 'Á').replace(/Ã‰/g, 'É').replace(/Ã\u008d/g, 'Í').replace(/Ãš/g, 'Ú')
+    .replace(/[\u00A0\t]+/g, ' ')
+    .replace(/\r\n/g, '\n')
+    .replace(/\r/g, '\n');
+
+  if (!txt.trim()) return null;
+
+  const res = {
+    temperatura: '',
+    pa: '',
+    pulso: '',
+    fr: '',
+    peso: '',
+    talla: '',
+    spo2: ''
+  };
+
+  for (const lineaRaw of txt.split('\n')) {
+    const linea = lineaRaw.trim();
+    if (!linea) continue;
+    const norm = linea.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
+    // Ignorar cambio de peso (010)
+    if (/^010\b/.test(norm) || norm.includes('CAMBIO DE PESO')) continue;
+
+    // Presión / Tensión Arterial (ej. 132/92)
+    if (/^002\b/.test(norm) || norm.includes('TENSION ARTERIAL') || norm.includes('PRESION ARTERIAL') || /\(TA\)/.test(norm) || /\bPA\b/.test(norm)) {
+      const m = linea.match(/(\d{2,3}\s*\/\s*\d{2,3})/);
+      if (m) res.pa = m[1].replace(/\s+/g, '');
+      continue;
+    }
+
+    // Temperatura (ej. 36.5 o 38.40)
+    if (/^001\b/.test(norm) || norm.includes('TEMPERATURA')) {
+      const m = linea.match(/(\d{2}(?:[.,]\d{1,2})?)\s*(?:°\s*C|\bC\b|$)/i) || linea.match(/(\d{2}(?:[.,]\d{1,2})?)/);
+      if (m) res.temperatura = m[1].replace(',', '.');
+      continue;
+    }
+
+    // Pulso / FC
+    if (/^003\b/.test(norm) || norm.includes('PULSO') || norm.includes('FRECUENCIA CARDIACA') || /\(FC\)/.test(norm)) {
+      const m = linea.replace(/^003\b/, '').match(/(\d{2,3})/);
+      if (m) res.pulso = m[1];
+      continue;
+    }
+
+    // Frecuencia respiratoria
+    if (/^004\b/.test(norm) || norm.includes('FRECUENCIA RESPIRATORIA') || /\bFR\b/.test(norm)) {
+      const m = linea.replace(/^004\b/, '').match(/(\d{1,2})/);
+      if (m) res.fr = m[1];
+      continue;
+    }
+
+    // Peso
+    if (/^005\b/.test(norm) || (norm.includes('PESO') && !norm.includes('CAMBIO'))) {
+      const m = linea.replace(/^005\b/, '').match(/(\d{1,3}(?:[.,]\d{1,2})?)/);
+      if (m) res.peso = m[1].replace(',', '.');
+      continue;
+    }
+
+    // Talla / Estatura
+    if (/^006\b/.test(norm) || norm.includes('TALLA') || norm.includes('ESTATURA')) {
+      const m = linea.replace(/^006\b/, '').match(/(\d{1,3}(?:[.,]\d{1,2})?)/);
+      if (m) res.talla = m[1].replace(',', '.');
+      continue;
+    }
+
+    // Saturación Oxígeno / SpO2
+    if (/^013\b/.test(norm) || norm.includes('SATURACION') || norm.includes('SPO2') || norm.includes('SAT O2') || norm.includes('OXIMETRIA')) {
+      const m = linea.replace(/^013\b/, '').match(/(\d{2,3})/);
+      if (m) res.spo2 = m[1];
+      continue;
+    }
+  }
+
+  const hayAlgo = Object.values(res).some(Boolean);
+  return hayAlgo ? res : null;
+}
