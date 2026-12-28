@@ -31,7 +31,7 @@ import { compilarPdfDerivacion } from './derivacionPdf.js';
 import { asegurarPdfLib } from './epicrisis.js';
 import { mostrarLoader, ocultarLoader, abrirVisorPdf, debeUsarVisorPdf } from './ui.js';
 import { registrarFichaGenerada } from './counter.js';
-import { saveFormData, loadFormData } from './storage.js';
+import { saveFormData, loadFormData, resetearCamposBaseEnDOM } from './storage.js';
 import { escapeHtml } from './epiUtils.js';
 
 const STORAGE_FORM_KEY = 'derivacionFormData';
@@ -2250,6 +2250,8 @@ export async function limpiarTodoDerivacion() {
   }
 
   localStorage.removeItem(STORAGE_FORM_KEY);
+  localStorage.removeItem('epicrisisFormData');
+  try { resetearCamposBaseEnDOM('epicrisis'); } catch (_) {}
   await Promise.all([
     'slot_cedulas', 'slot_grupal', 'slot_ssc', 'slot_calificacionIess',
     'slot_referencia053', 'slot_epicrisis', 'slot_rx', 'slot_ekg', 'slot_imagen', 'estado_archivos'
@@ -2287,6 +2289,8 @@ export async function limpiarTodoDerivacion() {
     if (!CAMPOS_FIJOS_SERVICIO.includes(id)) setVal(id, '');
   });
   restaurarCamposTexto();
+  const rEpi = document.getElementById('drvResumenEpicrisis');
+  if (rEpi) rEpi.innerHTML = '';
   const r053 = document.getElementById('drvResumen053');
   if (r053) r053.innerHTML = '';
   const rIess = document.getElementById('drvResumenIess');

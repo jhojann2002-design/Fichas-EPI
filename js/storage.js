@@ -114,7 +114,7 @@ export function establecerPredeterminadosHospitalEpicrisis() {
   }
 }
 
-function resetearCamposBaseEnDOM(modo) {
+export function resetearCamposBaseEnDOM(modo) {
   const form = document.getElementById('epiForm');
   if (form) {
     form.reset();

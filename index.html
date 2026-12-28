@@ -3819,17 +3819,19 @@
 
       <!-- MODO INDIVIDUAL -->
       <div id="drvPanelCedulasIndiv">
-        <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
-          <small class="text-muted fw-semibold">Personas en la hoja A4:</small>
-          <div class="btn-group btn-group-sm" role="group">
-            <button type="button" id="btnDrvFilas1" class="btn btn-outline-secondary active" onclick="window.setFilasCedulasCount(1)">Adulto (1)</button>
-            <button type="button" id="btnDrvFilas2" class="btn btn-outline-secondary" onclick="window.setFilasCedulasCount(2)">Hijo + Afiliado (2)</button>
-            <button type="button" id="btnDrvFilas3" class="btn btn-outline-secondary" onclick="window.setFilasCedulasCount(3)">Padres + Hijo (3)</button>
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3 p-2 rounded-3" style="background: var(--apple-subcard-bg); border: 1px solid var(--apple-border);">
+          <div class="d-flex flex-wrap align-items-center gap-2">
+            <span class="drv-field-lbl mb-0 px-1">Personas en la hoja A4</span>
+            <div class="drv-segmented" role="group" aria-label="Personas en la hoja A4">
+              <button type="button" id="btnDrvFilas1" class="drv-seg-btn active" onclick="window.setFilasCedulasCount(1)">Adulto (1)</button>
+              <button type="button" id="btnDrvFilas2" class="drv-seg-btn" onclick="window.setFilasCedulasCount(2)">Hijo + Afiliado (2)</button>
+              <button type="button" id="btnDrvFilas3" class="drv-seg-btn" onclick="window.setFilasCedulasCount(3)">Padres + Hijo (3)</button>
+            </div>
           </div>
-          <div class="form-check ms-md-auto mb-0">
-            <input class="form-check-input" type="checkbox" id="drv_etiquetas_cedulas">
-            <label class="form-check-label small" for="drv_etiquetas_cedulas">Mostrar etiquetas en hoja A4</label>
-          </div>
+          <label for="drv_etiquetas_cedulas" class="d-inline-flex align-items-center gap-2 mb-0 px-1 small fw-semibold" style="cursor: pointer;">
+            <input class="drv-mini-check" type="checkbox" id="drv_etiquetas_cedulas">
+            <span>Mostrar etiquetas en hoja A4</span>
+          </label>
         </div>
         <div id="drvCedulasIndivGrid"></div>
       </div>
@@ -3854,7 +3856,7 @@
             </div>
           </div>
           <div class="d-flex justify-content-end mb-2">
-            <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3" onclick="window.invertirOrdenReversosGrupales()">⇄ Invertir orden de reversos</button>
+            <button type="button" class="drv-btn-subtle py-1 px-3" onclick="window.invertirOrdenReversosGrupales()">⇄ Invertir orden de reversos</button>
           </div>
           <div id="drvCedulasGrupalPreview"></div>
         </div>
@@ -4399,7 +4401,7 @@
 <!-- pdf-lib local para 100% offline -->
 <script src="./vendor/pdf-lib.min.js" defer></script>
 <!-- Tu lógica separada -->
-<script type="module" src="./js/main.js?v=7.1"></script>
+<script type="module" src="./js/main.js?v=7.2"></script>
 <!-- NAVIDAD DICIEMBRE: QUITAR ESTA LÍNEA EN ENERO -->
 <script type="module" src="./navidad/navidad.js?v=1.0"></script>
 </body>

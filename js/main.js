@@ -549,7 +549,7 @@ async function aplicarDatosPacienteAutocompletado(datos, origen = 'AS400') {
         medicoAs400NoGuardado = medFull || medDoc || (datos.medicoNombre || datos.medicoCedula || '').trim().toUpperCase();
       }
 
-      if (modoAppActual === 'epicrisis') {
+      if (modoAppActual === 'epicrisis' || modoAppActual === 'derivacion') {
         if (pNom) setIfVal('epicrisis_med1_primer_nombre', pNom);
         if (document.getElementById('epicrisis_med1_segundo_nombre')) {
           document.getElementById('epicrisis_med1_segundo_nombre').value = sNom;
@@ -613,12 +613,12 @@ async function aplicarDatosPacienteAutocompletado(datos, origen = 'AS400') {
     }
   }
   actualizarBadgeEdad();
-  saveFormData(modoAppActual);
+  saveFormData(modoAppActual === 'derivacion' ? 'epicrisis' : modoAppActual);
 
   if (typeof Swal !== 'undefined') {
     if (medicoAs400NoGuardado) {
       const medEsc = medicoAs400NoGuardado.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-      const targetMedId = modoAppActual === 'epicrisis'
+      const targetMedId = (modoAppActual === 'epicrisis' || modoAppActual === 'derivacion')
         ? 'epicrisis_med1_doc'
         : (modoAppActual === 'f008'
             ? 'f008_medico_cedula'
