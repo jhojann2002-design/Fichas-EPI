@@ -36,7 +36,7 @@
         document.documentElement.setAttribute('data-bs-theme', 'dark');
       }
       var modoInit = localStorage.getItem('modoAppActual');
-      if (modoInit !== 'epi' && modoInit !== 'sppat' && modoInit !== 'f008' && modoInit !== 'epicrisis') {
+      if (modoInit !== 'epi' && modoInit !== 'sppat' && modoInit !== 'f008' && modoInit !== 'epicrisis' && modoInit !== 'derivacion') {
         modoInit = 'epi';
       }
       window.__modoInicial = modoInit;
@@ -118,6 +118,18 @@
             <div>
               <div class="fw-bold" style="font-size: 0.95rem;">Epicrisis (Form. 006)</div>
               <small class="text-muted" style="font-size: 0.78rem;">Resumen de Alta y Egreso Hospitalario</small>
+            </div>
+          </a>
+        </li>
+        <li><hr class="dropdown-divider my-1 opacity-25"></li>
+        <li>
+          <a class="dropdown-item d-flex align-items-center gap-3 py-2 px-3 rounded-3" id="optSwitchDerivacion" href="javascript:void(0)" onclick="window.cambiarFormularioDirecto('derivacion')">
+            <div class="icon-wrap-switch p-2 rounded-circle" style="color: #0891b2; background: rgba(8, 145, 178, 0.14);">
+              <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2 11 13"></path><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>
+            </div>
+            <div>
+              <div class="fw-bold" style="font-size: 0.95rem;">Derivación</div>
+              <small class="text-muted" style="font-size: 0.78rem;">053, Calificación IESS, Cédulas A4 y Correo</small>
             </div>
           </a>
         </li>
@@ -313,6 +325,18 @@
           <div>
             <div class="fw-bold" style="font-size: 0.95rem;">Epicrisis (Form. 006)</div>
             <small class="text-muted" style="font-size: 0.78rem;">Resumen de Alta y Egreso Hospitalario</small>
+          </div>
+        </a>
+      </li>
+      <li><hr class="dropdown-divider my-1 opacity-25"></li>
+      <li>
+        <a class="dropdown-item d-flex align-items-center gap-3 py-2 px-3 rounded-3" id="optSwitchDerivacionMobile" href="javascript:void(0)" onclick="window.cambiarFormularioDirecto('derivacion')">
+          <div class="icon-wrap-switch p-2 rounded-circle" style="color: #0891b2; background: rgba(8, 145, 178, 0.14);">
+            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2 11 13"></path><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>
+          </div>
+          <div>
+            <div class="fw-bold" style="font-size: 0.95rem;">Derivación</div>
+            <small class="text-muted" style="font-size: 0.78rem;">053, Calificación IESS, Cédulas A4 y Correo</small>
           </div>
         </a>
       </li>
@@ -1762,7 +1786,7 @@
                 <label for="sppat_hora_accidente">Hora Acc:</label>
                 <input type="time" id="sppat_hora_accidente" class="form-control save-state">
               </div>
-              <div class="col-6 col-md-2">
+              <div class="col-12 col-md-4">
                 <label for="sppat_condicion_accidentado">Condición:</label>
                 <select id="sppat_condicion_accidentado" class="form-select save-state">
                   <option value="CONDUCTOR" selected>Conductor</option>
@@ -1770,29 +1794,21 @@
                   <option value="PEATON">Peatón / Atropellado</option>
                 </select>
               </div>
-              <div class="col-12 col-md-2">
-                <label for="sppat_modo_llegada">Modo Llegada:</label>
-                <select id="sppat_modo_llegada" class="form-select save-state">
-                  <option value="OTRO" selected>Particular</option>
-                  <option value="AMBULANCIA">Ambulancia</option>
-                  <option value="AMBULATORIO">Ambulatorio</option>
-                </select>
-              </div>
             </div>
-            <div class="row g-3 align-items-end">
+            <div class="row g-3 align-items-end mb-3">
               <div class="col-12 col-md-4">
                 <label for="sppat_lugar_evento">Lugar del Evento:</label>
                 <input type="text" id="sppat_lugar_evento" class="form-control save-state" placeholder="Ej: VIA PUBLICA / DOMICILIO">
               </div>
-              <div class="col-12 col-md-4">
+              <div class="col-12 col-md-3">
                 <label for="sppat_dir_evento">Dirección del Evento:</label>
                 <input type="text" id="sppat_dir_evento" class="form-control save-state" placeholder="Ej: CALLE CORALES Y CALLE MARIN">
               </div>
               <div class="col-6 col-md-2">
-                <label for="sppat_barrio">Barrio o Sector:</label>
+                <label for="sppat_barrio">Barrio (Residencia):</label>
                 <input type="text" id="sppat_barrio" class="form-control save-state" placeholder="Ej: LA SEQUITA">
               </div>
-              <div class="col-6 col-md-2">
+              <div class="col-6 col-md-3">
                 <label for="sppat_seguro">Seguro de Salud:</label>
                 <select id="sppat_seguro" class="form-select save-state">
                   <option value="" selected>Automático</option>
@@ -1803,6 +1819,28 @@
                   <option value="PRIV">Privado</option>
                   <option value="NINGUNO">Ninguno</option>
                 </select>
+              </div>
+            </div>
+            <div class="row g-3 align-items-end">
+              <div class="col-12 d-flex justify-content-between align-items-center mb-n2">
+                <small class="fw-semibold text-muted" style="font-size: 0.78rem;">Ubicación del Accidente (Reclamación SPPAT 2.2)</small>
+                <button type="button" class="btn btn-link p-0 text-decoration-none" style="font-size: 0.74rem;" onclick="window.copiarResidenciaAEventoSppat?.()">Igual a residencia</button>
+              </div>
+              <div class="col-6 col-md-3">
+                <label for="sppat_prov_evento">Provincia Acc.:</label>
+                <input type="text" id="sppat_prov_evento" class="form-control save-state" placeholder="Ej: MANABI">
+              </div>
+              <div class="col-6 col-md-3">
+                <label for="sppat_canton_evento">Cantón Acc.:</label>
+                <input type="text" id="sppat_canton_evento" class="form-control save-state" placeholder="Ej: PORTOVIEJO">
+              </div>
+              <div class="col-6 col-md-3">
+                <label for="sppat_parroquia_evento">Parroquia Acc.:</label>
+                <input type="text" id="sppat_parroquia_evento" class="form-control save-state" placeholder="Ej: 12 DE MARZO">
+              </div>
+              <div class="col-6 col-md-3">
+                <label for="sppat_barrio_evento">Barrio / Sector Acc.:</label>
+                <input type="text" id="sppat_barrio_evento" class="form-control save-state" placeholder="Ej: LA SEQUITA">
               </div>
             </div>
           </div>
@@ -1912,7 +1950,7 @@
             <div id="collapseSppat008" class="accordion-collapse collapse show" data-bs-parent="#accordionSppat">
               <div class="accordion-body">
                 <!-- Ingreso y Evento 008 B/C/D -->
-                <div class="row g-3 align-items-end mb-4">
+                <div class="row g-3 align-items-end mb-3">
                   <div class="col-6 col-md-3">
                     <label for="sppat_condicion_llegada">Condición de Llegada:</label>
                     <select id="sppat_condicion_llegada" class="form-select save-state">
@@ -1921,9 +1959,31 @@
                       <option value="FALLECIDO">Fallecido</option>
                     </select>
                   </div>
-                  <div class="col-12 col-md-5">
+                  <div class="col-6 col-md-3">
+                    <label for="sppat_modo_llegada">Forma de Llegada (008):</label>
+                    <select id="sppat_modo_llegada" class="form-select save-state">
+                      <option value="AMBULATORIO">Ambulatorio</option>
+                      <option value="AMBULANCIA">Ambulancia</option>
+                      <option value="OTRO" selected>Otro Transporte / Particular</option>
+                    </select>
+                  </div>
+                  <div class="col-12 col-md-6">
                     <label for="sppat_motivo_atencion">Motivo de Atención:</label>
                     <input type="text" id="sppat_motivo_atencion" class="form-control save-state" placeholder="TRAUMA POR ACCIDENTE DE TRÁNSITO">
+                  </div>
+                </div>
+                <div class="row g-3 align-items-end mb-4">
+                  <div class="col-12 col-md-3">
+                    <label for="sppat_fuente_info">Fuente de Información:</label>
+                    <input type="text" id="sppat_fuente_info" class="form-control save-state" placeholder="Auto: Paciente / Familiar">
+                  </div>
+                  <div class="col-6 col-md-3">
+                    <label for="sppat_entrega_persona">Inst. / Persona que entrega:</label>
+                    <input type="text" id="sppat_entrega_persona" class="form-control save-state" placeholder="Opcional (ECU 911 / Bomberos...)">
+                  </div>
+                  <div class="col-6 col-md-2">
+                    <label for="sppat_entrega_telefono">Tel. quien entrega:</label>
+                    <input type="tel" id="sppat_entrega_telefono" class="form-control save-state numeric-input" placeholder="Opcional">
                   </div>
                   <div class="col-6 col-md-2">
                     <div class="form-check mb-2">
@@ -2596,6 +2656,84 @@
                       </div>
                       <input type="text" id="sppat_observaciones_entrega" class="form-control save-state" placeholder="Observaciones Acta">
                     </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 6. HOJA DE CÉDULAS (ANEXO OPCIONAL — MISMO MOTOR QUE DERIVACIÓN) -->
+          <div class="accordion-item">
+            <h2 class="accordion-header">
+              <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#collapseSppatCedulas">
+                <span class="sppat-form-pill">Anexo</span>
+                <span>Hoja de Cédulas (Fotos · Opcional)</span>
+              </button>
+            </h2>
+            <div id="collapseSppatCedulas" class="accordion-collapse collapse" data-bs-parent="#accordionSppat">
+              <div class="accordion-body">
+                <div class="p-3 p-md-4 sppat-subcard">
+                  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                    <div>
+                      <div class="fw-bold" style="font-size: 0.92rem;">Hoja A4 de Cédulas</div>
+                      <small class="text-muted">Se añade al final del expediente SPPAT si subes al menos una foto. Toca cualquier cédula subida para editar su recorte.</small>
+                    </div>
+                    <button type="button" class="drv-btn-danger-ghost py-1 px-3" onclick="window.limpiarCedulasSppat()">Limpiar cédulas</button>
+                  </div>
+
+                  <div class="d-flex flex-wrap align-items-center gap-3 mb-3">
+                    <label class="d-inline-flex align-items-center gap-2 mb-0 small fw-semibold" style="cursor: pointer;">
+                      <input type="checkbox" class="drv-mini-check save-state" id="sppat_incluir_cedulas" checked>
+                      <span>Incluir hoja de cédulas en el PDF SPPAT</span>
+                    </label>
+                    <label class="d-inline-flex align-items-center gap-2 mb-0 small" style="cursor: pointer;">
+                      <input type="checkbox" class="drv-mini-check save-state" id="sppat_etiquetas_cedulas">
+                      <span>Mostrar etiquetas (Paciente / Familiar)</span>
+                    </label>
+                  </div>
+
+                  <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+                    <div class="drv-segmented" role="tablist">
+                      <button type="button" id="btnSppatCedIndiv" class="drv-seg-btn active" onclick="window.setModoCedulasSppat('individual')">Individual (1×1)</button>
+                      <button type="button" id="btnSppatCedGrupal" class="drv-seg-btn" onclick="window.setModoCedulasSppat('grupal')">Grupal (2–3 juntas)</button>
+                    </div>
+                    <div id="sppatCedFilasSelector" class="d-flex align-items-center gap-2">
+                      <span class="small text-muted">Filas:</span>
+                      <div class="drv-segmented">
+                        <button type="button" id="btnSppatCedFilas1" class="drv-seg-btn active" onclick="window.setFilasCedulasSppat(1)">1</button>
+                        <button type="button" id="btnSppatCedFilas2" class="drv-seg-btn" onclick="window.setFilasCedulasSppat(2)">2</button>
+                        <button type="button" id="btnSppatCedFilas3" class="drv-seg-btn" onclick="window.setFilasCedulasSppat(3)">3</button>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- Panel individual -->
+                  <div id="sppatPanelCedIndiv">
+                    <div id="sppatCedulasIndivGrid"></div>
+                  </div>
+
+                  <!-- Panel grupal -->
+                  <div id="sppatPanelCedGrupal" style="display: none;">
+                    <div class="row g-2 mb-3">
+                      <div class="col-12 col-md-6">
+                        <label class="drv-dropzone drv-dropzone-sm w-100 h-100 text-center">
+                          <input type="file" accept="image/*,.png,.jpg,.jpeg,.webp,.heic,.bmp,.PNG,.JPG,.JPEG" class="d-none" onchange="window.seleccionarFotoCedulaSppatGrupal('anversos', this.files?.[0]); this.value='';">
+                          <div class="fw-bold small">Foto con ANVERSOS juntos</div>
+                          <small class="text-muted">Detecta hasta 3 cédulas en la misma foto</small>
+                        </label>
+                      </div>
+                      <div class="col-12 col-md-6">
+                        <label class="drv-dropzone drv-dropzone-sm w-100 h-100 text-center">
+                          <input type="file" accept="image/*,.png,.jpg,.jpeg,.webp,.heic,.bmp,.PNG,.JPG,.JPEG" class="d-none" onchange="window.seleccionarFotoCedulaSppatGrupal('reversos', this.files?.[0]); this.value='';">
+                          <div class="fw-bold small">Foto con REVERSOS juntos</div>
+                          <small class="text-muted">Empareja cada anverso con su reverso</small>
+                        </label>
+                      </div>
+                    </div>
+                    <div class="d-flex justify-content-end mb-2">
+                      <button type="button" class="drv-btn-subtle py-1 px-3" style="font-size:0.76rem;" onclick="window.invertirOrdenReversosSppat()">Invertir orden de reversos</button>
+                    </div>
+                    <div id="sppatCedulasGrupalPreview"></div>
                   </div>
                 </div>
               </div>
@@ -3509,6 +3647,599 @@
       </div> <!-- FIN contenedorEpicrisis -->
   </form>
 
+  <!-- ============================================================ -->
+  <!-- MÓDULO DERIVACIÓN HOSPITALARIA (ASISTENTE GUIADO DE 4 PASOS) -->
+  <!-- Fuera de #epiForm para garantizar aislamiento total          -->
+  <!-- ============================================================ -->
+  <div id="contenedorDerivacion" style="display: none;">
+    <!-- Stepper conectado tipo línea de progreso -->
+    <div class="drv-stepper-wrap mb-4" aria-label="Pasos de Derivación">
+      <div class="drv-stepper-track" aria-hidden="true">
+        <div id="drvStepperFill" class="drv-stepper-fill" style="width: 0%;"></div>
+      </div>
+      <div class="drv-stepper">
+        <button type="button" id="drvStepBtn1" class="drv-step-btn active" onclick="window.irAPasoDerivacion(1)">
+          <span class="drv-step-num">1</span>
+          <span class="drv-step-meta">
+            <span class="drv-step-lbl">Epicrisis</span>
+            <span class="drv-step-sub">Datos base</span>
+          </span>
+        </button>
+        <button type="button" id="drvStepBtn2" class="drv-step-btn" onclick="window.irAPasoDerivacion(2)">
+          <span class="drv-step-num">2</span>
+          <span class="drv-step-meta">
+            <span class="drv-step-lbl">053 e IESS</span>
+            <span class="drv-step-sub">Documentos</span>
+          </span>
+        </button>
+        <button type="button" id="drvStepBtn3" class="drv-step-btn" onclick="window.irAPasoDerivacion(3)">
+          <span class="drv-step-num">3</span>
+          <span class="drv-step-meta">
+            <span class="drv-step-lbl">Cédulas y SSC</span>
+            <span class="drv-step-sub">Fotos A4</span>
+          </span>
+        </button>
+        <button type="button" id="drvStepBtn4" class="drv-step-btn" onclick="window.irAPasoDerivacion(4)">
+          <span class="drv-step-num">4</span>
+          <span class="drv-step-meta">
+            <span class="drv-step-lbl">PDF y Correo</span>
+            <span class="drv-step-sub">Listo para enviar</span>
+          </span>
+        </button>
+      </div>
+    </div>
+
+    <!-- PASO 1: EPICRISIS (la Epicrisis real aparece justo debajo sin cambiar de sección) -->
+    <div id="drvPasoPanel1" class="card p-3 p-md-4 mb-3 border-0 shadow-sm drv-card drv-panel-anim">
+      <div class="drv-step-header">
+        <div class="drv-step-icon">
+          <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="12" y1="18" x2="12" y2="12"></line><line x1="9" y1="15" x2="15" y2="15"></line></svg>
+        </div>
+        <div class="flex-grow-1">
+          <h5 class="fw-bold mb-0 drv-title">Paso 1 · Llena la Epicrisis aquí mismo</h5>
+          <small class="text-muted">Al pasar al Paso 2 se toman automáticamente paciente, cédula, edad, diagnósticos CIE-10 y médico.</small>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+          <button type="button" class="drv-btn-accent py-2 px-3" onclick="window.buscarDerivacionPorCedulaNube()">
+            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"></path></svg>
+            Buscar en nube
+          </button>
+          <button type="button" class="btn btn-sm btn-outline-danger rounded-pill px-3" onclick="window.limpiarTodoDerivacion()">Nueva derivación</button>
+          <button type="button" class="btn-apple drv-btn-next py-2" onclick="window.irAPasoDerivacion(2)">
+            Continuar al Paso 2
+            <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
+          </button>
+        </div>
+      </div>
+      <div id="drvResumenEpicrisis" class="mt-2" style="display: none;"></div>
+    </div>
+
+    <!-- PASO 2: FORM 053 DIGITAL + CALIFICACIÓN IESS + CHECKLIST -->
+    <div id="drvPasoPanel2" class="card p-4 mb-4 border-0 shadow-sm drv-card" style="display: none;">
+      <div class="drv-step-header mb-3">
+        <div class="drv-step-icon">
+          <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><path d="m9 15 2 2 4-4"></path></svg>
+        </div>
+        <div class="flex-grow-1">
+          <h5 class="fw-bold mb-0 drv-title">Paso 2 · Form. 053 digital y Calificación IESS</h5>
+          <small class="text-muted">Sube el PDF digital del 053 (directo del HCAM/HGP) y carga tu calificación IESS para generar el checklist exacto.</small>
+        </div>
+      </div>
+
+      <div id="drvConflictosBox" class="p-3 rounded-3 mb-3" style="display: none; background: rgba(255,193,7,0.08); border: 1px solid rgba(255,193,7,0.4);"></div>
+
+      <div class="row g-3 mb-3">
+        <!-- 2A: 053 digital -->
+        <div class="col-12 col-lg-5">
+          <div class="drv-subcard h-100">
+            <div class="drv-section-title mb-2">A. PDF digital del Form. 053</div>
+            <label class="drv-dropzone w-100 mb-2" data-drv-drop="053">
+              <input type="file" accept="application/pdf" class="d-none" onchange="window.manejarSubida053Digital(this.files?.[0]); this.value='';">
+              <div class="drv-dropzone-icon">
+                <svg xmlns="http://www.w3.org/2000/svg" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
+              </div>
+              <div class="fw-semibold" style="font-size: 0.9rem;">Arrastra o selecciona el PDF 053</div>
+              <small class="text-muted">Solo versión digital del HCAM / HGP (no escaneado)</small>
+            </label>
+            <small class="text-muted d-block">Completa especialidad, motivo, código CPT genérico y fecha/hora 053 sin pisar tu Epicrisis.</small>
+            <div id="drvResumen053"></div>
+          </div>
+        </div>
+
+        <!-- 2B: Calificación IESS -->
+        <div class="col-12 col-lg-7">
+          <div class="drv-subcard h-100">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+              <div class="drv-section-title mb-0">B. Calificación de Atención IESS</div>
+              <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3" onclick="window.abrirPortalIessConCedula()">
+                Abrir portal IESS (copia C.I.)
+              </button>
+            </div>
+            <label class="drv-dropzone drv-dropzone-sm w-100 mb-2" data-drv-drop="iess">
+              <input type="file" accept="application/pdf,.pdf,image/*,.png,.jpg,.jpeg,.webp,.heic,.bmp,.PNG,.JPG,.JPEG" class="d-none" onchange="window.manejarSubidaCalificacionIess(this.files?.[0]); this.value='';">
+              <div class="d-flex align-items-center justify-content-center gap-2">
+                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
+                <span class="fw-semibold" style="font-size: 0.85rem;">Subir PDF (Ctrl+P) o captura del IESS</span>
+              </div>
+            </label>
+            <textarea id="drv_iess_texto" class="form-control form-control-sm mb-2" rows="2" placeholder="O pega aquí el texto copiado del certificado (CON COBERTURA IESS...)"></textarea>
+            <div class="d-flex flex-wrap align-items-center gap-3">
+              <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3" onclick="window.procesarTextoCertificadoIess(document.getElementById('drv_iess_texto').value, 'Texto pegado')">Analizar texto</button>
+              <div class="form-check form-switch mb-0">
+                <input class="form-check-input" type="checkbox" id="drv_es_campesino">
+                <label class="form-check-label small fw-semibold" for="drv_es_campesino">Seguro Campesino (SSC)</label>
+              </div>
+              <div class="form-check form-switch mb-0">
+                <input class="form-check-input" type="checkbox" id="drv_es_dependiente">
+                <label class="form-check-label small fw-semibold" for="drv_es_dependiente">Dependiente / Hijo</label>
+              </div>
+            </div>
+            <div id="drvResumenIess"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Checklist dinámico -->
+      <div id="drvChecklistBox" class="drv-checklist-box mb-4"></div>
+
+      <div class="d-flex justify-content-between align-items-center gap-2">
+        <button type="button" class="btn btn-outline-secondary rounded-pill px-4" onclick="window.irAPasoDerivacion(1)">← Paso 1</button>
+        <button type="button" class="btn-apple drv-btn-next" onclick="window.irAPasoDerivacion(3)">
+          Continuar al Paso 3
+          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- PASO 3: FOTOS DE CÉDULAS (1x1 O GRUPAL) + HOJA SSC -->
+    <div id="drvPasoPanel3" class="card p-4 mb-4 border-0 shadow-sm drv-card" style="display: none;">
+      <div class="drv-step-header mb-3">
+        <div class="drv-step-icon">
+          <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"></rect><circle cx="8" cy="12" r="2"></circle><line x1="14" y1="10" x2="18" y2="10"></line><line x1="14" y1="14" x2="18" y2="14"></line></svg>
+        </div>
+        <div class="flex-grow-1">
+          <h5 class="fw-bold mb-0 drv-title">Paso 3 · Fotos de Cédulas y Carnet SSC</h5>
+          <small class="text-muted">Recorte y mejora 100% real en tu dispositivo (sin IA generativa). Rostros, firmas y números intactos.</small>
+        </div>
+        <div class="drv-segmented" role="group">
+          <button type="button" id="btnDrvModoIndiv" class="drv-seg-btn active" onclick="window.cambiarModoSubidaCedulas('individual')">1 por 1</button>
+          <button type="button" id="btnDrvModoGrupal" class="drv-seg-btn" onclick="window.cambiarModoSubidaCedulas('grupal')">Grupal (2–3 juntas)</button>
+        </div>
+      </div>
+
+      <!-- MODO INDIVIDUAL -->
+      <div id="drvPanelCedulasIndiv">
+        <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+          <small class="text-muted fw-semibold">Personas en la hoja A4:</small>
+          <div class="btn-group btn-group-sm" role="group">
+            <button type="button" id="btnDrvFilas1" class="btn btn-outline-secondary active" onclick="window.setFilasCedulasCount(1)">Adulto (1)</button>
+            <button type="button" id="btnDrvFilas2" class="btn btn-outline-secondary" onclick="window.setFilasCedulasCount(2)">Hijo + Afiliado (2)</button>
+            <button type="button" id="btnDrvFilas3" class="btn btn-outline-secondary" onclick="window.setFilasCedulasCount(3)">Padres + Hijo (3)</button>
+          </div>
+          <div class="form-check ms-md-auto mb-0">
+            <input class="form-check-input" type="checkbox" id="drv_etiquetas_cedulas">
+            <label class="form-check-label small" for="drv_etiquetas_cedulas">Mostrar etiquetas en hoja A4</label>
+          </div>
+        </div>
+        <div id="drvCedulasIndivGrid"></div>
+      </div>
+
+      <!-- MODO GRUPAL -->
+      <div id="drvPanelCedulasGrupal" style="display: none;">
+        <div class="drv-subcard mb-3">
+          <div class="row g-2 mb-3">
+            <div class="col-12 col-md-6">
+              <label class="drv-dropzone drv-dropzone-sm w-100">
+                <input type="file" accept="image/*,.png,.jpg,.jpeg,.webp,.heic,.bmp,.PNG,.JPG,.JPEG" class="d-none" onchange="window.seleccionarFotoCedulaGrupal('anversos', this.files?.[0]); this.value='';">
+                <div class="fw-semibold" style="font-size: 0.88rem;">1. Foto de ANVERSOS (2–3 cédulas)</div>
+                <small class="text-muted">Detecta y separa cada frente automáticamente</small>
+              </label>
+            </div>
+            <div class="col-12 col-md-6">
+              <label class="drv-dropzone drv-dropzone-sm w-100">
+                <input type="file" accept="image/*,.png,.jpg,.jpeg,.webp,.heic,.bmp,.PNG,.JPG,.JPEG" class="d-none" onchange="window.seleccionarFotoCedulaGrupal('reversos', this.files?.[0]); this.value='';">
+                <div class="fw-semibold" style="font-size: 0.88rem;">2. Foto de REVERSOS (2–3 cédulas)</div>
+                <small class="text-muted">Detecta y empareja cada reverso automáticamente</small>
+              </label>
+            </div>
+          </div>
+          <div class="d-flex justify-content-end mb-2">
+            <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3" onclick="window.invertirOrdenReversosGrupales()">⇄ Invertir orden de reversos</button>
+          </div>
+          <div id="drvCedulasGrupalPreview"></div>
+        </div>
+      </div>
+
+      <!-- BLOQUE SSC (SEGURO SOCIAL CAMPESINO) -->
+      <div id="drvCardSsc" class="drv-subcard mb-4 mt-3">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+          <div>
+            <div class="drv-section-title mb-0">Hoja A4 Seguro Social Campesino (SSC)</div>
+            <small class="text-muted">Arriba: Carnet SSC (Anverso | Reverso vertical) · Abajo: Comprobante de último pago.</small>
+          </div>
+          <span id="drvBadgeSsc" class="badge bg-secondary rounded-pill">Solo si es Seguro Campesino</span>
+        </div>
+        <div class="row g-2">
+          <div class="col-6 col-md-4"><div id="drvSlotSscAnv" class="drv-photo-slot"></div></div>
+          <div class="col-6 col-md-4"><div id="drvSlotSscRev" class="drv-photo-slot"></div></div>
+          <div class="col-12 col-md-4"><div id="drvSlotSscComp" class="drv-photo-slot"></div></div>
+        </div>
+      </div>
+
+      <div class="d-flex justify-content-between align-items-center gap-2">
+        <button type="button" class="btn btn-outline-secondary rounded-pill px-4" onclick="window.irAPasoDerivacion(2)">← Paso 2</button>
+        <button type="button" class="btn-apple drv-btn-next" onclick="window.irAPasoDerivacion(4)">
+          Continuar al Paso 4
+          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- PASO 4: ADJUNTOS FIRMADOS, MEMBRETE, PDF ÚNICO Y CORREO -->
+    <div id="drvPasoPanel4" class="card p-4 mb-4 border-0 shadow-sm drv-card" style="display: none;">
+      <div class="drv-step-header mb-3">
+        <div class="drv-step-icon">
+          <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2 11 13"></path><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>
+        </div>
+        <div class="flex-grow-1">
+          <h5 class="fw-bold mb-0 drv-title">Paso 4 · Firmados, Membrete, PDF y Correo</h5>
+          <small class="text-muted">Adjunta los escaneados con firmas, membreta cada hoja y copia el correo listo para enviar.</small>
+        </div>
+        <button type="button" class="btn btn-sm btn-outline-danger rounded-pill px-3" onclick="window.limpiarTodoDerivacion()">Limpiar</button>
+      </div>
+
+      <!-- 4A: Adjuntos firmados, switch PDF/Fotos, vista previa en orden exacto -->
+      <div class="drv-subcard mb-3">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+          <div>
+            <div class="drv-section-title mb-0">A. Documentos del expediente</div>
+            <small class="text-muted">Orden final: <b>053 → Epicrisis → Cédulas → Carnet/Pago SSC → Calificación IESS</b></small>
+          </div>
+          <label class="d-inline-flex align-items-center gap-2 mb-0 small fw-semibold" style="cursor: pointer;">
+            <input type="checkbox" class="drv-mini-check" id="drv_membretar" checked>
+            <span>Membretar 053 y Epicrisis</span>
+          </label>
+        </div>
+
+        <!-- Switch limpio: 1 PDF junto vs Fotos/Separados -->
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+          <div class="drv-segmented" role="tablist" aria-label="Modo de subida de 053 y Epicrisis">
+            <button type="button" id="btnDrvFirmadoPdfUnico" class="drv-seg-btn active" onclick="window.setModoSubidaFirmados('pdf_unico')">1 PDF junto (053 + Epicrisis)</button>
+            <button type="button" id="btnDrvFirmadoFotos" class="drv-seg-btn" onclick="window.setModoSubidaFirmados('separado')">Por separado / Fotos</button>
+          </div>
+          <span id="drvEstadoPdfUnico" class="drv-status-pill"></span>
+        </div>
+
+        <!-- MODO 1: 1 solo PDF escaneado -->
+        <div id="drvFirmadoPanelPdfUnico" class="mb-3">
+          <label class="drv-dropzone drv-dropzone-hero w-100 mb-2" data-drv-drop="firmadoUnico">
+            <input type="file" accept="application/pdf,.pdf" class="d-none" onchange="window.manejarSubidaPdfFirmadoUnico(this.files?.[0]); this.value='';">
+            <div class="drv-dropzone-icon">
+              <svg xmlns="http://www.w3.org/2000/svg" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><polyline points="9 15 12 12 15 15"></polyline><line x1="12" y1="12" x2="12" y2="18"></line></svg>
+            </div>
+            <div class="fw-bold" style="font-size: 0.96rem;">Subir PDF escaneado (053 + Epicrisis)</div>
+            <small class="text-muted">Se separa y membreta solo: 1 página como <code>REFERENCIA</code> y 2 páginas como <code>EPICRISIS</code></small>
+          </label>
+          <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+            <span class="small text-muted">Orden de páginas dentro de tu PDF:</span>
+            <div class="drv-segmented">
+              <button type="button" id="btnDrvOrden053Epi" class="drv-seg-btn active" onclick="window.setOrdenPdfFirmado('053-epi')">Pág 1: 053 · Págs 2–3: Epicrisis</button>
+              <button type="button" id="btnDrvOrdenEpi053" class="drv-seg-btn" onclick="window.setOrdenPdfFirmado('epi-053')">Págs 1–2: Epicrisis · Pág 3: 053</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- MODO 2: Subir 053 y Epicrisis por separado (PDF o fotos con escáner + lupa) -->
+        <div id="drvFirmadoPanelFotos" class="mb-3" style="display: none;">
+          <div class="row g-2">
+            <div class="col-12 col-md-5">
+              <div class="drv-upload-card h-100" data-drv-drop="referencia053">
+                <div class="d-flex justify-content-between align-items-center gap-2 mb-2" style="min-width: 0;">
+                  <div style="min-width: 0;">
+                    <div class="fw-bold" style="font-size: 0.9rem;">053 firmada</div>
+                    <small class="text-muted">1 página · PDF o foto recortable</small>
+                  </div>
+                  <span id="drvEst_referencia053" class="drv-status-pill">Sin cargar</span>
+                </div>
+                <div class="d-flex gap-2">
+                  <label class="drv-btn-accent flex-grow-1 mb-0">
+                    Subir PDF / Foto
+                    <input type="file" accept="application/pdf,.pdf,image/*,.png,.jpg,.jpeg,.webp,.heic,.bmp,.PNG,.JPG,.JPEG" class="d-none" onchange="window.manejarSubidaAdjuntoFirmado('referencia053', this.files?.[0]); this.value='';">
+                  </label>
+                  <button type="button" class="drv-btn-danger-ghost" onclick="window.quitarAdjuntoFirmado('referencia053')">Quitar</button>
+                </div>
+              </div>
+            </div>
+            <div class="col-12 col-md-7">
+              <div class="drv-upload-card h-100" data-drv-drop="epicrisis">
+                <div class="d-flex justify-content-between align-items-center gap-2 mb-2" style="min-width: 0;">
+                  <div style="min-width: 0;">
+                    <div class="fw-bold" style="font-size: 0.9rem;">Epicrisis firmada</div>
+                    <small class="text-muted">PDF de 2 págs o 2 fotos recortables</small>
+                  </div>
+                  <span id="drvEst_epicrisis" class="drv-status-pill">Sin cargar</span>
+                </div>
+                <div class="d-flex flex-wrap gap-2">
+                  <label class="drv-btn-subtle flex-grow-1 mb-0">
+                    Subir PDF
+                    <input type="file" accept="application/pdf,.pdf" class="d-none" onchange="window.manejarSubidaAdjuntoFirmado('epicrisis', this.files?.[0]); this.value='';">
+                  </label>
+                  <label class="drv-btn-accent mb-0">
+                    Foto Pág 1
+                    <input type="file" accept="image/*,.png,.jpg,.jpeg,.webp,.heic,.bmp,.PNG,.JPG,.JPEG" class="d-none" onchange="window.manejarSubidaFotoEpicrisis(0, this.files?.[0]); this.value='';">
+                  </label>
+                  <label class="drv-btn-accent mb-0">
+                    Foto Pág 2
+                    <input type="file" accept="image/*,.png,.jpg,.jpeg,.webp,.heic,.bmp,.PNG,.JPG,.JPEG" class="d-none" onchange="window.manejarSubidaFotoEpicrisis(1, this.files?.[0]); this.value='';">
+                  </label>
+                  <button type="button" class="drv-btn-danger-ghost" onclick="window.quitarAdjuntoFirmado('epicrisis')">Quitar</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Vista previa visual de los 5 documentos en el ORDEN EXACTO del PDF -->
+        <div class="drv-group-lbl mb-2">Vista previa y qué incluir en el PDF final (toca una miniatura para ampliar)</div>
+        <div class="drv-preview-grid mb-2">
+          <!-- 1. 053 -->
+          <div class="drv-doc-preview-card" id="drvCardPrev_053">
+            <div class="drv-doc-preview-head">
+              <label class="d-inline-flex align-items-center gap-2 mb-0" style="cursor:pointer; min-width:0;">
+                <input type="checkbox" class="drv-mini-check" id="drv_inc_053" checked>
+                <span class="drv-order-num">1</span>
+                <span class="fw-bold small text-truncate">053</span>
+              </label>
+              <span id="drvPrevEst_053" class="drv-status-pill">Vacío</span>
+            </div>
+            <div id="drvThumb_053" class="drv-doc-preview-body"></div>
+            <div class="drv-card-date-row">
+              <label for="drv_fecha_membrete_053" class="drv-card-date-lbl">Fecha 053</label>
+              <input type="date" id="drv_fecha_membrete_053" class="form-control form-control-sm drv-card-date-input">
+            </div>
+          </div>
+
+          <!-- 2. Epicrisis -->
+          <div class="drv-doc-preview-card" id="drvCardPrev_epicrisis">
+            <div class="drv-doc-preview-head">
+              <label class="d-inline-flex align-items-center gap-2 mb-0" style="cursor:pointer; min-width:0;">
+                <input type="checkbox" class="drv-mini-check" id="drv_inc_epicrisis" checked>
+                <span class="drv-order-num">2</span>
+                <span class="fw-bold small text-truncate">Epicrisis</span>
+              </label>
+              <span id="drvPrevEst_epicrisis" class="drv-status-pill">Vacío</span>
+            </div>
+            <div id="drvThumb_epicrisis" class="drv-doc-preview-body"></div>
+            <div class="drv-card-date-row">
+              <label for="drv_fecha_membrete_epicrisis" class="drv-card-date-lbl">Fecha Epicrisis</label>
+              <input type="date" id="drv_fecha_membrete_epicrisis" class="form-control form-control-sm drv-card-date-input">
+            </div>
+          </div>
+
+          <!-- 3. Cédulas -->
+          <div class="drv-doc-preview-card" id="drvCardPrev_cedulas">
+            <div class="drv-doc-preview-head">
+              <label class="d-inline-flex align-items-center gap-2 mb-0" style="cursor:pointer; min-width:0;">
+                <input type="checkbox" class="drv-mini-check" id="drv_inc_cedulas" checked>
+                <span class="drv-order-num">3</span>
+                <span class="fw-bold small text-truncate">Cédulas</span>
+              </label>
+              <span id="drvEstCedulas" class="drv-status-pill">Vacío</span>
+            </div>
+            <div id="drvThumb_cedulas" class="drv-doc-preview-body"></div>
+            <div class="drv-card-date-note">Sin membrete</div>
+          </div>
+
+          <!-- 4. Carnet y Pago SSC (si aplica) -->
+          <div class="drv-doc-preview-card" id="drvCardPrev_ssc">
+            <div class="drv-doc-preview-head">
+              <label class="d-inline-flex align-items-center gap-2 mb-0" style="cursor:pointer; min-width:0;">
+                <input type="checkbox" class="drv-mini-check" id="drv_inc_ssc" checked>
+                <span class="drv-order-num">4</span>
+                <span class="fw-bold small text-truncate">Carnet/Pago SSC</span>
+              </label>
+              <span id="drvEstSsc" class="drv-status-pill">Opcional</span>
+            </div>
+            <div id="drvThumb_ssc" class="drv-doc-preview-body"></div>
+            <div class="drv-card-date-note">Sin membrete</div>
+          </div>
+
+          <!-- 5. Certificado de calificación IESS -->
+          <div class="drv-doc-preview-card" id="drvCardPrev_calificacion">
+            <div class="drv-doc-preview-head">
+              <label class="d-inline-flex align-items-center gap-2 mb-0" style="cursor:pointer; min-width:0;">
+                <input type="checkbox" class="drv-mini-check" id="drv_inc_calificacion" checked>
+                <span class="drv-order-num">5</span>
+                <span class="fw-bold small text-truncate">Calificación IESS</span>
+              </label>
+              <span id="drvEstCalif" class="drv-status-pill">Vacío</span>
+            </div>
+            <div id="drvThumb_calificacion" class="drv-doc-preview-body"></div>
+            <div class="drv-card-date-row">
+              <label for="drv_fecha_actualizacion" class="drv-card-date-lbl">Fecha archivo PDF (sin membrete)</label>
+              <input type="date" id="drv_fecha_actualizacion" class="form-control form-control-sm drv-card-date-input">
+            </div>
+          </div>
+        </div>
+
+        <details class="mt-2">
+          <summary class="small fw-semibold drv-link-accent" style="cursor: pointer;">Nombres sugeridos de archivo (solo para copiar)</summary>
+          <div id="drvNombresOficialesList" class="mt-2"></div>
+        </details>
+      </div>
+
+      <!-- Interruptor opcional para desplegar todo el apartado del correo -->
+      <div class="drv-subcard mb-3">
+        <label for="drv_subir_correo" class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-0" style="cursor: pointer;">
+          <div>
+            <div class="drv-section-title mb-0">¿Vas a subir esta derivación al sistema / correo?</div>
+            <small class="text-muted">Actívalo para desplegar los datos, la vista previa y los botones para copiar el asunto y el correo.</small>
+          </div>
+          <div class="form-check form-switch m-0">
+            <input class="form-check-input" type="checkbox" role="switch" id="drv_subir_correo" onchange="window.toggleSeccionCorreoDerivacion(this.checked)" style="cursor: pointer;">
+          </div>
+        </label>
+      </div>
+
+      <div id="drvCorreoSectionWrap" style="display: none;">
+      <!-- 4B: Campos editables del correo (tarjetas espaciadas y protegidas contra autocompletado del navegador) -->
+      <div class="drv-subcard mb-3">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+          <div>
+            <div class="drv-section-title mb-0">B. Datos del correo</div>
+            <small class="text-muted">Editables antes de copiar · Autocompletado del navegador bloqueado para no mezclar tus datos con los del paciente.</small>
+          </div>
+          <button type="button" class="drv-btn-accent py-1 px-3" onclick="window.sincronizarDesdeEpicrisisActual(true, true)">
+            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"></polyline><polyline points="1 20 1 14 7 14"></polyline><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg>
+            Traer datos de Epicrisis
+          </button>
+        </div>
+
+        <div class="drv-form-card mb-3">
+          <div class="drv-form-card-title">Paciente</div>
+          <div class="row g-3">
+            <div class="col-12 col-sm-6 col-md-3">
+              <label class="drv-field-lbl" for="drv_cedula">Cédula Paciente</label>
+              <div class="d-flex gap-1">
+                <input type="text" id="drv_cedula" name="drv_px_doc_no_af" autocomplete="off" data-lpignore="true" data-1p-ignore="true" data-form-type="other" inputmode="numeric" class="form-control drv-input">
+                <button type="button" class="drv-btn-subtle px-2 flex-shrink-0" title="Buscar derivación guardada en la nube" onclick="window.buscarDerivacionPorCedulaNube(document.getElementById('drv_cedula')?.value)">
+                  <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                </button>
+              </div>
+            </div>
+            <div class="col-12 col-sm-6 col-md-5"><label class="drv-field-lbl" for="drv_nombre_px">Apellidos y Nombres</label><input type="text" id="drv_nombre_px" name="drv_px_full_no_af" autocomplete="off" data-lpignore="true" data-1p-ignore="true" data-form-type="other" class="form-control drv-input text-uppercase"></div>
+            <div class="col-4 col-md-1" style="min-width:86px;"><label class="drv-field-lbl" for="drv_edad">Edad</label><input type="text" id="drv_edad" name="drv_px_age_no_af" autocomplete="off" data-lpignore="true" data-1p-ignore="true" data-form-type="other" inputmode="numeric" class="form-control drv-input text-center"></div>
+            <div class="col-4 col-md-1" style="min-width:86px;"><label class="drv-field-lbl" for="drv_cond_edad">Unidad</label><select id="drv_cond_edad" autocomplete="off" class="form-select drv-input"><option value="A">Años</option><option value="M">Meses</option><option value="D">Días</option><option value="H">Horas</option></select></div>
+            <div class="col-4 col-md-2"><label class="drv-field-lbl" for="drv_sexo">Género</label><select id="drv_sexo" autocomplete="off" class="form-select drv-input"><option value="">—</option><option value="F">Femenino (F)</option><option value="M">Masculino (M)</option></select></div>
+          </div>
+        </div>
+
+        <div class="drv-form-card mb-3">
+          <div class="drv-form-card-title">Solicitud y Diagnósticos CIE-10</div>
+          <div class="row g-3">
+            <div class="col-12 col-sm-6 col-md-3"><label class="drv-field-lbl" for="drv_area">Área que solicita</label><select id="drv_area" autocomplete="off" class="form-select drv-input"><option value="HOSPITALIZACION">HOSPITALIZACION</option><option value="EMERGENCIAS">EMERGENCIAS</option><option value="CONSULTA EXTERNA">CONSULTA EXTERNA</option></select></div>
+            <div class="col-12 col-sm-6 col-md-4"><label class="drv-field-lbl" for="drv_especialidad_sol">Especialidad solicitada</label><input type="text" id="drv_especialidad_sol" name="drv_esp_sol_no_af" autocomplete="off" class="form-control drv-input text-uppercase" placeholder="NEUMOLOGIA - PEDIATRIA (HO)"></div>
+            <div class="col-5 col-md-2"><label class="drv-field-lbl" for="drv_codigo_proc">Código CPT</label><input type="text" id="drv_codigo_proc" name="drv_cpt_no_af" autocomplete="off" class="form-control drv-input text-uppercase" placeholder="Ej: VAL001"></div>
+            <div class="col-7 col-md-3"><label class="drv-field-lbl" for="drv_nombre_proc">Procedimiento</label><input type="text" id="drv_nombre_proc" name="drv_proc_no_af" autocomplete="off" class="form-control drv-input text-uppercase" placeholder="TRATAMIENTO INTEGRAL"></div>
+
+            <div class="col-4 col-md-2"><label class="drv-field-lbl" for="drv_cie_1">CIE-10 Prin.</label><input type="text" id="drv_cie_1" autocomplete="off" class="form-control drv-input text-uppercase text-center"></div>
+            <div class="col-8 col-md-4"><label class="drv-field-lbl" for="drv_desc_1">Diagnóstico principal</label><input type="text" id="drv_desc_1" autocomplete="off" class="form-control drv-input text-uppercase"></div>
+            <div class="col-4 col-md-2"><label class="drv-field-lbl" for="drv_cie_2">CIE-10 Sec.</label><input type="text" id="drv_cie_2" autocomplete="off" class="form-control drv-input text-uppercase text-center"></div>
+            <div class="col-8 col-md-4"><label class="drv-field-lbl" for="drv_desc_2">Diagnóstico secundario</label><input type="text" id="drv_desc_2" autocomplete="off" class="form-control drv-input text-uppercase"></div>
+            <div class="col-4 col-md-2"><label class="drv-field-lbl" for="drv_cie_3">CIE-10 Terc.</label><input type="text" id="drv_cie_3" autocomplete="off" class="form-control drv-input text-uppercase text-center"></div>
+            <div class="col-8 col-md-4"><label class="drv-field-lbl" for="drv_desc_3">Diagnóstico terciario</label><input type="text" id="drv_desc_3" autocomplete="off" class="form-control drv-input text-uppercase"></div>
+
+            <div class="col-12 col-md-6"><label class="drv-field-lbl" for="drv_motivo">Motivo de derivación</label><input type="text" id="drv_motivo" autocomplete="off" class="form-control drv-input text-uppercase"></div>
+            <div class="col-6 col-md-3"><label class="drv-field-lbl" for="drv_requerimiento">Requerimiento solicitado</label><input type="text" id="drv_requerimiento" autocomplete="off" class="form-control drv-input text-uppercase" placeholder="TRATAMIENTO INTEGRAL"></div>
+            <div class="col-6 col-md-3"><label class="drv-field-lbl" for="drv_tipo_req">Tipo requerimiento</label><input type="text" id="drv_tipo_req" autocomplete="off" class="form-control drv-input text-uppercase" placeholder="HOSPITALIZACION"></div>
+          </div>
+        </div>
+
+        <div class="row g-3">
+          <div class="col-12 col-lg-7">
+            <div class="drv-form-card h-100">
+              <div class="drv-form-card-title">Médico, Fechas y Cobertura</div>
+              <div class="row g-3">
+                <div class="col-6"><label class="drv-field-lbl" for="drv_fecha_053">Fecha inicio 053</label><input type="date" id="drv_fecha_053" autocomplete="off" class="form-control drv-input"></div>
+                <div class="col-6"><label class="drv-field-lbl" for="drv_fecha_gestion">Fecha gestión</label><input type="date" id="drv_fecha_gestion" autocomplete="off" class="form-control drv-input"></div>
+                <div class="col-12 col-sm-6"><label class="drv-field-lbl" for="drv_medico_solicita">Médico que solicita</label><input type="text" id="drv_medico_solicita" name="drv_med_no_af" autocomplete="off" data-lpignore="true" class="form-control drv-input text-uppercase"></div>
+                <div class="col-12 col-sm-6"><label class="drv-field-lbl" for="drv_medico_esp">Especialidad médico</label><input type="text" id="drv_medico_esp" autocomplete="off" class="form-control drv-input text-uppercase"></div>
+                <div class="col-12 col-sm-6"><label class="drv-field-lbl" for="drv_esp_que_solicita">Esp. que solicita (053)</label><input type="text" id="drv_esp_que_solicita" autocomplete="off" class="form-control drv-input text-uppercase" placeholder="PEDIATRIA (HO)"></div>
+                <div class="col-12 col-sm-6"><label class="drv-field-lbl" for="drv_prof_valida">Profesional que valida</label><input type="text" id="drv_prof_valida" autocomplete="off" class="form-control drv-input text-uppercase"></div>
+                <div class="col-12"><label class="drv-field-lbl" for="drv_tipo_cobertura">Tipo de cobertura</label><input type="text" id="drv_tipo_cobertura" autocomplete="off" class="form-control drv-input text-uppercase" placeholder="DEPENDIENTE MENOR DE 18 AÑOS"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="col-12 col-lg-5">
+            <div class="drv-form-card h-100">
+              <div class="drv-form-card-title">Afiliado</div>
+              <div class="row g-3">
+                <div class="col-12 col-sm-5"><label class="drv-field-lbl" for="drv_afil_cedula">Cédula Afiliado</label><input type="text" id="drv_afil_cedula" name="drv_af_doc_no_af" autocomplete="off" data-lpignore="true" data-1p-ignore="true" inputmode="numeric" class="form-control drv-input"></div>
+                <div class="col-12 col-sm-7"><label class="drv-field-lbl" for="drv_afil_nombre">Apellidos y Nombres</label><input type="text" id="drv_afil_nombre" name="drv_af_nom_no_af" autocomplete="off" data-lpignore="true" data-1p-ignore="true" class="form-control drv-input text-uppercase"></div>
+                <div class="col-5"><label class="drv-field-lbl" for="drv_afil_sexo">Sexo</label><input type="text" id="drv_afil_sexo" autocomplete="off" class="form-control drv-input text-uppercase" placeholder="MASCULINO"></div>
+                <div class="col-3"><label class="drv-field-lbl" for="drv_afil_edad">Edad</label><input type="text" id="drv_afil_edad" autocomplete="off" class="form-control drv-input text-center"></div>
+                <div class="col-4"><label class="drv-field-lbl" for="drv_afil_relacion">Relación</label><input type="text" id="drv_afil_relacion" autocomplete="off" class="form-control drv-input text-uppercase" placeholder="PADRE"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="drv-form-card mt-3">
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+            <div class="drv-form-card-title mb-0">Datos fijos del servicio</div>
+            <span class="drv-status-pill is-ok">Se recuerdan automáticamente</span>
+          </div>
+          <div class="row g-3">
+            <div class="col-12 col-md-4"><label class="drv-field-lbl" for="drv_unidad_deriva">Unidad que deriva</label><input type="text" id="drv_unidad_deriva" autocomplete="off" class="form-control drv-input text-uppercase"></div>
+            <div class="col-6 col-md-2"><label class="drv-field-lbl" for="drv_subsistema">Subsistema</label><input type="text" id="drv_subsistema" autocomplete="off" class="form-control drv-input text-uppercase"></div>
+            <div class="col-6 col-md-2"><label class="drv-field-lbl" for="drv_nivel">Nivel</label><input type="text" id="drv_nivel" autocomplete="off" class="form-control drv-input text-uppercase"></div>
+            <div class="col-12 col-md-4"><label class="drv-field-lbl" for="drv_jefe_servicio">Jefe de Servicio (por guardia)</label><input type="text" id="drv_jefe_servicio" autocomplete="off" class="form-control drv-input text-uppercase"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 4C: Vista previa y copia separada (Asunto / Correo completo = Tabla + Texto) -->
+      <div class="drv-subcard mb-4">
+        <div class="drv-section-title mb-3">C. Vista previa del correo</div>
+
+        <!-- Asunto con botón Copiar al lado -->
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-1">
+          <span class="drv-field-lbl mb-0">Asunto</span>
+          <button type="button" class="drv-btn-subtle py-1 px-3" onclick="window.copiarAsuntoDerivacion()">
+            <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+            Copiar asunto
+          </button>
+        </div>
+        <div id="drvPreviewAsunto" class="p-3 rounded-3 mb-3 user-select-all" style="background: var(--apple-card); border: 1px solid var(--apple-border); font-size: 0.84rem; font-weight: 600;"></div>
+
+        <!-- Correo completo (Tabla + Texto juntos) con botón Copiar al lado -->
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+          <span class="drv-field-lbl mb-0">Correo (Tabla + Texto juntos)</span>
+          <div class="d-flex flex-wrap gap-2">
+            <button type="button" class="drv-btn-subtle py-1 px-3" onclick="window.copiarTablaDerivacionExcel()">Copiar tabla</button>
+            <button type="button" class="drv-btn-accent py-1 px-3" onclick="window.copiarCorreoCompletoDerivacion()">
+              <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+              Copiar correo
+            </button>
+          </div>
+        </div>
+        <div id="drvPreviewTabla" class="table-responsive mb-2" style="background: #fff; color: #111; padding: 8px; border-radius: 10px; border: 1px solid var(--apple-border);"></div>
+        <pre id="drvPreviewCuerpo" class="p-3 rounded-3 mb-0 user-select-all" style="background: var(--apple-card); border: 1px solid var(--apple-border); font-size: 0.8rem; white-space: pre-wrap; max-height: 260px; overflow: auto;"></pre>
+      </div>
+      </div> <!-- FIN drvCorreoSectionWrap -->
+
+      <!-- Botones principales: 1 solo botón para descargar toda la derivación en un único PDF -->
+      <div class="d-flex flex-column flex-md-row justify-content-center align-items-center flex-wrap gap-3 mt-2 mb-2">
+        <button type="button" class="drv-btn-subtle px-4 py-2" onclick="window.irAPasoDerivacion(3)">← Paso 3</button>
+        <button type="button" class="btn-apple-excel action-btn" onclick="window.guardarFichaNube()">
+          <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 16.9A5 5 0 0 0 18 7h-1.26a8 8 0 1 0-11.62 9"></path><polyline points="16 12 12 8 8 12"></polyline><line x1="12" y1="8" x2="12" y2="21"></line></svg>
+          Guardar en Nube
+        </button>
+        <button type="button" class="btn-apple action-btn" onclick="window.exportarPdfDerivacion('COMBINADO')">
+          <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
+          Generar PDF
+        </button>
+      </div>
+    </div>
+  </div> <!-- FIN contenedorDerivacion -->
+
+  <!-- Barra de acciones al final de la Epicrisis embebida en Derivación Paso 1 -->
+  <div id="drvPaso1Footer" class="d-flex flex-column flex-md-row justify-content-center align-items-center gap-3 mt-3 mb-4" style="display: none;">
+    <button type="button" class="btn-apple-excel action-btn" onclick="window.descargarEpicrisisSegura('excel')">
+      <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="8" y1="13" x2="16" y2="17"></line><line x1="16" y1="13" x2="8" y2="17"></line></svg>
+      Generar Excel (006)
+    </button>
+    <button type="button" class="btn-apple action-btn" onclick="window.descargarEpicrisisSegura('pdf')">
+      <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
+      Generar PDF (006)
+    </button>
+    <button type="button" class="btn-apple drv-btn-next" style="padding: 13px 26px;" onclick="window.irAPasoDerivacion(2)">
+      Continuar al Paso 2
+      <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
+    </button>
+  </div>
+
   <!-- BOTONES INFERIORES -->
   <div class="d-flex flex-column flex-md-row justify-content-center align-items-center gap-3 mt-5 mb-4 action-buttons-container">
     <button type="button" id="btnSaveCloudBottom" class="btn-apple action-btn" style="display: none;" onclick="guardarFichaNube()">
@@ -3574,6 +4305,53 @@
   </div>
 </div>
 
+<!-- MODAL EDITOR DE RECORTE (4 ESQUINAS + MULTI-TARJETA + FILTROS) -->
+<!-- Hijo directo de <body> para no quedar bloqueado tras .modal-backdrop -->
+<div class="modal fade" id="modalEditorCedula" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-centered modal-fullscreen-sm-down">
+    <div class="modal-content border-0 shadow-lg" style="background: var(--apple-card); color: var(--apple-text); border-radius: 18px;">
+      <div class="modal-header border-bottom" style="border-color: var(--apple-border) !important;">
+        <h6 class="modal-title fw-bold" id="drvEditorTitulo">Ajustar Recorte</h6>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+      </div>
+      <div class="modal-body p-3">
+        <div class="text-center p-2 rounded-3" style="background: #0f172a; touch-action: none;">
+          <canvas id="drvEditorCanvas" style="max-width: 100%; cursor: crosshair;"></canvas>
+        </div>
+
+        <!-- Selector prominente de Cédula 1 / 2 / 3 (solo modo grupal), debajo del canvas -->
+        <div id="drvEditorGrupalControls" class="mt-3 p-2 rounded-3 flex-wrap justify-content-between align-items-center gap-2" style="display: none; background: var(--apple-subcard-bg); border: 1px solid var(--apple-border);">
+          <div class="d-flex flex-wrap align-items-center gap-2">
+            <span class="small fw-bold text-muted me-1">Editando:</span>
+            <div id="drvEditorListaTarjetas" class="d-flex flex-wrap gap-2"></div>
+          </div>
+          <div class="d-flex flex-wrap gap-2">
+            <button type="button" id="btnDrvAgregarCedula" class="btn btn-sm btn-success rounded-pill px-3 fw-semibold" onclick="window.agregarTarjetaEditor()">+ Agregar Cédula</button>
+            <button type="button" class="btn btn-sm btn-outline-danger rounded-pill px-3" onclick="window.eliminarTarjetaActivaEditor()">Quitar</button>
+          </div>
+        </div>
+
+        <small class="text-muted d-block mt-2">Arrastra las 4 esquinas: se abrirá una <strong>lupa con zoom</strong> para ajustar con precisión. Toca cualquier recuadro para cambiar de cédula.</small>
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3">
+          <div class="btn-group btn-group-sm" role="group">
+            <button type="button" class="btn btn-outline-secondary" onclick="window.rotarEditorCanvas(-1)">⟲ 90°</button>
+            <button type="button" class="btn btn-outline-secondary" onclick="window.rotarEditorCanvas(1)">⟳ 90°</button>
+          </div>
+          <div class="btn-group btn-group-sm" role="group">
+            <button type="button" id="btnDrvFiltro_color" class="btn btn-outline-primary active" onclick="window.setFiltroEditor('color')">Color mejorado</button>
+            <button type="button" id="btnDrvFiltro_bn" class="btn btn-outline-primary" onclick="window.setFiltroEditor('bn')">Escáner B/N</button>
+            <button type="button" id="btnDrvFiltro_original" class="btn btn-outline-primary" onclick="window.setFiltroEditor('original')">Original</button>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer border-top" style="border-color: var(--apple-border) !important;">
+        <button type="button" class="btn btn-outline-secondary rounded-pill px-3" data-bs-dismiss="modal">Cancelar</button>
+        <button type="button" id="btnDrvAplicarRecorte" class="btn-apple px-4 py-2" onclick="window.aplicarRecorteEditor()">Aplicar recorte</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <!-- VISOR INTERNO DE PDF (VISTA PREVIA E IMPRESIÓN) -->
 <div class="modal fade" id="modalVisorPdf" tabindex="-1" aria-labelledby="visorPdfTitulo" aria-hidden="true">
   <div class="modal-dialog modal-xl modal-dialog-centered modal-fullscreen-md-down">
@@ -3605,7 +4383,7 @@
 <!-- pdf-lib local para 100% offline -->
 <script src="./vendor/pdf-lib.min.js" defer></script>
 <!-- Tu lógica separada -->
-<script type="module" src="./js/main.js?v=6.7"></script>
+<script type="module" src="./js/main.js?v=7.1"></script>
 <!-- NAVIDAD DICIEMBRE: QUITAR ESTA LÍNEA EN ENERO -->
 <script type="module" src="./navidad/navidad.js?v=1.0"></script>
 </body>

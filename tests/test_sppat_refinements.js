@@ -500,6 +500,8 @@ async function runSppatTests() {
   assert(relatoDraws.length >= 2, `Informe del Accidente debe aprovechar las 2 líneas cuando es largo (actual: ${relatoDraws.length})`);
   assert(relatoDraws.every(d => d.x >= 218.5), 'Ambas líneas de Informe del Accidente deben iniciar en x >= 218.5 (nunca a la izquierda x=62)');
   assert(!p4Texts.includes('13D01-SPPAT'), 'Reclamación NO debe forzar 2.3 Vehículo Asegurado por defecto');
+  const p4UbicAccDraws = p4Draws.filter(d => d.y >= 540 && d.y <= 555);
+  assert.strictEqual(p4UbicAccDraws.length, 0, 'Reclamación 2.2 NO debe copiar provincia/cantón/parroquia/barrio de residencia si no se ingresaron');
   const p4Punto3a5Draws = p4Draws.filter(d => d.y <= 400);
   assert.strictEqual(p4Punto3a5Draws.length, 0, 'Con incluirReclPuntos3a5=false, Puntos 3, 4 y 5 deben quedar completamente en blanco');
   assert(p4Draws.some(d => d.y >= 565 && d.x >= 510 && d.text === '2'), 'Reclamación 2.2 debe estampar hora del ACCIDENTE (22:15)');
@@ -560,11 +562,27 @@ async function runSppatTests() {
       reclDeclFecha: '2026-12-08',
       vehiculoAsegurado: true,
       vehiculoAseguradora: 'SPPAT',
-      llenarVehiculoSppat: true
+      llenarVehiculoSppat: true,
+      provinciaAccidente: 'MANABI',
+      cantonAccidente: 'PORTOVIEJO',
+      parroquiaAccidente: 'CRUCITA',
+      barrioAccidente: 'LAS GILCES',
+      modoLlegada: 'AMBULANCIA',
+      fuenteInfoManual: 'PARAMEDICO ECU 911',
+      entregaPersona: 'CUERPO DE BOMBEROS',
+      entregaTelefono: '052630911'
     }
   );
   const p4AltaDraws = docAlta._pages[3]._draws;
   const p4AltaTexts = p4AltaDraws.map(x => x.text);
+  const p5AltaDraws = docAlta._pages[4]._draws;
+  const p5AltaTexts = p5AltaDraws.map(x => x.text);
+  assert(p4AltaDraws.some(d => d.y >= 540 && d.y <= 555 && d.text === 'MANABI'), 'Reclamación 2.2 debe estampar provinciaAccidente');
+  assert(p4AltaDraws.some(d => d.y >= 540 && d.y <= 555 && d.text === 'PORTOVIEJO'), 'Reclamación 2.2 debe estampar cantonAccidente');
+  assert(p4AltaDraws.some(d => d.y >= 540 && d.y <= 555 && d.text === 'CRUCITA'), 'Reclamación 2.2 debe estampar parroquiaAccidente');
+  assert(p4AltaDraws.some(d => d.y >= 540 && d.y <= 555 && d.text === 'LAS GILCES'), 'Reclamación 2.2 debe estampar barrioAccidente');
+  assert(p5AltaDraws.some(d => d.text === 'X' && d.x >= 137 && d.x <= 156 && d.y >= 441 && d.y <= 457), '008 SPPAT debe marcar casilla AMBULANCIA');
+  assert(p5AltaTexts.includes('PARAMEDICO ECU 911') && p5AltaTexts.includes('CUERPO DE BOMBEROS') && p5AltaTexts.includes('052630911'), '008 SPPAT debe estampar fuenteInfoManual, entregaPersona y entregaTelefono');
   const egrAltaFechaDraws = p4AltaDraws.filter(d => d.y >= 354 && d.y <= 366 && d.x >= 139 && d.x <= 245);
   assert(egrAltaFechaDraws.length >= 6, 'Reclamación con Puntos 3-5 activos debe estampar Fecha de Egreso en ALTA DEFINITIVA');
   assert(p4AltaDraws.some(d => d.text === '13D01-SPPAT'), 'Reclamación debe estampar 2.3 cuando se marca vehículo asegurado');

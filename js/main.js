@@ -59,6 +59,7 @@ import {
   desglosarNombreMedico
 } from './epicrisis.js';
 import { inicializarContador, registrarFichaGenerada, mostrarModalEstadisticas } from './counter.js';
+import { inicializarModuloDerivacion, inicializarCedulasSppat, obtenerFilasCedulasSppatParaPdf } from './derivacionUi.js';
 
 // Inicializar configuración base
 initTheme();
@@ -1403,7 +1404,7 @@ if (isStandalone) {
 let modoAppActual = 'epi';
 try {
   const savedModo = localStorage.getItem('modoAppActual');
-  if (savedModo === 'sppat' || savedModo === 'epi' || savedModo === 'epicrisis' || savedModo === 'f008') {
+  if (savedModo === 'sppat' || savedModo === 'epi' || savedModo === 'epicrisis' || savedModo === 'f008' || savedModo === 'derivacion') {
     modoAppActual = savedModo;
   }
 } catch(e) {}
@@ -1414,6 +1415,7 @@ export function alternarModoApp() {
   if (modoAppActual === 'epi') nuevoModo = 'sppat';
   else if (modoAppActual === 'sppat') nuevoModo = 'f008';
   else if (modoAppActual === 'f008') nuevoModo = 'epicrisis';
+  else if (modoAppActual === 'epicrisis') nuevoModo = 'derivacion';
   cambiarFormularioDirecto(nuevoModo);
 }
 
@@ -1436,7 +1438,7 @@ export function cambiarModoApp(modo, esCargaInicial = false) {
   document.documentElement.setAttribute('data-modo', modo);
   document.body.setAttribute('data-modo', modo);
   try { localStorage.setItem('modoAppActual', modo); } catch(e) {}
-  if (!esCargaInicial && modoAnterior !== modo) {
+  if (!esCargaInicial && modoAnterior !== modo && modo !== 'derivacion') {
     loadFormData(modo, true);
   }
   window.sincronizarModoInputCedula?.();
@@ -1448,6 +1450,7 @@ export function cambiarModoApp(modo, esCargaInicial = false) {
   const optSppat = document.getElementById('optSwitchSppat');
   const optF008 = document.getElementById('optSwitchF008');
   const optEpicrisis = document.getElementById('optSwitchEpicrisis');
+  const optDerivacion = document.getElementById('optSwitchDerivacion');
 
   // 2. Elementos del Switcher en Móvil
   const mobileTitulo = document.getElementById('mobileTituloFormulario');
@@ -1457,6 +1460,7 @@ export function cambiarModoApp(modo, esCargaInicial = false) {
   const optSppatMobile = document.getElementById('optSwitchSppatMobile');
   const optF008Mobile = document.getElementById('optSwitchF008Mobile');
   const optEpicrisisMobile = document.getElementById('optSwitchEpicrisisMobile');
+  const optDerivacionMobile = document.getElementById('optSwitchDerivacionMobile');
 
   // 3. Encabezados de tarjetas adaptables
   const txtTituloUnidad = document.getElementById('txtTituloUnidadCard');
@@ -1467,6 +1471,7 @@ export function cambiarModoApp(modo, esCargaInicial = false) {
   const contSppat = document.getElementById('contenedorSppat');
   const contF008 = document.getElementById('contenedorF008');
   const contEpicrisis = document.getElementById('contenedorEpicrisis');
+  const contDerivacion = document.getElementById('contenedorDerivacion');
 
   const btnExportHeader = document.getElementById('btnExportarHeader');
   const btnGenPdfBottom = document.getElementById('btnGenerarPdfBottom');
@@ -1482,12 +1487,64 @@ export function cambiarModoApp(modo, esCargaInicial = false) {
   if (optSppat) optSppat.classList.remove('active');
   if (optF008) optF008.classList.remove('active');
   if (optEpicrisis) optEpicrisis.classList.remove('active');
+  if (optDerivacion) optDerivacion.classList.remove('active');
   if (optEpiMobile) optEpiMobile.classList.remove('active');
   if (optSppatMobile) optSppatMobile.classList.remove('active');
   if (optF008Mobile) optF008Mobile.classList.remove('active');
   if (optEpicrisisMobile) optEpicrisisMobile.classList.remove('active');
+  if (optDerivacionMobile) optDerivacionMobile.classList.remove('active');
 
-  if (modo === 'sppat') {
+  if (contDerivacion) contDerivacion.style.display = modo === 'derivacion' ? 'block' : 'none';
+
+  if (modo === 'derivacion') {
+    if (headerTitulo) headerTitulo.innerText = 'Derivación';
+    if (headerBadge) {
+      headerBadge.innerText = 'DERIVACIÓN';
+      headerBadge.className = 'badge-form-mode badge-derivacion';
+    }
+    if (optDerivacion) optDerivacion.classList.add('active');
+    if (optDerivacionMobile) optDerivacionMobile.classList.add('active');
+
+    if (mobileTitulo) mobileTitulo.innerText = 'Derivación';
+    if (mobileBadge) {
+      mobileBadge.innerText = 'DERIVACIÓN';
+      mobileBadge.className = 'badge-form-mode badge-derivacion';
+    }
+    if (mobileIconWrap) {
+      mobileIconWrap.className = 'mobile-switcher-icon-wrap icon-derivacion';
+      mobileIconWrap.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2 11 13"></path><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>`;
+    }
+
+    if (contEpi) contEpi.style.display = 'none';
+    if (contSppat) contSppat.style.display = 'none';
+    if (contF008) contF008.style.display = 'none';
+    if (contEpicrisis) contEpicrisis.style.display = 'block';
+    if (contDerivacion) contDerivacion.style.display = 'block';
+    if (txtTituloUnidad) txtTituloUnidad.innerText = 'Establecimiento de Salud';
+    const badgeADrv = document.getElementById('badgeSeccionA');
+    if (badgeADrv) badgeADrv.style.display = 'inline-flex';
+    if (txtTituloIdent) txtTituloIdent.innerText = 'Datos del Usuario / Paciente';
+    const lblFechaDrv = document.getElementById('lblFechaAtencion');
+    if (lblFechaDrv) lblFechaDrv.innerText = 'Fecha:';
+
+    if (btnExportHeader) {
+      btnExportHeader.innerHTML = `
+        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+        Generar PDF
+      `;
+      btnExportHeader.setAttribute('title', 'Generar PDF combinado de Derivación');
+    }
+    if (btnGenPdfBottom) btnGenPdfBottom.style.display = 'none';
+    if (btnGenExcelBottom) btnGenExcelBottom.style.display = 'none';
+    if (btnGenSppatBottom) btnGenSppatBottom.style.display = 'none';
+    if (btnGenSppatEpicrisisBottom) btnGenSppatEpicrisisBottom.style.display = 'none';
+    if (btnGenF008ExcelBottom) btnGenF008ExcelBottom.style.display = 'none';
+    if (btnGenF008Bottom) btnGenF008Bottom.style.display = 'none';
+    if (btnGenEpicrisisExcelBottom) btnGenEpicrisisExcelBottom.style.display = 'none';
+    if (btnGenEpicrisisPdfBottom) btnGenEpicrisisPdfBottom.style.display = 'none';
+
+    inicializarModuloDerivacion();
+  } else if (modo === 'sppat') {
     // Switcher Superior Izquierdo
     if (headerTitulo) headerTitulo.innerText = 'Expediente SPPAT';
     if (headerBadge) {
@@ -1540,6 +1597,7 @@ export function cambiarModoApp(modo, esCargaInicial = false) {
     if (btnGenEpicrisisPdfBottom) btnGenEpicrisisPdfBottom.style.display = 'none';
 
     sincronizarChipsRx();
+    inicializarCedulasSppat();
   } else if (modo === 'f008') {
     if (headerTitulo) headerTitulo.innerText = 'Formulario 008';
     if (headerBadge) {
@@ -1588,6 +1646,7 @@ export function cambiarModoApp(modo, esCargaInicial = false) {
     if (btnGenEpicrisisPdfBottom) btnGenEpicrisisPdfBottom.style.display = 'none';
 
     sincronizarChipsRx();
+    inicializarCedulasSppat();
   } else if (modo === 'epicrisis') {
     // Switcher Superior Izquierdo
     if (headerTitulo) headerTitulo.innerText = 'Epicrisis MSP';
@@ -1735,7 +1794,9 @@ export function cambiarModoApp(modo, esCargaInicial = false) {
 }
 
 export async function ejecutarExportarHeader() {
-  if (modoAppActual === 'sppat') {
+  if (modoAppActual === 'derivacion') {
+    await window.exportarPdfDerivacion?.('COMBINADO');
+  } else if (modoAppActual === 'sppat') {
     await descargarExpedienteSppat();
   } else if (modoAppActual === 'f008') {
     await descargarSolo008();
@@ -2144,8 +2205,13 @@ export async function descargarExpedienteSppat(opciones = {}) {
 
   try {
     const datos = recopilarDatosSppat();
-    const docsPrev = 5 + (datos.incluirEpicrisis ? 1 : 0) + (datos.incluir012a ? 1 : 0);
-    const pagsPrev = 6 + (datos.incluirEpicrisis ? 2 : 0) + (datos.incluir012a ? 1 : 0);
+    const incCed = document.getElementById('sppat_incluir_cedulas')?.checked !== false;
+    const filasCedSppat = incCed ? obtenerFilasCedulasSppatParaPdf() : [];
+    datos.incluirCedulas = incCed && filasCedSppat.length > 0;
+    datos.filasCedulas = filasCedSppat;
+    datos.mostrarEtiquetasCedulas = Boolean(document.getElementById('sppat_etiquetas_cedulas')?.checked);
+    const docsPrev = 5 + (datos.incluirEpicrisis ? 1 : 0) + (datos.incluir012a ? 1 : 0) + (datos.incluirCedulas ? 1 : 0);
+    const pagsPrev = 6 + (datos.incluirEpicrisis ? 2 : 0) + (datos.incluir012a ? 1 : 0) + (datos.incluirCedulas ? 1 : 0);
     mostrarLoader(`Compilando expediente oficial SPPAT (${docsPrev} documentos / ${pagsPrev} páginas)...`);
     const { blob, fileName, pageCount, includes012a, includesEpicrisis } = await generarExpedienteSppatBlob(datos);
     ocultarLoader();
@@ -3530,6 +3596,7 @@ function inicializarModuloMedicos() {
   setTimeout(() => {
     actualizarTipoEventoSppat();
     sincronizarChipsRx();
+    inicializarCedulasSppat();
     sincronizarEgresoConEpicrisisSppat();
     sincronizarMedicosPorEstablecimientoActual();
   }, 150);
@@ -3593,6 +3660,32 @@ window.copiarDireccionPacienteAFamiliarSppat = () => {
     el.dispatchEvent(new Event('input', { bubbles: true }));
     el.dispatchEvent(new Event('change', { bubbles: true }));
   }
+};
+window.copiarResidenciaAEventoSppat = () => {
+  const leerTextoSelect = id => {
+    const el = document.getElementById(id);
+    if (!el) return '';
+    if (el.tagName === 'SELECT') {
+      const opt = el.options[el.selectedIndex];
+      return ((opt && opt.value ? opt.text : '') || '').trim().toUpperCase();
+    }
+    return (el.value || '').trim().toUpperCase();
+  };
+  const mapa = [
+    ['sppat_prov_evento', leerTextoSelect('prov_residencia')],
+    ['sppat_canton_evento', leerTextoSelect('canton_residencia')],
+    ['sppat_parroquia_evento', leerTextoSelect('parroquia_residencia')],
+    ['sppat_barrio_evento', (document.getElementById('sppat_barrio')?.value || '').trim().toUpperCase()]
+  ];
+  mapa.forEach(([dstId, val]) => {
+    const el = document.getElementById(dstId);
+    if (el && val) {
+      el.value = val;
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+      el.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+  });
+  saveFormData('sppat');
 };
 window.recalcularGlasgowF008 = () => {
   const clampVal = (id, min, max) => {

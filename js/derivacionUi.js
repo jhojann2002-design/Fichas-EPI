@@ -1,0 +1,2820 @@
+// js/derivacionUi.js - Controlador interactivo del asistente de 4 pasos de Derivación Hospitalaria
+import {
+  PORTAL_IESS_CALIFICACION_URL,
+  parsearTexto053,
+  parsearTextoCertificadoIess,
+  generarChecklistDocumentos,
+  extraerDatosDesdeEpicrisis,
+  fusionarDatosDerivacion,
+  construirNombreAdjuntoDerivacion,
+  construirMembreteDerivacion,
+  construirCorreoDerivacion,
+  normalizarFechaISO,
+  formatearFechaDMY
+} from './derivacion.js';
+import {
+  guardarArchivoDerivacion,
+  obtenerArchivoDerivacion,
+  eliminarArchivoDerivacion
+} from './derivacionStore.js';
+import {
+  extraerTextoPdfOrdenado,
+  renderizarMiniaturasPdf,
+  cargarImagenSegura,
+  rotarCanvas90,
+  esquinasPorDefecto,
+  ordenarEsquinas,
+  detectarTarjetasEnCanvas,
+  recortarYProcesarTarjeta
+} from './derivacionScanner.js';
+import { compilarPdfDerivacion } from './derivacionPdf.js';
+import { asegurarPdfLib } from './epicrisis.js';
+import { mostrarLoader, ocultarLoader, abrirVisorPdf, debeUsarVisorPdf } from './ui.js';
+import { registrarFichaGenerada } from './counter.js';
+import { saveFormData, loadFormData } from './storage.js';
+import { escapeHtml } from './epiUtils.js';
+
+const STORAGE_FORM_KEY = 'derivacionFormData';
+const STORAGE_DEFAULTS_KEY = 'derivacionDefaultsServicio';
+
+const CAMPOS_TEXTO_DERIV = [
+  'drv_cedula', 'drv_nombre_px', 'drv_edad', 'drv_cond_edad', 'drv_sexo',
+  'drv_fecha_053', 'drv_fecha_gestion', 'drv_fecha_actualizacion',
+  'drv_fecha_membrete_053', 'drv_fecha_membrete_epicrisis',
+  'drv_area', 'drv_especialidad_sol', 'drv_codigo_proc', 'drv_nombre_proc',
+  'drv_motivo', 'drv_requerimiento', 'drv_tipo_req',
+  'drv_cie_1', 'drv_desc_1', 'drv_cie_2', 'drv_desc_2', 'drv_cie_3', 'drv_desc_3',
+  'drv_esp_que_solicita', 'drv_medico_solicita', 'drv_medico_esp', 'drv_prof_valida',
+  'drv_tipo_cobertura', 'drv_afil_cedula', 'drv_afil_nombre', 'drv_afil_sexo',
+  'drv_afil_edad', 'drv_afil_relacion',
+  'drv_unidad_deriva', 'drv_subsistema', 'drv_nivel', 'drv_jefe_servicio',
+  'drv_iess_texto'
+];
+
+const CAMPOS_FIJOS_SERVICIO = [
+  'drv_unidad_deriva', 'drv_subsistema', 'drv_nivel', 'drv_jefe_servicio', 'drv_esp_que_solicita'
+];
+
+// Estado en memoria (respaldado en IndexedDB para resistir recargas y cámara en celular)
+let _pasoActual = 1;
+let _epicrisisCache = {};
+let _ultimoPacienteEpiKey = '';
+let _ultimaCedulaDerivNubeCheck = '';
+let _derivNubeTimer = null;
+let _form053Cache = {};
+let _form053Nombre = '';
+let _certIessCache = {};
+let _conflictosActivos = [];
+let _modoSubidaCedulas = 'individual'; // 'individual' | 'grupal'
+let _filasCedulasCount = 1;
+let _iniciado = false;
+let _initPromise = null;
+
+// Archivos binarios / imágenes procesadas
+let _modoSubidaFirmados = 'pdf_unico'; // 'pdf_unico' | 'separado'
+let _ordenPdfFirmado = '053-epi'; // '053-epi' (default: orden oficial) | 'epi-053'
+let _pdfUnicoFirmado = null; // { bytes, name }
+let _thumbCache = {
+  referencia053: { sig: '', thumbs: [] },
+  epicrisis: { sig: '', thumbs: [] },
+  calificacionIess: { sig: '', thumbs: [] }
+};
+let _archivos = {
+  cedulas: [
+    { anverso: null, reverso: null },
+    { anverso: null, reverso: null },
+    { anverso: null, reverso: null }
+  ],
+  grupal: {
+    anversos: [], // [{ dataUrl, width, height, origIdx? }]
+    reversos: [],
+    srcAnversos: null,
+    srcReversos: null,
+    tarjetasAnversos: null,
+    tarjetasReversos: null,
+    filtroAnversos: 'color',
+    filtroReversos: 'color'
+  },
+  ssc: {
+    carnetAnverso: null,
+    carnetReverso: null,
+    comprobantePago: null
+  },
+  calificacionIess: null, // { tipo: 'pdf'|'img', bytes?, dataUrl?, mime, name }
+  referencia053: null,
+  epicrisis: null // PDF, img o { tipo: 'imgs', pages: [p1, p2], name }
+};
+
+// Estado del editor modal de recorte 4 esquinas / multi-tarjeta
+let _editor = {
+  destino: null, // { tipo: 'cedula', fila, lado } | { tipo: 'ssc', slot } | { tipo: 'grupal', lado }
+  canvas: null,
+  tarjetas: [], // Array de 4 esquinas [[{x,y}x4], ...]
+  indiceActivo: 0,
+  filtro: 'color',
+  dragCorner: -1,
+  viewScale: 1,
+  offsetX: 0,
+  offsetY: 0,
+  modalInst: null
+};
+
+function val(id) {
+  return (document.getElementById(id)?.value || '').trim();
+}
+
+function setVal(id, v) {
+  const el = document.getElementById(id);
+  if (el) el.value = v ?? '';
+}
+
+function toast(icon, title, text = '') {
+  if (typeof Swal !== 'undefined') {
+    Swal.fire({
+      toast: true,
+      position: 'top-end',
+      icon,
+      title,
+      text: text || undefined,
+      timer: text ? 3200 : 2000,
+      showConfirmButton: false
+    });
+  }
+}
+
+function descargarBlob(blob, fileName) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = fileName;
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => {
+    try { document.body.removeChild(a); } catch (_) {}
+    URL.revokeObjectURL(url);
+  }, 1000);
+}
+
+function mostrarPdfResultado(blob, fileName) {
+  if (!blob) return;
+  if (debeUsarVisorPdf()) {
+    abrirVisorPdf(blob, fileName);
+  } else {
+    descargarBlob(blob, fileName);
+  }
+}
+
+function guardarCamposTexto() {
+  const data = {
+    _pasoActual,
+    _modoSubidaCedulas,
+    _modoSubidaFirmados,
+    _ordenPdfFirmado,
+    _filasCedulasCount,
+    _form053Cache,
+    _form053Nombre,
+    drv_es_campesino: Boolean(document.getElementById('drv_es_campesino')?.checked),
+    drv_es_dependiente: Boolean(document.getElementById('drv_es_dependiente')?.checked),
+    drv_membretar: document.getElementById('drv_membretar')?.checked !== false,
+    drv_subir_correo: Boolean(document.getElementById('drv_subir_correo')?.checked),
+    drv_etiquetas_cedulas: Boolean(document.getElementById('drv_etiquetas_cedulas')?.checked),
+    drv_inc_cedulas: document.getElementById('drv_inc_cedulas')?.checked !== false,
+    drv_inc_calificacion: document.getElementById('drv_inc_calificacion')?.checked !== false,
+    drv_inc_ssc: document.getElementById('drv_inc_ssc')?.checked !== false,
+    drv_inc_053: document.getElementById('drv_inc_053')?.checked !== false,
+    drv_inc_epicrisis: document.getElementById('drv_inc_epicrisis')?.checked !== false
+  };
+  CAMPOS_TEXTO_DERIV.forEach(id => { data[id] = val(id); });
+  try { localStorage.setItem(STORAGE_FORM_KEY, JSON.stringify(data)); } catch (_) {}
+
+  // Guardar defaults fijos del servicio (jefe de servicio, unidad, subsistema, nivel)
+  const defs = {};
+  CAMPOS_FIJOS_SERVICIO.forEach(id => {
+    const v = val(id);
+    if (v) defs[id] = v;
+  });
+  try {
+    const prev = JSON.parse(localStorage.getItem(STORAGE_DEFAULTS_KEY) || '{}');
+    localStorage.setItem(STORAGE_DEFAULTS_KEY, JSON.stringify({ ...prev, ...defs }));
+  } catch (_) {}
+}
+
+function restaurarCamposTexto() {
+  let saved = null;
+  let defs = {};
+  try { saved = JSON.parse(localStorage.getItem(STORAGE_FORM_KEY) || 'null'); } catch (_) {}
+  try { defs = JSON.parse(localStorage.getItem(STORAGE_DEFAULTS_KEY) || '{}') || {}; } catch (_) {}
+
+  const hoy = new Date().toISOString().slice(0, 10);
+  if (saved) {
+    CAMPOS_TEXTO_DERIV.forEach(id => {
+      if (saved[id] !== undefined) setVal(id, saved[id]);
+    });
+    const setChk = (id, b) => {
+      const el = document.getElementById(id);
+      if (el && typeof b === 'boolean') el.checked = b;
+    };
+    setChk('drv_es_campesino', saved.drv_es_campesino);
+    setChk('drv_es_dependiente', saved.drv_es_dependiente);
+    setChk('drv_membretar', saved.drv_membretar);
+    setChk('drv_subir_correo', saved.drv_subir_correo);
+    aplicarVisibilidadSeccionCorreo(Boolean(saved.drv_subir_correo));
+    setChk('drv_etiquetas_cedulas', saved.drv_etiquetas_cedulas);
+    setChk('drv_inc_cedulas', saved.drv_inc_cedulas);
+    setChk('drv_inc_calificacion', saved.drv_inc_calificacion);
+    setChk('drv_inc_ssc', saved.drv_inc_ssc);
+    setChk('drv_inc_053', saved.drv_inc_053);
+    setChk('drv_inc_epicrisis', saved.drv_inc_epicrisis);
+    if (saved._pasoActual) _pasoActual = Math.min(4, Math.max(1, Number(saved._pasoActual) || 1));
+    if (saved._modoSubidaCedulas === 'grupal' || saved._modoSubidaCedulas === 'individual') {
+      _modoSubidaCedulas = saved._modoSubidaCedulas;
+    }
+    if (saved._modoSubidaFirmados === 'separado' || saved._modoSubidaFirmados === 'pdf_unico') {
+      _modoSubidaFirmados = saved._modoSubidaFirmados;
+    }
+    if (saved._ordenPdfFirmado === 'epi-053' || saved._ordenPdfFirmado === '053-epi') {
+      _ordenPdfFirmado = saved._ordenPdfFirmado;
+    }
+    if (saved._filasCedulasCount) _filasCedulasCount = Math.min(3, Math.max(1, Number(saved._filasCedulasCount) || 1));
+    if (saved._form053Cache && typeof saved._form053Cache === 'object') _form053Cache = saved._form053Cache;
+    if (typeof saved._form053Nombre === 'string') _form053Nombre = saved._form053Nombre;
+  }
+
+  // Aplicar defaults fijos del servicio donde esté vacío
+  CAMPOS_FIJOS_SERVICIO.forEach(id => {
+    if (!val(id) && defs[id]) setVal(id, defs[id]);
+  });
+  if (!val('drv_subsistema')) setVal('drv_subsistema', 'IESS');
+  if (!val('drv_nivel')) setVal('drv_nivel', 'III');
+  if (!val('drv_unidad_deriva')) setVal('drv_unidad_deriva', 'HOSPITAL GENERAL - PORTOVIEJO');
+  if (!val('drv_area')) setVal('drv_area', 'HOSPITALIZACION');
+  if (!val('drv_fecha_actualizacion')) setVal('drv_fecha_actualizacion', hoy);
+}
+
+async function persistirArchivos() {
+  // Guardar cada slot por separado en IndexedDB para evitar fallos por tamaño o buffers transferidos
+  try {
+    await Promise.all([
+      guardarArchivoDerivacion('slot_cedulas', _archivos.cedulas),
+      guardarArchivoDerivacion('slot_grupal', _archivos.grupal),
+      guardarArchivoDerivacion('slot_ssc', _archivos.ssc),
+      guardarArchivoDerivacion('slot_calificacionIess', _archivos.calificacionIess),
+      guardarArchivoDerivacion('slot_referencia053', _archivos.referencia053),
+      guardarArchivoDerivacion('slot_epicrisis', _archivos.epicrisis)
+    ]);
+  } catch (err) {
+    console.warn('No se pudieron persistir los archivos de Derivación:', err);
+  }
+}
+
+async function restaurarArchivos() {
+  try {
+    const [cedulas, grupal, ssc, calif, ref053, epi, legacy] = await Promise.all([
+      obtenerArchivoDerivacion('slot_cedulas'),
+      obtenerArchivoDerivacion('slot_grupal'),
+      obtenerArchivoDerivacion('slot_ssc'),
+      obtenerArchivoDerivacion('slot_calificacionIess'),
+      obtenerArchivoDerivacion('slot_referencia053'),
+      obtenerArchivoDerivacion('slot_epicrisis'),
+      obtenerArchivoDerivacion('estado_archivos')
+    ]);
+
+    const srcCed = Array.isArray(cedulas) ? cedulas : (Array.isArray(legacy?.cedulas) ? legacy.cedulas : null);
+    if (srcCed) {
+      for (let i = 0; i < 3; i++) {
+        _archivos.cedulas[i] = srcCed[i] || { anverso: null, reverso: null };
+      }
+    }
+    const srcGrp = grupal || legacy?.grupal;
+    if (srcGrp && typeof srcGrp === 'object') {
+      _archivos.grupal.anversos = Array.isArray(srcGrp.anversos) ? srcGrp.anversos : [];
+      _archivos.grupal.reversos = Array.isArray(srcGrp.reversos) ? srcGrp.reversos : [];
+      _archivos.grupal.srcAnversos = srcGrp.srcAnversos || null;
+      _archivos.grupal.srcReversos = srcGrp.srcReversos || null;
+      _archivos.grupal.tarjetasAnversos = Array.isArray(srcGrp.tarjetasAnversos) ? srcGrp.tarjetasAnversos : null;
+      _archivos.grupal.tarjetasReversos = Array.isArray(srcGrp.tarjetasReversos) ? srcGrp.tarjetasReversos : null;
+      _archivos.grupal.filtroAnversos = srcGrp.filtroAnversos || 'color';
+      _archivos.grupal.filtroReversos = srcGrp.filtroReversos || 'color';
+    }
+    const srcSsc = ssc || legacy?.ssc;
+    if (srcSsc && typeof srcSsc === 'object') {
+      _archivos.ssc.carnetAnverso = srcSsc.carnetAnverso || null;
+      _archivos.ssc.carnetReverso = srcSsc.carnetReverso || null;
+      _archivos.ssc.comprobantePago = srcSsc.comprobantePago || null;
+    }
+    const mapa = {
+      calificacionIess: calif ?? legacy?.calificacionIess ?? null,
+      referencia053: ref053 ?? legacy?.referencia053 ?? null,
+      epicrisis: epi ?? legacy?.epicrisis ?? null
+    };
+    Object.entries(mapa).forEach(([k, v]) => {
+      if (v) _archivos[k] = v;
+    });
+  } catch (err) {
+    console.warn('Error restaurando archivos de Derivación:', err);
+  }
+}
+
+function renderizarResumen053() {
+  const res053 = document.getElementById('drvResumen053');
+  if (!res053) return;
+  const p = _form053Cache;
+  if (!p || (!p.nombrePaciente && !p.cedula && !p.especialidadSolicitada && !_form053Nombre)) {
+    res053.innerHTML = '';
+    return;
+  }
+  const dxStr = (Array.isArray(p.diagnosticos) ? p.diagnosticos : []).map(d => `${escapeHtml(d.cie)} ${escapeHtml(d.descripcion)}`).join(' | ') || 'No detectado';
+  res053.innerHTML = `
+    <div class="p-2 rounded-3 mt-2" style="background: var(--apple-card); border: 1px solid var(--apple-border); font-size: 0.82rem;">
+      <div class="fw-bold text-info mb-1">053 guardado: ${escapeHtml(_form053Nombre || 'Form. 053')}</div>
+      <div><strong>Paciente:</strong> ${escapeHtml(p.nombrePaciente || '—')} · <strong>C.I.:</strong> ${escapeHtml(p.cedula || '—')}</div>
+      <div><strong>Especialidad solicitada:</strong> ${escapeHtml(p.especialidadSolicitada || '—')} · <strong>CPT:</strong> ${p.codigoProcedimiento ? escapeHtml(p.codigoProcedimiento) : '<em>(vacío — edita si aplica)</em>'}</div>
+      <div><strong>Diagnósticos:</strong> ${dxStr}</div>
+      <div><strong>Médico 053:</strong> ${escapeHtml(p.medicoSolicita || '—')} · <strong>Fecha:</strong> ${escapeHtml(p.fecha053 || '—')} ${escapeHtml(p.hora053 || '')}</div>
+    </div>
+  `;
+}
+
+// =====================================================================
+// NAVEGACIÓN DE PASOS (1 -> 4)
+// =====================================================================
+export function irAPasoDerivacion(paso) {
+  const prevPaso = _pasoActual;
+  const n = Math.min(4, Math.max(1, Number(paso) || 1));
+
+  // Al salir del Paso 1, guardar la Epicrisis embebida y sincronizar sus datos automáticamente
+  if (prevPaso === 1 && n !== 1 && typeof window !== 'undefined' && window.modoAppActual === 'derivacion') {
+    try { saveFormData('epicrisis'); } catch (_) {}
+    sincronizarDesdeEpicrisisActual(false);
+  }
+
+  _pasoActual = n;
+  if (typeof document !== 'undefined' && document.body) {
+    document.body.setAttribute('data-drv-paso', String(n));
+  }
+  const fill = document.getElementById('drvStepperFill');
+  if (fill) {
+    fill.style.width = `${((n - 1) / 3) * 100}%`;
+  }
+  for (let i = 1; i <= 4; i++) {
+    const panel = document.getElementById(`drvPasoPanel${i}`);
+    const btn = document.getElementById(`drvStepBtn${i}`);
+    const numEl = btn?.querySelector('.drv-step-num');
+    if (panel) {
+      if (i === n) {
+        panel.style.display = 'block';
+        panel.classList.remove('drv-panel-anim');
+        void panel.offsetWidth;
+        panel.classList.add('drv-panel-anim');
+      } else {
+        panel.style.display = 'none';
+      }
+    }
+    if (btn) {
+      btn.classList.toggle('active', i === n);
+      btn.classList.toggle('completed', i < n);
+      btn.setAttribute('aria-current', i === n ? 'step' : 'false');
+    }
+    if (numEl) {
+      numEl.innerHTML = i < n
+        ? '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>'
+        : String(i);
+    }
+  }
+  if (n === 3) renderizarSlotsPaso3();
+  if (n === 4) {
+    renderizarResumenAdjuntosPaso4();
+    actualizarVistaPreviaCorreo();
+  }
+  guardarCamposTexto();
+}
+
+function enlazarDropzonesDerivacion() {
+  document.querySelectorAll('[data-drv-drop]').forEach((zone) => {
+    if (zone.dataset.dropBound === '1') return;
+    zone.dataset.dropBound = '1';
+    const tipo = zone.dataset.drvDrop;
+    ['dragenter', 'dragover'].forEach((evt) => {
+      zone.addEventListener(evt, (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        zone.classList.add('is-dragover');
+      });
+    });
+    ['dragleave', 'drop'].forEach((evt) => {
+      zone.addEventListener(evt, (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        zone.classList.remove('is-dragover');
+      });
+    });
+    zone.addEventListener('drop', (e) => {
+      const file = e.dataTransfer?.files?.[0];
+      if (!file) return;
+      if (tipo === '053') manejarSubida053Digital(file);
+      else if (tipo === 'iess') manejarSubidaCalificacionIess(file);
+      else if (tipo === 'firmadoUnico') manejarSubidaPdfFirmadoUnico(file);
+      else manejarSubidaAdjuntoFirmado(tipo, file);
+    });
+  });
+}
+
+// =====================================================================
+// PASO 1: EPICRISIS (FUENTE PRINCIPAL)
+// =====================================================================
+function leerEpicrisisGuardada() {
+  try {
+    const raw = localStorage.getItem('epicrisisFormData');
+    return raw ? JSON.parse(raw) : {};
+  } catch (_) {
+    return {};
+  }
+}
+
+function obtenerFechasPorTipoDerivacion() {
+  const hoy = new Date().toISOString().slice(0, 10);
+  const fPrel = normalizarFechaISO(val('drv_fecha_actualizacion')) || normalizarFechaISO(_certIessCache?.fecha) || hoy;
+  const f053 = normalizarFechaISO(val('drv_fecha_membrete_053'))
+    || normalizarFechaISO(_form053Cache?.fecha053)
+    || normalizarFechaISO(val('drv_fecha_053'))
+    || fPrel;
+  const fEpi = normalizarFechaISO(val('drv_fecha_membrete_epicrisis'))
+    || normalizarFechaISO(_epicrisisCache?.fechaAtencion)
+    || fPrel;
+  return {
+    REFERENCIA: f053,
+    EPICRISIS: fEpi,
+    PRELACION: fPrel
+  };
+}
+
+async function detectarFechaDesdePdfBytes(bytes) {
+  if (!bytes || !bytes.length) return '';
+  try {
+    const ab = bytes instanceof Uint8Array ? bytes.slice(0).buffer : bytes.slice(0);
+    const txt = await extraerTextoPdfOrdenado(ab);
+    if (!txt || !txt.trim()) return '';
+    // Preferir fechas ISO YYYY-MM-DD / YYYY/MM/DD o DD/MM/YYYY / DD-MM-YYYY recientes (>= 2020)
+    const candidatas = [];
+    const reIso = /\b(20[2-3]\d)[-\/](0[1-9]|1[0-2])[-\/](0[1-9]|[12]\d|3[01])\b/g;
+    const reDmy = /\b(0[1-9]|[12]\d|3[01])[-\/](0[1-9]|1[0-2])[-\/](20[2-3]\d)\b/g;
+    let m;
+    while ((m = reIso.exec(txt)) !== null) {
+      candidatas.push(`${m[1]}-${m[2]}-${m[3]}`);
+    }
+    while ((m = reDmy.exec(txt)) !== null) {
+      candidatas.push(`${m[3]}-${m[2]}-${m[1]}`);
+    }
+    if (!candidatas.length) return '';
+    // Tomar la fecha válida más reciente (ej. fecha de egreso/emisión, no fecha de nacimiento)
+    const hoy = new Date().toISOString().slice(0, 10);
+    const validas = [...new Set(candidatas)].filter(f => f <= hoy).sort();
+    return validas.length ? validas[validas.length - 1] : candidatas[candidatas.length - 1];
+  } catch (_) {
+    return '';
+  }
+}
+
+function programarChequeoDerivacionNube(cedulaRaw) {
+  const ced = String(cedulaRaw || '').trim();
+  if (!/^\d{10}$/.test(ced) || ced === _ultimaCedulaDerivNubeCheck) return;
+  if (typeof window === 'undefined' || typeof window.obtenerResumenDerivacionCompartida !== 'function') return;
+  clearTimeout(_derivNubeTimer);
+  _derivNubeTimer = setTimeout(async () => {
+    if (window.modoAppActual !== 'derivacion') return;
+    _ultimaCedulaDerivNubeCheck = ced;
+    const res = await window.obtenerResumenDerivacionCompartida(ced);
+    if (res && typeof window.cargarDerivacionCompartida === 'function') {
+      await window.cargarDerivacionCompartida(ced, { confirmar: true });
+    }
+  }, 480);
+}
+
+export async function buscarDerivacionPorCedulaNube(cedulaOpcional = '') {
+  if (typeof window === 'undefined' || typeof window.cargarDerivacionCompartida !== 'function') {
+    toast('warning', 'Módulo de nube no disponible');
+    return;
+  }
+  let ced = String(cedulaOpcional || val('drv_cedula') || document.getElementById('cedula')?.value || '').trim();
+  if (!/^\d{10}$/.test(ced) && typeof Swal !== 'undefined') {
+    const { value } = await Swal.fire({
+      title: 'Cargar derivación compartida',
+      input: 'text',
+      inputAttributes: { inputmode: 'numeric', maxlength: '10' },
+      inputLabel: 'Ingresa la cédula del paciente (10 dígitos)',
+      inputPlaceholder: 'Ej: 1354669713',
+      showCancelButton: true,
+      confirmButtonText: 'Buscar en la nube',
+      cancelButtonText: 'Cancelar',
+      confirmButtonColor: '#0891b2'
+    });
+    ced = String(value || '').trim();
+  }
+  if (!/^\d{10}$/.test(ced)) return;
+  _ultimaCedulaDerivNubeCheck = ced;
+  await window.cargarDerivacionCompartida(ced, { confirmar: false });
+}
+
+export function sincronizarDesdeEpicrisisActual(mostrarToast = false, forzar = false) {
+  const prevKey = _ultimoPacienteEpiKey;
+  const raw = leerEpicrisisGuardada();
+  _epicrisisCache = extraerDatosDesdeEpicrisis(raw);
+  const newKey = `${_epicrisisCache.cedula || ''}|${_epicrisisCache.nombrePaciente || ''}`;
+  const cambioPaciente = Boolean((prevKey && newKey && prevKey !== newKey) || forzar);
+  if (newKey !== '|') _ultimoPacienteEpiKey = newKey;
+
+  if (_epicrisisCache.fechaAtencion && (forzar || !val('drv_fecha_membrete_epicrisis'))) {
+    setVal('drv_fecha_membrete_epicrisis', _epicrisisCache.fechaAtencion);
+  }
+
+  const resEl = document.getElementById('drvResumenEpicrisis');
+  if (resEl) {
+    if (_epicrisisCache.nombrePaciente || _epicrisisCache.cedula) {
+      const dx1 = _epicrisisCache.diagnosticos[0];
+      resEl.innerHTML = `
+        <div class="d-flex flex-wrap gap-2 align-items-center">
+          <span class="badge bg-success-subtle text-success-emphasis rounded-pill">Epicrisis detectada</span>
+          <strong>${_epicrisisCache.nombrePaciente || 'Sin nombre'}</strong>
+          <span class="text-muted">C.I.: ${_epicrisisCache.cedula || '—'}</span>
+          ${_epicrisisCache.edad ? `<span class="text-muted">Edad: ${_epicrisisCache.edad} ${_epicrisisCache.condicionEdad || 'A'}</span>` : ''}
+          ${dx1 ? `<span class="badge bg-primary-subtle text-primary-emphasis">${dx1.cie || ''} ${dx1.descripcion || ''}</span>` : ''}
+        </div>
+      `;
+    } else {
+      resEl.innerHTML = `<small class="text-muted">Aún no hay una Epicrisis guardada. Puedes llenarla primero o continuar con el PDF 053.</small>`;
+    }
+  }
+  aplicarFusionEnFormulario(cambioPaciente);
+  if (mostrarToast) {
+    if (_epicrisisCache.nombrePaciente || _epicrisisCache.cedula) {
+      toast('success', 'Datos actualizados desde Epicrisis');
+    } else {
+      toast('info', 'No hay datos en Epicrisis todavía');
+    }
+  }
+}
+
+function aplicarFusionEnFormulario(sobrescribirPaciente = false) {
+  const { datos, conflictos } = fusionarDatosDerivacion({
+    epicrisis: _epicrisisCache,
+    form053: _form053Cache,
+    certIess: _certIessCache
+  });
+  _conflictosActivos = conflictos;
+
+  const setIfPresent = (id, v) => {
+    if (v !== undefined && v !== null && String(v).trim() !== '') {
+      setVal(id, String(v).trim());
+    }
+  };
+  const setIfEmpty = (id, v) => {
+    if ((sobrescribirPaciente || !val(id)) && v !== undefined && v !== null && String(v).trim() !== '') {
+      setVal(id, String(v).trim());
+    }
+  };
+
+  setIfEmpty('drv_cedula', datos.cedula);
+  setIfEmpty('drv_nombre_px', datos.nombrePaciente);
+  setIfEmpty('drv_sexo', datos.sexo);
+  setIfEmpty('drv_edad', datos.edad);
+  if (datos.condicionEdad && (sobrescribirPaciente || !val('drv_cond_edad'))) setVal('drv_cond_edad', datos.condicionEdad);
+  setIfEmpty('drv_unidad_deriva', datos.unidadDeriva);
+  setIfEmpty('drv_subsistema', datos.subsistema);
+  setIfEmpty('drv_fecha_053', datos.fechaInicio053);
+  setIfEmpty('drv_fecha_gestion', datos.fechaGestion);
+  if (datos.fechaInicio053 && !val('drv_fecha_membrete_053')) setVal('drv_fecha_membrete_053', datos.fechaInicio053);
+  if (_epicrisisCache.fechaAtencion && (sobrescribirPaciente || !val('drv_fecha_membrete_epicrisis'))) {
+    setVal('drv_fecha_membrete_epicrisis', _epicrisisCache.fechaAtencion);
+  }
+  setIfEmpty('drv_area', datos.areaSolicita);
+  setIfEmpty('drv_especialidad_sol', datos.especialidadSolicitada);
+  setIfEmpty('drv_motivo', datos.motivoDerivacion);
+  setIfEmpty('drv_codigo_proc', datos.codigoProcedimiento);
+  setIfEmpty('drv_medico_solicita', datos.medicoSolicita);
+  setIfEmpty('drv_medico_esp', datos.medicoEspecialidad);
+  if ((sobrescribirPaciente || !val('drv_prof_valida')) && datos.medicoSolicita) setVal('drv_prof_valida', datos.medicoSolicita);
+  setIfEmpty('drv_cie_1', datos.diagnosticoPrincipalCie);
+  setIfEmpty('drv_desc_1', datos.diagnosticoPrincipalDesc);
+  setIfEmpty('drv_cie_2', datos.diagnosticoSec1Cie);
+  setIfEmpty('drv_desc_2', datos.diagnosticoSec1Desc);
+  setIfEmpty('drv_cie_3', datos.diagnosticoSec2Cie);
+  setIfEmpty('drv_desc_3', datos.diagnosticoSec2Desc);
+  if (datos.tipoCobertura) setIfPresent('drv_tipo_cobertura', datos.tipoCobertura);
+  if (datos.afiliadoCedula) setIfPresent('drv_afil_cedula', datos.afiliadoCedula);
+  if (datos.afiliadoNombre) setIfPresent('drv_afil_nombre', datos.afiliadoNombre);
+
+  renderizarAlertasConflictos();
+  actualizarChecklistUI();
+  actualizarVistaPreviaCorreo();
+  guardarCamposTexto();
+}
+
+function renderizarAlertasConflictos() {
+  const cont = document.getElementById('drvConflictosBox');
+  if (!cont) return;
+  if (!_conflictosActivos.length) {
+    cont.style.display = 'none';
+    cont.innerHTML = '';
+    return;
+  }
+  const mapaId = {
+    ciePrincipal: 'drv_cie_1',
+    cedula: 'drv_cedula',
+    nombrePaciente: 'drv_nombre_px',
+    sexo: 'drv_sexo'
+  };
+  cont.style.display = 'block';
+  cont.innerHTML = `
+    <div class="fw-bold mb-2" style="font-size: 0.84rem;">Diferencias detectadas entre Epicrisis y Form. 053 (elige cuál conservar):</div>
+    <div class="d-flex flex-column gap-2">
+      ${_conflictosActivos.map((c, idx) => `
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 p-2 rounded-3" style="background: rgba(255,193,7,0.12); border: 1px solid rgba(255,193,7,0.35);">
+          <div style="font-size: 0.82rem;"><strong>${c.label}:</strong> Epicrisis = <code>${c.valorEpicrisis}</code> · 053 = <code>${c.valor053}</code></div>
+          <div class="d-flex gap-1">
+            <button type="button" class="btn btn-sm btn-outline-primary py-0 px-2" onclick="window.resolverConflictoDerivacion('${mapaId[c.campo] || ''}', '${String(c.valorEpicrisis).replace(/'/g, "\\'")}', ${idx})">Usar Epicrisis</button>
+            <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" onclick="window.resolverConflictoDerivacion('${mapaId[c.campo] || ''}', '${String(c.valor053).replace(/'/g, "\\'")}', ${idx})">Usar 053</button>
+          </div>
+        </div>
+      `).join('')}
+    </div>
+  `;
+}
+
+export function resolverConflictoDerivacion(inputId, valor, idx) {
+  if (inputId) setVal(inputId, valor);
+  _conflictosActivos.splice(idx, 1);
+  renderizarAlertasConflictos();
+  actualizarVistaPreviaCorreo();
+  guardarCamposTexto();
+}
+
+// =====================================================================
+// PASO 2: PDF 053 DIGITAL + CALIFICACIÓN IESS + CHECKLIST
+// =====================================================================
+export async function manejarSubida053Digital(file) {
+  if (!file) return;
+  mostrarLoader('Leyendo Form. 053 digital...', 'Extrayendo datos con PDF.js local.');
+  try {
+    const ab = await file.arrayBuffer();
+    const texto = await extraerTextoPdfOrdenado(ab);
+    const parsed = parsearTexto053(texto);
+    _form053Cache = parsed;
+    _form053Nombre = file.name;
+
+    // Rellenar campos propios del 053 si están presentes
+    const forzarSi = (id, v) => { if (v) setVal(id, v); };
+    forzarSi('drv_fecha_053', parsed.fecha053);
+    forzarSi('drv_fecha_membrete_053', parsed.fecha053);
+    forzarSi('drv_area', parsed.servicioSolicita);
+    forzarSi('drv_especialidad_sol', parsed.especialidadSolicitada);
+    forzarSi('drv_motivo', parsed.motivoDescripcion);
+    if (parsed.codigoProcedimiento) setVal('drv_codigo_proc', parsed.codigoProcedimiento);
+
+    // Completar el resto sin sobrescribir Epicrisis en silencio
+    aplicarFusionEnFormulario();
+    renderizarResumen053();
+    guardarCamposTexto();
+    toast('success', 'Form. 053 leído correctamente');
+  } catch (err) {
+    console.error('Error leyendo 053:', err);
+    toast('error', 'No se pudo leer el 053', 'Asegúrate de que sea el PDF digital del HCAM (no escaneado).');
+  } finally {
+    ocultarLoader();
+  }
+}
+
+export async function abrirPortalIessConCedula() {
+  const cedula = val('drv_cedula');
+  if (cedula && navigator.clipboard && navigator.clipboard.writeText) {
+    try { await navigator.clipboard.writeText(cedula); } catch (_) {}
+  }
+  window.open(PORTAL_IESS_CALIFICACION_URL, '_blank', 'noopener,noreferrer');
+  toast(
+    'info',
+    cedula ? `Cédula ${cedula} copiada` : 'Portal IESS abierto',
+    'Completa el Altcha en el portal. Luego pega el texto o sube el PDF (Ctrl + P).'
+  );
+}
+
+export function procesarTextoCertificadoIess(texto, origen = 'texto', { soloVista = false } = {}) {
+  const parsed = parsearTextoCertificadoIess(texto);
+  _certIessCache = parsed;
+
+  const chkCamp = document.getElementById('drv_es_campesino');
+  const chkDep = document.getElementById('drv_es_dependiente');
+  if (chkCamp) chkCamp.checked = Boolean(parsed.esCampesino);
+  if (chkDep) chkDep.checked = Boolean(parsed.esDependiente);
+
+  if (parsed.tipoCoberturaCorreo) setVal('drv_tipo_cobertura', parsed.tipoCoberturaCorreo);
+  if (parsed.afiliadoCedula) setVal('drv_afil_cedula', parsed.afiliadoCedula);
+  if (parsed.afiliadoNombre) setVal('drv_afil_nombre', parsed.afiliadoNombre);
+  if (parsed.fecha && (!soloVista || !val('drv_fecha_actualizacion'))) setVal('drv_fecha_actualizacion', parsed.fecha);
+  if (parsed.cedula && !val('drv_cedula')) setVal('drv_cedula', parsed.cedula);
+  if (parsed.nombre && !val('drv_nombre_px')) setVal('drv_nombre_px', parsed.nombre);
+
+  const badgeEl = document.getElementById('drvResumenIess');
+  if (badgeEl) {
+    const cobHtml = parsed.conCobertura === false
+      ? '<span class="badge bg-danger rounded-pill">SIN COBERTURA IESS</span>'
+      : (parsed.conCobertura === true
+        ? '<span class="badge bg-success rounded-pill">CON COBERTURA IESS</span>'
+        : '<span class="badge bg-secondary rounded-pill">REVISAR COBERTURA</span>');
+    const tipoHtml = parsed.esCampesino
+      ? '<span class="badge bg-warning text-dark rounded-pill">SEGURO CAMPESINO (SSC)</span>'
+      : '<span class="badge bg-primary rounded-pill">SEGURO GENERAL</span>';
+    const depHtml = parsed.esDependiente
+      ? '<span class="badge bg-info text-dark rounded-pill">DEPENDIENTE / ACREDITADO</span>'
+      : '<span class="badge bg-outline-secondary border rounded-pill">TITULAR</span>';
+    badgeEl.innerHTML = `
+      <div class="p-2 rounded-3 mt-2" style="background: var(--apple-subcard-bg); border: 1px solid var(--apple-border); font-size: 0.82rem;">
+        <div class="d-flex flex-wrap gap-1 mb-1">${cobHtml} ${tipoHtml} ${depHtml}</div>
+        <div><strong>Asegurado:</strong> ${escapeHtml(parsed.nombre || '—')} (${escapeHtml(parsed.cedula || '—')})</div>
+        <div><strong>Afiliación:</strong> ${escapeHtml(parsed.tipoAfiliacion || '—')} · <strong>Obs.:</strong> ${escapeHtml(parsed.observacion || '—')}</div>
+        ${parsed.acreditadores.length > 0 ? `<div class="mt-1"><strong>Acreditador(es):</strong> ${parsed.acreditadores.map(a => `${escapeHtml(a.nombre)} (${escapeHtml(a.cedula)}) - ${escapeHtml(a.tipo)}`).join(' | ')}</div>` : ''}
+        <div class="text-muted mt-1" style="font-size:0.74rem;">Fuente: ${escapeHtml(origen)}</div>
+      </div>
+    `;
+  }
+
+  const edadNum = parseInt(val('drv_edad'), 10);
+  const esMenor = !isNaN(edadNum) && (val('drv_cond_edad') !== 'A' || edadNum < 18);
+  const checklist = generarChecklistDocumentos({
+    esCampesino: Boolean(parsed.esCampesino),
+    esDependiente: Boolean(parsed.esDependiente),
+    esMenor
+  });
+  _filasCedulasCount = checklist.filasCedulasSugeridas;
+  actualizarChecklistUI();
+  actualizarVistaPreviaCorreo();
+  guardarCamposTexto();
+}
+
+export async function manejarSubidaCalificacionIess(file) {
+  if (!file) return;
+  const esPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
+  mostrarLoader('Procesando Calificación IESS...', esPdf ? 'Leyendo PDF localmente.' : 'Preparando captura.');
+  try {
+    if (esPdf) {
+      const ab = await file.arrayBuffer();
+      const bytes = new Uint8Array(ab.slice(0));
+      _archivos.calificacionIess = { tipo: 'pdf', bytes, mime: 'application/pdf', name: file.name };
+      await persistirArchivos();
+      const texto = await extraerTextoPdfOrdenado(ab.slice(0));
+      if (texto.trim()) {
+        setVal('drv_iess_texto', texto);
+        procesarTextoCertificadoIess(texto, `PDF: ${file.name}`);
+      } else {
+        toast('info', 'PDF guardado', 'Parece ser un PDF imagen; confirma manualmente Seguro General / SSC y Titular / Dependiente.');
+      }
+    } else {
+      const canvas = await cargarImagenSegura(file, 1800);
+      const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
+      _archivos.calificacionIess = { tipo: 'img', dataUrl, mime: 'image/jpeg', name: file.name };
+      await persistirArchivos();
+      toast('success', 'Captura IESS adjuntada', 'Confirma abajo si es Seguro General o Campesino y si es Titular o Dependiente.');
+    }
+    renderizarResumenAdjuntosPaso4();
+  } catch (err) {
+    console.error(err);
+    toast('error', 'Error procesando Calificación IESS');
+  } finally {
+    ocultarLoader();
+  }
+}
+
+export function actualizarChecklistUI() {
+  const esCamp = Boolean(document.getElementById('drv_es_campesino')?.checked);
+  const esDep = Boolean(document.getElementById('drv_es_dependiente')?.checked);
+  const edadNum = parseInt(val('drv_edad'), 10);
+  const condEdad = val('drv_cond_edad') || 'A';
+  const esMenor = !isNaN(edadNum) && (condEdad !== 'A' || edadNum < 18);
+  const chk = generarChecklistDocumentos({ esCampesino: esCamp, esDependiente: esDep, esMenor });
+
+  const box = document.getElementById('drvChecklistBox');
+  if (box) {
+    box.innerHTML = `
+      <div class="fw-bold mb-2" style="font-size: 0.9rem;">Qué necesitas subir en el Paso 3:</div>
+      <ul class="mb-0 ps-3" style="font-size: 0.86rem;">
+        ${chk.items.map(it => `<li class="mb-1"><strong>${it.titulo}</strong></li>`).join('')}
+      </ul>
+      ${esCamp ? '<div class="mt-2 badge bg-warning text-dark">Seguro Campesino: se habilitará la Hoja A4 SSC</div>' : ''}
+    `;
+  }
+
+  const cardSsc = document.getElementById('drvCardSsc');
+  if (cardSsc) {
+    cardSsc.style.borderColor = esCamp ? '#f59e0b' : 'var(--apple-border)';
+    const badgeSsc = document.getElementById('drvBadgeSsc');
+    if (badgeSsc) {
+      badgeSsc.textContent = esCamp ? 'Requerido (SSC)' : 'Solo si es Seguro Campesino';
+      badgeSsc.className = esCamp ? 'badge bg-warning text-dark rounded-pill' : 'badge bg-secondary rounded-pill';
+    }
+  }
+}
+
+// =====================================================================
+// PASO 3: FOTOS DE CÉDULAS (1x1 O GRUPAL) + HOJA SSC + EDITOR CANVAS
+// =====================================================================
+export function cambiarModoSubidaCedulas(modo) {
+  _modoSubidaCedulas = modo === 'grupal' ? 'grupal' : 'individual';
+  document.getElementById('btnDrvModoIndiv')?.classList.toggle('active', _modoSubidaCedulas === 'individual');
+  document.getElementById('btnDrvModoGrupal')?.classList.toggle('active', _modoSubidaCedulas === 'grupal');
+  const pInd = document.getElementById('drvPanelCedulasIndiv');
+  const pGrp = document.getElementById('drvPanelCedulasGrupal');
+  if (pInd) pInd.style.display = _modoSubidaCedulas === 'individual' ? 'block' : 'none';
+  if (pGrp) pGrp.style.display = _modoSubidaCedulas === 'grupal' ? 'block' : 'none';
+  renderizarSlotsPaso3();
+  guardarCamposTexto();
+}
+
+export function setFilasCedulasCount(n) {
+  _filasCedulasCount = Math.min(3, Math.max(1, Number(n) || 1));
+  [1, 2, 3].forEach(k => {
+    document.getElementById(`btnDrvFilas${k}`)?.classList.toggle('active', _filasCedulasCount === k);
+  });
+  renderizarSlotsPaso3();
+  guardarCamposTexto();
+}
+
+const ETIQUETAS_FILAS = ['Paciente', 'Afiliado / Padre', 'Madre / 3ra Cédula'];
+
+export function renderizarSlotsPaso3() {
+  document.getElementById('btnDrvModoIndiv')?.classList.toggle('active', _modoSubidaCedulas === 'individual');
+  document.getElementById('btnDrvModoGrupal')?.classList.toggle('active', _modoSubidaCedulas === 'grupal');
+  const pInd = document.getElementById('drvPanelCedulasIndiv');
+  const pGrp = document.getElementById('drvPanelCedulasGrupal');
+  if (pInd) pInd.style.display = _modoSubidaCedulas === 'individual' ? 'block' : 'none';
+  if (pGrp) pGrp.style.display = _modoSubidaCedulas === 'grupal' ? 'block' : 'none';
+  [1, 2, 3].forEach(k => {
+    document.getElementById(`btnDrvFilas${k}`)?.classList.toggle('active', _filasCedulasCount === k);
+  });
+
+  // 1) Render individual
+  const contInd = document.getElementById('drvCedulasIndivGrid');
+  if (contInd) {
+    contInd.innerHTML = Array.from({ length: _filasCedulasCount }, (_, i) => {
+      const f = _archivos.cedulas[i] || {};
+      const renderSlot = (lado, lbl) => {
+        const img = f[lado];
+        return `
+          <div class="col-6">
+            <div class="drv-photo-slot ${img ? 'has-img' : ''}">
+              <div class="drv-photo-slot-label">${lbl}</div>
+              ${img ? `<button type="button" class="drv-img-edit-btn" title="Toca para editar el recorte" onclick="window.editarRecorteCedulaIndiv(${i}, '${lado}')"><img src="${img.dataUrl}" alt="${lbl}"><span class="drv-img-edit-hint">Editar recorte</span></button>` : '<div class="text-muted small py-3">Sin foto</div>'}
+              <div class="d-flex gap-1 mt-2 justify-content-center flex-wrap">
+                <label class="drv-btn-subtle py-0 px-2 mb-0" style="font-size:0.74rem; cursor:pointer;">
+                  ${img ? 'Cambiar' : 'Subir'}
+                  <input type="file" accept="image/*,.png,.jpg,.jpeg,.webp,.heic,.bmp,.PNG,.JPG,.JPEG" class="d-none" onchange="window.seleccionarFotoCedulaIndiv(${i}, '${lado}', this.files?.[0]); this.value='';">
+                </label>
+                ${img ? `<button type="button" class="drv-btn-danger-ghost py-0 px-2" style="font-size:0.74rem;" onclick="window.quitarFotoCedulaIndiv(${i}, '${lado}')">Quitar</button>` : ''}
+              </div>
+            </div>
+          </div>
+        `;
+      };
+      return `
+        <div class="p-3 rounded-3 mb-2" style="background: var(--apple-subcard-bg); border: 1px solid var(--apple-border);">
+          <div class="fw-bold mb-2" style="font-size: 0.85rem;">Fila ${i + 1}: ${ETIQUETAS_FILAS[i]}</div>
+          <div class="row g-2">
+            ${renderSlot('anverso', 'Anverso')}
+            ${renderSlot('reverso', 'Reverso')}
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  // 2) Render grupal (emparejamiento Anverso i <-> Reverso i)
+  const contGrp = document.getElementById('drvCedulasGrupalPreview');
+  if (contGrp) {
+    const anvs = _archivos.grupal.anversos;
+    const revs = _archivos.grupal.reversos;
+    const total = Math.max(anvs.length, revs.length);
+    if (total === 0) {
+      contGrp.innerHTML = `<div class="text-muted small text-center py-2">Sube una foto con los anversos y otra con los reversos para recortar y emparejar cada cédula automáticamente.</div>`;
+    } else {
+      contGrp.innerHTML = Array.from({ length: total }, (_, i) => {
+        const a = anvs[i];
+        const r = revs[i];
+        return `
+          <div class="row g-2 align-items-center p-2 mb-2 rounded-3" style="background: var(--apple-subcard-bg); border: 1px solid var(--apple-border);">
+            <div class="col-5 text-center">
+              <div class="small fw-semibold mb-1">Anverso ${i + 1}</div>
+              ${a ? `<button type="button" class="drv-img-edit-btn" title="Toca para editar el recorte" onclick="window.editarRecorteCedulaGrupal('anversos', ${i})"><img src="${a.dataUrl}" class="drv-thumb-sm" alt="Anverso ${i + 1}"><span class="drv-img-edit-hint">Editar recorte</span></button>` : '<span class="text-muted small">—</span>'}
+            </div>
+            <div class="col-2 text-center d-flex flex-column gap-1 align-items-center">
+              <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" ${i === 0 ? 'disabled' : ''} onclick="window.moverGrupalReverso(${i}, -1)" title="Subir reverso">↑</button>
+              <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" ${i >= total - 1 ? 'disabled' : ''} onclick="window.moverGrupalReverso(${i}, 1)" title="Bajar reverso">↓</button>
+            </div>
+            <div class="col-5 text-center">
+              <div class="small fw-semibold mb-1">Reverso ${i + 1}</div>
+              ${r ? `<button type="button" class="drv-img-edit-btn" title="Toca para editar el recorte" onclick="window.editarRecorteCedulaGrupal('reversos', ${i})"><img src="${r.dataUrl}" class="drv-thumb-sm" alt="Reverso ${i + 1}"><span class="drv-img-edit-hint">Editar recorte</span></button>` : '<span class="text-muted small">—</span>'}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+  }
+
+  // 3) Render slots SSC
+  const renderSsc = (slot, lbl, imgId) => {
+    const el = document.getElementById(imgId);
+    if (!el) return;
+    const item = _archivos.ssc[slot];
+    el.innerHTML = `
+      <div class="drv-photo-slot-label">${lbl}</div>
+      ${item ? `<button type="button" class="drv-img-edit-btn" title="Toca para editar el recorte" onclick="window.editarRecorteSsc('${slot}')"><img src="${item.dataUrl}" alt="${lbl}"><span class="drv-img-edit-hint">Editar recorte</span></button>` : '<div class="text-muted small py-3">Sin foto</div>'}
+      <div class="d-flex gap-1 mt-2 justify-content-center flex-wrap">
+        <label class="drv-btn-subtle py-0 px-2 mb-0" style="font-size:0.74rem; cursor:pointer;">
+          ${item ? 'Cambiar' : 'Subir'}
+          <input type="file" accept="image/*,.png,.jpg,.jpeg,.webp,.heic,.bmp,.PNG,.JPG,.JPEG" class="d-none" onchange="window.seleccionarFotoSsc('${slot}', this.files?.[0]); this.value='';">
+        </label>
+        ${item ? `<button type="button" class="drv-btn-danger-ghost py-0 px-2" style="font-size:0.74rem;" onclick="window.quitarFotoSsc('${slot}')">Quitar</button>` : ''}
+      </div>
+    `;
+  };
+  renderSsc('carnetAnverso', 'Carnet SSC Anverso', 'drvSlotSscAnv');
+  renderSsc('carnetReverso', 'Carnet SSC Reverso', 'drvSlotSscRev');
+  renderSsc('comprobantePago', 'Comprobante Último Pago SSC', 'drvSlotSscComp');
+}
+
+export async function seleccionarFotoCedulaIndiv(fila, lado, file) {
+  if (!file) return;
+  mostrarLoader('Preparando foto...', 'Detectando bordes de la cédula.');
+  try {
+    const canvas = await cargarImagenSegura(file, 1800);
+    const tarjetas = await detectarTarjetasEnCanvas(canvas, { modo: 'individual', maxTarjetas: 1 });
+    abrirEditorRecorte({
+      destino: { tipo: 'cedula', fila, lado },
+      canvas,
+      tarjetas,
+      titulo: `Ajustar Cédula — ${ETIQUETAS_FILAS[fila]} (${lado.toUpperCase()})`
+    });
+  } catch (err) {
+    console.error(err);
+    toast('error', 'No se pudo cargar la foto');
+  } finally {
+    ocultarLoader();
+  }
+}
+
+export async function seleccionarFotoCedulaGrupal(lado, file) {
+  if (!file) return;
+  mostrarLoader('Detectando varias cédulas...', 'Buscando tarjetas en la foto.');
+  try {
+    const canvas = await cargarImagenSegura(file, 1800);
+    const tarjetas = await detectarTarjetasEnCanvas(canvas, { modo: 'grupal', maxTarjetas: 3 });
+    abrirEditorRecorte({
+      destino: { tipo: 'grupal', lado },
+      canvas,
+      tarjetas,
+      titulo: `Recortar ${lado === 'anversos' ? 'ANVERSOS' : 'REVERSOS'} grupales (${tarjetas.length} detectadas)`
+    });
+  } catch (err) {
+    console.error(err);
+    toast('error', 'No se pudo cargar la foto grupal');
+  } finally {
+    ocultarLoader();
+  }
+}
+
+export async function seleccionarFotoSsc(slot, file) {
+  if (!file) return;
+  mostrarLoader('Preparando documento SSC...', 'Detectando bordes.');
+  try {
+    const canvas = await cargarImagenSegura(file, 1800);
+    const tarjetas = await detectarTarjetasEnCanvas(canvas, { modo: 'individual', maxTarjetas: 1 });
+    const nom = slot === 'comprobantePago' ? 'Comprobante de Pago SSC' : (slot === 'carnetAnverso' ? 'Carnet SSC Anverso' : 'Carnet SSC Reverso');
+    abrirEditorRecorte({
+      destino: { tipo: 'ssc', slot },
+      canvas,
+      tarjetas,
+      titulo: `Ajustar ${nom}`
+    });
+  } catch (err) {
+    console.error(err);
+    toast('error', 'No se pudo cargar la imagen SSC');
+  } finally {
+    ocultarLoader();
+  }
+}
+
+export async function quitarFotoCedulaIndiv(fila, lado) {
+  if (_archivos.cedulas[fila]) _archivos.cedulas[fila][lado] = null;
+  await persistirArchivos();
+  renderizarSlotsPaso3();
+}
+
+export async function quitarFotoSsc(slot) {
+  _archivos.ssc[slot] = null;
+  await persistirArchivos();
+  renderizarSlotsPaso3();
+}
+
+export async function moverGrupalReverso(idx, dir) {
+  const arr = _archivos.grupal.reversos;
+  const target = idx + dir;
+  if (idx < 0 || target < 0 || idx >= arr.length && target >= arr.length) return;
+  const tmp = arr[idx] || null;
+  arr[idx] = arr[target] || null;
+  arr[target] = tmp;
+  await persistirArchivos();
+  renderizarSlotsPaso3();
+}
+
+export async function invertirOrdenReversosGrupales() {
+  _archivos.grupal.reversos.reverse();
+  await persistirArchivos();
+  renderizarSlotsPaso3();
+  toast('info', 'Orden de reversos invertido');
+}
+
+async function dataUrlToCanvas(dataUrl, maxDim = 1800) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => {
+      const ratio = Math.min(1, maxDim / Math.max(img.naturalWidth || 1, img.naturalHeight || 1));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round((img.naturalWidth || 1) * ratio));
+      canvas.height = Math.max(1, Math.round((img.naturalHeight || 1) * ratio));
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      resolve(canvas);
+    };
+    img.onerror = () => reject(new Error('No se pudo cargar la imagen para editar.'));
+    img.src = dataUrl;
+  });
+}
+
+export async function editarRecorteCedulaIndiv(fila, lado) {
+  const item = _archivos.cedulas[fila]?.[lado];
+  if (!item?.dataUrl) return;
+  mostrarLoader('Abriendo editor...', 'Cargando foto para ajustar bordes.');
+  try {
+    const src = item.srcDataUrl || item.dataUrl;
+    const canvas = await dataUrlToCanvas(src, 1800);
+    const tarjetas = (item.srcDataUrl && Array.isArray(item.corners) && item.corners.length === 4)
+      ? [item.corners.map(p => ({ x: p.x, y: p.y }))]
+      : [esquinasPorDefecto(canvas.width, canvas.height)];
+    abrirEditorRecorte({
+      destino: { tipo: 'cedula', fila, lado },
+      canvas,
+      tarjetas,
+      titulo: `Editar Cédula — ${ETIQUETAS_FILAS[fila]} (${lado.toUpperCase()})`,
+      filtroInicial: item.filtro || 'color'
+    });
+  } catch (err) {
+    console.error(err);
+    toast('error', 'No se pudo abrir el editor');
+  } finally {
+    ocultarLoader();
+  }
+}
+
+export async function editarRecorteCedulaGrupal(lado, idx = 0) {
+  const lista = _archivos.grupal[lado] || [];
+  const item = lista[idx];
+  if (!item?.dataUrl) return;
+  const esAnv = lado === 'anversos';
+  const srcGrp = esAnv ? _archivos.grupal.srcAnversos : _archivos.grupal.srcReversos;
+  const tarjetasGrp = esAnv ? _archivos.grupal.tarjetasAnversos : _archivos.grupal.tarjetasReversos;
+  const filtroGrp = esAnv ? _archivos.grupal.filtroAnversos : _archivos.grupal.filtroReversos;
+
+  mostrarLoader('Abriendo editor...', 'Cargando foto grupal para ajustar bordes.');
+  try {
+    if (srcGrp && Array.isArray(tarjetasGrp) && tarjetasGrp.length > 0) {
+      const canvas = await dataUrlToCanvas(srcGrp, 1800);
+      const tarjetas = tarjetasGrp.map(pts => pts.map(p => ({ x: p.x, y: p.y })));
+      const origIdx = (typeof item.origIdx === 'number' && item.origIdx < tarjetas.length)
+        ? item.origIdx
+        : Math.min(idx, tarjetas.length - 1);
+      abrirEditorRecorte({
+        destino: { tipo: 'grupal', lado },
+        canvas,
+        tarjetas,
+        titulo: `Editar ${esAnv ? 'ANVERSOS' : 'REVERSOS'} grupales (Cédula ${origIdx + 1})`,
+        indiceInicial: origIdx,
+        filtroInicial: filtroGrp || 'color'
+      });
+    } else {
+      // Fallback para cédulas subidas antes de guardar la foto grupal original
+      const canvas = await dataUrlToCanvas(item.dataUrl, 1800);
+      abrirEditorRecorte({
+        destino: { tipo: 'grupalSingle', lado, idx },
+        canvas,
+        tarjetas: [esquinasPorDefecto(canvas.width, canvas.height)],
+        titulo: `Editar ${esAnv ? 'Anverso' : 'Reverso'} ${idx + 1}`,
+        filtroInicial: item.filtro || 'color'
+      });
+    }
+  } catch (err) {
+    console.error(err);
+    toast('error', 'No se pudo abrir el editor');
+  } finally {
+    ocultarLoader();
+  }
+}
+
+export async function editarRecorteSsc(slot) {
+  const item = _archivos.ssc[slot];
+  if (!item?.dataUrl) return;
+  mostrarLoader('Abriendo editor...', 'Cargando documento SSC.');
+  try {
+    const src = item.srcDataUrl || item.dataUrl;
+    const canvas = await dataUrlToCanvas(src, 1800);
+    const tarjetas = (item.srcDataUrl && Array.isArray(item.corners) && item.corners.length === 4)
+      ? [item.corners.map(p => ({ x: p.x, y: p.y }))]
+      : [esquinasPorDefecto(canvas.width, canvas.height)];
+    const nom = slot === 'comprobantePago' ? 'Comprobante de Pago SSC' : (slot === 'carnetAnverso' ? 'Carnet SSC Anverso' : 'Carnet SSC Reverso');
+    abrirEditorRecorte({
+      destino: { tipo: 'ssc', slot },
+      canvas,
+      tarjetas,
+      titulo: `Editar ${nom}`,
+      filtroInicial: item.filtro || 'color'
+    });
+  } catch (err) {
+    console.error(err);
+    toast('error', 'No se pudo abrir el editor');
+  } finally {
+    ocultarLoader();
+  }
+}
+
+// ---------- Editor Modal Canvas (4 esquinas arrastrables + multi-recorte + filtros) ----------
+function abrirEditorRecorte({ destino, canvas, tarjetas, titulo, indiceInicial = 0, filtroInicial = null }) {
+  _editor.destino = destino;
+  _editor.canvas = canvas;
+  _editor.tarjetas = (Array.isArray(tarjetas) && tarjetas.length > 0 ? tarjetas : [esquinasPorDefecto(canvas.width, canvas.height)]).map(ordenarEsquinas);
+  _editor.indiceActivo = Math.max(0, Math.min(_editor.tarjetas.length - 1, indiceInicial || 0));
+  _editor.dragCorner = -1;
+  if (filtroInicial === 'color' || filtroInicial === 'bn' || filtroInicial === 'original') {
+    setFiltroEditor(filtroInicial);
+  }
+
+  const tituloEl = document.getElementById('drvEditorTitulo');
+  if (tituloEl) tituloEl.textContent = titulo || 'Ajustar Recorte';
+  const grpControls = document.getElementById('drvEditorGrupalControls');
+  if (grpControls) grpControls.style.display = destino.tipo === 'grupal' ? 'flex' : 'none';
+  renderizarChipsTarjetasEditor();
+
+  const modalEl = document.getElementById('modalEditorCedula');
+  if (modalEl && typeof bootstrap !== 'undefined') {
+    if (modalEl.parentElement !== document.body) {
+      document.body.appendChild(modalEl);
+    }
+    if (modalEl.dataset.shownBound !== '1') {
+      modalEl.dataset.shownBound = '1';
+      modalEl.addEventListener('shown.bs.modal', () => dibujarEditorCanvas());
+    }
+    _editor.modalInst = bootstrap.Modal.getOrCreateInstance(modalEl);
+    _editor.modalInst.show();
+    setTimeout(dibujarEditorCanvas, 80);
+  }
+}
+
+const COLORES_TARJETA = [
+  { stroke: '#0ea5e9', fill: 'rgba(14, 165, 233, 0.16)', pill: '#0284c7', cls: 'drv-chip-1' },
+  { stroke: '#10b981', fill: 'rgba(16, 185, 129, 0.16)', pill: '#059669', cls: 'drv-chip-2' },
+  { stroke: '#f59e0b', fill: 'rgba(245, 158, 11, 0.18)', pill: '#d97706', cls: 'drv-chip-3' }
+];
+
+function actualizarBotonAplicarEditor() {
+  const btn = document.getElementById('btnDrvAplicarRecorte');
+  if (!btn) return;
+  const n = _editor.tarjetas.length;
+  btn.textContent = _editor.destino?.tipo === 'grupal'
+    ? `Aplicar recorte (${n} ${n === 1 ? 'cédula' : 'cédulas'})`
+    : 'Aplicar recorte';
+  const btnAdd = document.getElementById('btnDrvAgregarCedula');
+  if (btnAdd) {
+    btnAdd.style.display = n < 3 ? 'inline-block' : 'none';
+    btnAdd.textContent = `+ Agregar Cédula ${n + 1}`;
+  }
+}
+
+function renderizarChipsTarjetasEditor() {
+  const cont = document.getElementById('drvEditorListaTarjetas');
+  if (!cont) return;
+  cont.innerHTML = _editor.tarjetas.map((_, i) => {
+    const col = COLORES_TARJETA[i % COLORES_TARJETA.length];
+    const activo = _editor.indiceActivo === i;
+    return `<button type="button" class="btn btn-sm rounded-pill px-3 fw-bold ${activo ? 'text-white' : ''}" style="${activo ? `background:${col.pill};border-color:${col.pill};box-shadow:0 0 0 3px ${col.fill};` : `color:${col.pill};border-color:${col.stroke};background:var(--apple-card);`}" onclick="window.seleccionarTarjetaEditor(${i})">Cédula ${i + 1}</button>`;
+  }).join('');
+  actualizarBotonAplicarEditor();
+}
+
+export function seleccionarTarjetaEditor(idx) {
+  if (idx >= 0 && idx < _editor.tarjetas.length) {
+    _editor.indiceActivo = idx;
+    renderizarChipsTarjetasEditor();
+    dibujarEditorCanvas();
+  }
+}
+
+export function agregarTarjetaEditor() {
+  if (!_editor.canvas || _editor.tarjetas.length >= 3) {
+    toast('info', 'Máximo 3 tarjetas por foto');
+    return;
+  }
+  const offset = _editor.tarjetas.length * 0.08;
+  const w = _editor.canvas.width;
+  const h = _editor.canvas.height;
+  _editor.tarjetas.push([
+    { x: w * (0.1 + offset), y: h * (0.1 + offset) },
+    { x: w * (0.85 - offset * 0.2), y: h * (0.1 + offset) },
+    { x: w * (0.85 - offset * 0.2), y: h * (0.45 + offset * 0.4) },
+    { x: w * (0.1 + offset), y: h * (0.45 + offset * 0.4) }
+  ]);
+  _editor.indiceActivo = _editor.tarjetas.length - 1;
+  renderizarChipsTarjetasEditor();
+  dibujarEditorCanvas();
+}
+
+export function eliminarTarjetaActivaEditor() {
+  if (_editor.tarjetas.length <= 1) {
+    toast('info', 'Debe quedar al menos 1 recorte');
+    return;
+  }
+  _editor.tarjetas.splice(_editor.indiceActivo, 1);
+  _editor.indiceActivo = Math.max(0, _editor.indiceActivo - 1);
+  renderizarChipsTarjetasEditor();
+  dibujarEditorCanvas();
+}
+
+export function rotarEditorCanvas(dir) {
+  if (!_editor.canvas) return;
+  const wOld = _editor.canvas.width;
+  const hOld = _editor.canvas.height;
+  _editor.canvas = rotarCanvas90(_editor.canvas, dir);
+  _editor.tarjetas = _editor.tarjetas.map(pts => ordenarEsquinas(
+    pts.map(p => (dir >= 0 ? { x: hOld - p.y, y: p.x } : { x: p.y, y: wOld - p.x }))
+  ));
+  dibujarEditorCanvas();
+}
+
+export function setFiltroEditor(filtro) {
+  _editor.filtro = filtro;
+  ['color', 'bn', 'original'].forEach(f => {
+    document.getElementById(`btnDrvFiltro_${f}`)?.classList.toggle('active', f === filtro);
+  });
+}
+
+function dibujarEditorCanvas() {
+  const view = document.getElementById('drvEditorCanvas');
+  if (!view || !_editor.canvas) return;
+  const rect = view.parentElement.getBoundingClientRect();
+  const maxW = Math.max(280, rect.width - 12);
+  const maxH = Math.min(560, Math.max(320, window.innerHeight * 0.58));
+  const scale = Math.min(maxW / _editor.canvas.width, maxH / _editor.canvas.height);
+  view.width = Math.round(_editor.canvas.width * scale);
+  view.height = Math.round(_editor.canvas.height * scale);
+  _editor.viewScale = scale;
+
+  const ctx = view.getContext('2d');
+  ctx.clearRect(0, 0, view.width, view.height);
+  ctx.drawImage(_editor.canvas, 0, 0, view.width, view.height);
+
+  _editor.tarjetas.forEach((pts, idx) => {
+    const activo = idx === _editor.indiceActivo;
+    const col = COLORES_TARJETA[idx % COLORES_TARJETA.length];
+    ctx.save();
+    ctx.beginPath();
+    pts.forEach((p, k) => {
+      const px = p.x * scale;
+      const py = p.y * scale;
+      if (k === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    });
+    ctx.closePath();
+    ctx.fillStyle = activo ? col.fill : 'rgba(15, 23, 42, 0.18)';
+    ctx.fill();
+    ctx.lineWidth = activo ? 3 : 2;
+    ctx.strokeStyle = col.stroke;
+    ctx.stroke();
+
+    // Pastilla legible "Cédula N" en el centro de cada recuadro
+    const cx = pts.reduce((a, p) => a + p.x, 0) / 4 * scale;
+    const cy = pts.reduce((a, p) => a + p.y, 0) / 4 * scale;
+    const etiqueta = _editor.destino?.tipo === 'grupal' ? `Cédula ${idx + 1}` : 'Documento';
+    ctx.font = 'bold 12px -apple-system, BlinkMacSystemFont, sans-serif';
+    const pillW = ctx.measureText(etiqueta).width + 18;
+    const pillH = 24;
+    ctx.fillStyle = activo ? col.pill : 'rgba(15, 23, 42, 0.72)';
+    ctx.beginPath();
+    if (typeof ctx.roundRect === 'function') {
+      ctx.roundRect(cx - pillW / 2, cy - pillH / 2, pillW, pillH, 12);
+    } else {
+      ctx.rect(cx - pillW / 2, cy - pillH / 2, pillW, pillH);
+    }
+    ctx.fill();
+    ctx.fillStyle = '#fff';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(etiqueta, cx, cy);
+
+    if (activo) {
+      pts.forEach((p, cIdx) => {
+        const px = p.x * scale;
+        const py = p.y * scale;
+        const esDrag = _editor.dragCorner === cIdx;
+        ctx.beginPath();
+        ctx.arc(px, py, esDrag ? 13 : 11, 0, Math.PI * 2);
+        ctx.fillStyle = '#ffffff';
+        ctx.fill();
+        ctx.lineWidth = 3.5;
+        ctx.strokeStyle = col.stroke;
+        ctx.stroke();
+      });
+    }
+    ctx.restore();
+  });
+
+  // Lupa con zoom 2.5x en tiempo real al arrastrar cualquiera de las 4 esquinas
+  if (_editor.dragCorner >= 0 && _editor.tarjetas[_editor.indiceActivo]) {
+    const pt = _editor.tarjetas[_editor.indiceActivo][_editor.dragCorner];
+    const col = COLORES_TARJETA[_editor.indiceActivo % COLORES_TARJETA.length];
+    const radius = Math.min(72, Math.max(52, Math.round(Math.min(view.width, view.height) * 0.16)));
+    const zoom = 2.6;
+    const srcR = radius / (scale * zoom);
+
+    // Colocar la lupa en la esquina opuesta al punto arrastrado para no tapar el dedo/cursor
+    const pViewX = pt.x * scale;
+    const pViewY = pt.y * scale;
+    const lx = pViewX < view.width / 2 ? view.width - radius - 14 : radius + 14;
+    const ly = pViewY < view.height / 2 ? radius + 14 : radius + 14;
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(lx, ly, radius, 0, Math.PI * 2);
+    ctx.shadowColor = 'rgba(0,0,0,0.45)';
+    ctx.shadowBlur = 14;
+    ctx.fillStyle = '#0f172a';
+    ctx.fill();
+    ctx.clip();
+
+    ctx.drawImage(
+      _editor.canvas,
+      pt.x - srcR,
+      pt.y - srcR,
+      srcR * 2,
+      srcR * 2,
+      lx - radius,
+      ly - radius,
+      radius * 2,
+      radius * 2
+    );
+
+    // Mira de precisión en el centro de la lupa
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = col.stroke;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(lx - 14, ly); ctx.lineTo(lx + 14, ly);
+    ctx.moveTo(lx, ly - 14); ctx.lineTo(lx, ly + 14);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(lx, ly, 3.5, 0, Math.PI * 2);
+    ctx.fillStyle = '#ffffff';
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(lx, ly, radius, 0, Math.PI * 2);
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = col.stroke;
+    ctx.stroke();
+    ctx.restore();
+  }
+}
+
+function enlazarEventosCanvasEditor() {
+  const view = document.getElementById('drvEditorCanvas');
+  if (!view || view.dataset.bound === '1') return;
+  view.dataset.bound = '1';
+
+  const getPos = (ev) => {
+    const r = view.getBoundingClientRect();
+    const clientX = ev.touches ? ev.touches[0].clientX : ev.clientX;
+    const clientY = ev.touches ? ev.touches[0].clientY : ev.clientY;
+    return {
+      x: (clientX - r.left) / _editor.viewScale,
+      y: (clientY - r.top) / _editor.viewScale
+    };
+  };
+
+  const onDown = (ev) => {
+    if (!_editor.canvas || !_editor.tarjetas.length) return;
+    const p = getPos(ev);
+    const hitR = 26 / _editor.viewScale;
+    // Primero revisar esquinas de la tarjeta activa
+    const activas = _editor.tarjetas[_editor.indiceActivo];
+    let best = -1;
+    let bestDist = hitR;
+    activas.forEach((c, i) => {
+      const dist = Math.hypot(c.x - p.x, c.y - p.y);
+      if (dist < bestDist) { bestDist = dist; best = i; }
+    });
+    if (best >= 0) {
+      _editor.dragCorner = best;
+      dibujarEditorCanvas();
+      ev.preventDefault();
+      return;
+    }
+    // Si tocó cerca de otra tarjeta, activarla
+    for (let t = 0; t < _editor.tarjetas.length; t++) {
+      if (t === _editor.indiceActivo) continue;
+      const pts = _editor.tarjetas[t];
+      const cx = pts.reduce((a, q) => a + q.x, 0) / 4;
+      const cy = pts.reduce((a, q) => a + q.y, 0) / 4;
+      if (Math.hypot(cx - p.x, cy - p.y) < 55 / _editor.viewScale) {
+        seleccionarTarjetaEditor(t);
+        ev.preventDefault();
+        return;
+      }
+    }
+  };
+
+  const onMove = (ev) => {
+    if (_editor.dragCorner < 0 || !_editor.canvas) return;
+    ev.preventDefault();
+    const p = getPos(ev);
+    const x = Math.max(0, Math.min(_editor.canvas.width, p.x));
+    const y = Math.max(0, Math.min(_editor.canvas.height, p.y));
+    _editor.tarjetas[_editor.indiceActivo][_editor.dragCorner] = { x, y };
+    dibujarEditorCanvas();
+  };
+
+  const onUp = () => {
+    if (_editor.dragCorner >= 0) {
+      _editor.dragCorner = -1;
+      dibujarEditorCanvas();
+    }
+  };
+
+  view.addEventListener('mousedown', onDown);
+  window.addEventListener('mousemove', onMove);
+  window.addEventListener('mouseup', onUp);
+  view.addEventListener('touchstart', onDown, { passive: false });
+  view.addEventListener('touchmove', onMove, { passive: false });
+  window.addEventListener('touchend', onUp);
+}
+
+export async function aplicarRecorteEditor() {
+  if (!_editor.canvas || !_editor.destino) return;
+  mostrarLoader('Aplicando recorte y filtro...', 'Procesando imagen real en el navegador.');
+  try {
+    const dest = _editor.destino;
+    const isSppatScope = dest.scope === 'sppat';
+    const targetCedulas = isSppatScope ? _sppatCedulas.cedulas : _archivos.cedulas;
+    const targetGrupal = isSppatScope ? _sppatCedulas.grupal : _archivos.grupal;
+    const tipo = dest.tipo === 'ssc' ? 'carnet' : (dest.tipo === 'adjunto' ? 'libre' : 'cedula');
+    const guardarSrc = dest.tipo === 'cedula' || dest.tipo === 'ssc' || dest.tipo === 'grupal' || dest.tipo === 'grupalSingle';
+    const srcDataUrl = guardarSrc ? _editor.canvas.toDataURL('image/jpeg', 0.85) : null;
+    if (dest.tipo === 'cedula') {
+      const corners = _editor.tarjetas[0].map(p => ({ x: Math.round(p.x), y: Math.round(p.y) }));
+      const proc = await recortarYProcesarTarjeta(_editor.canvas, corners, { tipo, filtro: _editor.filtro });
+      targetCedulas[dest.fila][dest.lado] = { ...proc, srcDataUrl, corners, filtro: _editor.filtro };
+    } else if (dest.tipo === 'ssc') {
+      const corners = _editor.tarjetas[0].map(p => ({ x: Math.round(p.x), y: Math.round(p.y) }));
+      const proc = await recortarYProcesarTarjeta(_editor.canvas, corners, { tipo, filtro: _editor.filtro });
+      _archivos.ssc[dest.slot] = { ...proc, srcDataUrl, corners, filtro: _editor.filtro };
+    } else if (dest.tipo === 'adjunto') {
+      const proc = await recortarYProcesarTarjeta(_editor.canvas, _editor.tarjetas[0], { tipo: 'libre', filtro: _editor.filtro });
+      _archivos[dest.slot] = { tipo: 'img', dataUrl: proc.dataUrl, mime: 'image/jpeg', name: dest.name || `${dest.slot}.jpg` };
+      if (_thumbCache[dest.slot]) _thumbCache[dest.slot] = { sig: '', thumbs: [] };
+    } else if (dest.tipo === 'epicrisisPag') {
+      const proc = await recortarYProcesarTarjeta(_editor.canvas, _editor.tarjetas[0], { tipo: 'libre', filtro: _editor.filtro });
+      const prevPages = (_archivos.epicrisis && _archivos.epicrisis.tipo === 'imgs' && Array.isArray(_archivos.epicrisis.pages))
+        ? [..._archivos.epicrisis.pages]
+        : [null, null];
+      prevPages[dest.pageIdx] = { dataUrl: proc.dataUrl, mime: 'image/jpeg', width: proc.width, height: proc.height, name: dest.name || `epicrisis_p${dest.pageIdx + 1}.jpg` };
+      const count = prevPages.filter(Boolean).length;
+      _archivos.epicrisis = { tipo: 'imgs', pages: prevPages, name: `Epicrisis (${count} foto${count === 1 ? '' : 's'})` };
+      _thumbCache.epicrisis = { sig: '', thumbs: [] };
+    } else if (dest.tipo === 'grupal') {
+      const res = [];
+      const tarjetasSaved = _editor.tarjetas.map(pts => pts.map(p => ({ x: Math.round(p.x), y: Math.round(p.y) })));
+      for (let i = 0; i < tarjetasSaved.length; i++) {
+        const proc = await recortarYProcesarTarjeta(_editor.canvas, tarjetasSaved[i], { tipo: 'cedula', filtro: _editor.filtro });
+        res.push({ ...proc, origIdx: i });
+      }
+      targetGrupal[dest.lado] = res;
+      if (dest.lado === 'anversos') {
+        targetGrupal.srcAnversos = srcDataUrl;
+        targetGrupal.tarjetasAnversos = tarjetasSaved;
+        targetGrupal.filtroAnversos = _editor.filtro;
+      } else {
+        targetGrupal.srcReversos = srcDataUrl;
+        targetGrupal.tarjetasReversos = tarjetasSaved;
+        targetGrupal.filtroReversos = _editor.filtro;
+      }
+    } else if (dest.tipo === 'grupalSingle') {
+      const corners = _editor.tarjetas[0].map(p => ({ x: Math.round(p.x), y: Math.round(p.y) }));
+      const proc = await recortarYProcesarTarjeta(_editor.canvas, corners, { tipo: 'cedula', filtro: _editor.filtro });
+      if (Array.isArray(targetGrupal[dest.lado]) && targetGrupal[dest.lado][dest.idx]) {
+        targetGrupal[dest.lado][dest.idx] = { ...proc, origIdx: targetGrupal[dest.lado][dest.idx].origIdx };
+      }
+    }
+    if (isSppatScope) {
+      await persistirCedulasSppat();
+      if (_editor.modalInst) _editor.modalInst.hide();
+      renderizarSlotsCedulasSppat();
+    } else {
+      await persistirArchivos();
+      if (_editor.modalInst) _editor.modalInst.hide();
+      renderizarSlotsPaso3();
+      renderizarResumenAdjuntosPaso4();
+    }
+    toast('success', 'Recorte aplicado');
+  } catch (err) {
+    console.error(err);
+    toast('error', 'Error procesando recorte');
+  } finally {
+    ocultarLoader();
+  }
+}
+
+// =====================================================================
+// PASO 4: ADJUNTOS FIRMADOS, MEMBRETE, PDF ÚNICO Y CORREO
+// =====================================================================
+async function dividirPdfFirmadoUnicoSegunOrden(bytes, name) {
+  const { PDFDocument } = await asegurarPdfLib();
+  const srcDoc = await PDFDocument.load(bytes.slice(0), { ignoreEncryption: true });
+  const total = srcDoc.getPageCount();
+  if (total === 0) throw new Error('El PDF no tiene páginas.');
+
+  let epiIdxs = [];
+  let refIdxs = [];
+  if (total === 1) {
+    refIdxs = [0];
+  } else if (total === 2) {
+    epiIdxs = [0, 1];
+  } else if (_ordenPdfFirmado === '053-epi') {
+    refIdxs = [0];
+    epiIdxs = Array.from({ length: total - 1 }, (_, i) => i + 1);
+  } else {
+    epiIdxs = Array.from({ length: total - 1 }, (_, i) => i);
+    refIdxs = [total - 1];
+  }
+
+  const extraerSubPdf = async (indices) => {
+    if (!indices.length) return null;
+    const out = await PDFDocument.create();
+    const copied = await out.copyPages(srcDoc, indices);
+    copied.forEach(p => out.addPage(p));
+    return new Uint8Array(await out.save());
+  };
+
+  if (epiIdxs.length) {
+    const bEpi = await extraerSubPdf(epiIdxs);
+    _archivos.epicrisis = { tipo: 'pdf', bytes: bEpi, mime: 'application/pdf', name: `${epiIdxs.length} pág. (PDF)`, pageCount: epiIdxs.length };
+    _thumbCache.epicrisis = { sig: '', thumbs: [] };
+    if (!val('drv_fecha_membrete_epicrisis')) {
+      const fDetEpi = await detectarFechaDesdePdfBytes(bEpi);
+      if (fDetEpi) setVal('drv_fecha_membrete_epicrisis', fDetEpi);
+    }
+  } else {
+    _archivos.epicrisis = null;
+    _thumbCache.epicrisis = { sig: '', thumbs: [] };
+  }
+  if (refIdxs.length) {
+    const bRef = await extraerSubPdf(refIdxs);
+    _archivos.referencia053 = { tipo: 'pdf', bytes: bRef, mime: 'application/pdf', name: `${refIdxs.length} pág. (PDF)`, pageCount: refIdxs.length };
+    _thumbCache.referencia053 = { sig: '', thumbs: [] };
+    if (!val('drv_fecha_membrete_053')) {
+      const fDet053 = await detectarFechaDesdePdfBytes(bRef);
+      if (fDet053) setVal('drv_fecha_membrete_053', fDet053);
+    }
+  } else {
+    _archivos.referencia053 = null;
+    _thumbCache.referencia053 = { sig: '', thumbs: [] };
+  }
+  guardarCamposTexto();
+
+  const estEl = document.getElementById('drvEstadoPdfUnico');
+  if (estEl) {
+    estEl.textContent = `Listo: ${refIdxs.length} pág 053 · ${epiIdxs.length} pág Epicrisis`;
+    estEl.classList.add('is-ok');
+  }
+  await persistirArchivos();
+  renderizarResumenAdjuntosPaso4();
+}
+
+export function setModoSubidaFirmados(modo) {
+  _modoSubidaFirmados = modo === 'separado' ? 'separado' : 'pdf_unico';
+  const esUnico = _modoSubidaFirmados === 'pdf_unico';
+  document.getElementById('btnDrvFirmadoPdfUnico')?.classList.toggle('active', esUnico);
+  document.getElementById('btnDrvFirmadoFotos')?.classList.toggle('active', !esUnico);
+  const pUnico = document.getElementById('drvFirmadoPanelPdfUnico');
+  const pFotos = document.getElementById('drvFirmadoPanelFotos');
+  if (pUnico) pUnico.style.display = esUnico ? 'block' : 'none';
+  if (pFotos) pFotos.style.display = esUnico ? 'none' : 'block';
+  guardarCamposTexto();
+}
+
+export async function manejarSubidaFotoEpicrisis(pageIdx, file) {
+  if (!file) return;
+  const idx = pageIdx === 1 ? 1 : 0;
+  mostrarLoader('Preparando foto...', `Epicrisis página ${idx + 1}`);
+  try {
+    const canvas = await cargarImagenSegura(file, 1800);
+    const tarjetas = await detectarTarjetasEnCanvas(canvas, { modo: 'individual', maxTarjetas: 1 });
+    abrirEditorRecorte({
+      destino: { tipo: 'epicrisisPag', pageIdx: idx, name: file.name },
+      canvas,
+      tarjetas,
+      titulo: `Recortar Epicrisis — Página ${idx + 1}`
+    });
+  } catch (err) {
+    console.error(err);
+    toast('error', 'No se pudo cargar la foto');
+  } finally {
+    ocultarLoader();
+  }
+}
+
+export async function manejarSubidaPdfFirmadoUnico(file) {
+  if (!file) return;
+  mostrarLoader('Separando PDF escaneado...', 'Dividiendo 053 y Epicrisis.');
+  try {
+    const ab = await file.arrayBuffer();
+    const bytes = new Uint8Array(ab.slice(0));
+    _pdfUnicoFirmado = { bytes, name: file.name };
+    await dividirPdfFirmadoUnicoSegunOrden(bytes, file.name);
+    toast('success', 'PDF separado y listo', 'Se dividió en 053 y Epicrisis firmadas.');
+  } catch (err) {
+    console.error(err);
+    toast('error', 'No se pudo separar el PDF', err.message || 'Verifica que el archivo no esté corrupto.');
+  } finally {
+    ocultarLoader();
+  }
+}
+
+export async function setOrdenPdfFirmado(orden) {
+  _ordenPdfFirmado = orden === 'epi-053' ? 'epi-053' : '053-epi';
+  document.getElementById('btnDrvOrdenEpi053')?.classList.toggle('active', _ordenPdfFirmado === 'epi-053');
+  document.getElementById('btnDrvOrden053Epi')?.classList.toggle('active', _ordenPdfFirmado === '053-epi');
+  guardarCamposTexto();
+  if (_pdfUnicoFirmado?.bytes) {
+    mostrarLoader('Reordenando páginas...', 'Aplicando nuevo orden 053 / Epicrisis.');
+    try {
+      await dividirPdfFirmadoUnicoSegunOrden(_pdfUnicoFirmado.bytes, _pdfUnicoFirmado.name);
+      toast('info', 'Orden actualizado');
+    } catch (_) {}
+    finally { ocultarLoader(); }
+  }
+}
+
+export async function manejarSubidaAdjuntoFirmado(slot, file) {
+  if (!file) return;
+  const esPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
+  if (esPdf) {
+    mostrarLoader('Cargando PDF...', file.name);
+    try {
+      const ab = await file.arrayBuffer();
+      const bytesPdf = new Uint8Array(ab.slice(0));
+      _archivos[slot] = { tipo: 'pdf', bytes: bytesPdf, mime: 'application/pdf', name: file.name };
+      if (_thumbCache[slot]) _thumbCache[slot] = { sig: '', thumbs: [] };
+      if (slot === 'referencia053' && !val('drv_fecha_membrete_053')) {
+        const fDet = await detectarFechaDesdePdfBytes(bytesPdf);
+        if (fDet) setVal('drv_fecha_membrete_053', fDet);
+      } else if (slot === 'epicrisis' && !val('drv_fecha_membrete_epicrisis')) {
+        const fDet = await detectarFechaDesdePdfBytes(bytesPdf);
+        if (fDet) setVal('drv_fecha_membrete_epicrisis', fDet);
+      }
+      guardarCamposTexto();
+      await persistirArchivos();
+      renderizarResumenAdjuntosPaso4();
+      toast('success', 'PDF cargado', file.name);
+    } catch (err) {
+      console.error(err);
+      toast('error', 'No se pudo cargar el PDF');
+    } finally {
+      ocultarLoader();
+    }
+  } else {
+    // Foto (PNG/JPG/etc.): abrir el mismo editor de recorte con lupa y filtros
+    mostrarLoader('Preparando foto...', file.name);
+    try {
+      const canvas = await cargarImagenSegura(file, 1800);
+      const tarjetas = await detectarTarjetasEnCanvas(canvas, { modo: 'individual', maxTarjetas: 1 });
+      const labels = { referencia053: '053 firmada', epicrisis: 'Epicrisis firmada' };
+      abrirEditorRecorte({
+        destino: { tipo: 'adjunto', slot, name: file.name },
+        canvas,
+        tarjetas,
+        titulo: `Recortar ${labels[slot] || slot}`
+      });
+    } catch (err) {
+      console.error(err);
+      toast('error', 'No se pudo cargar la foto');
+    } finally {
+      ocultarLoader();
+    }
+  }
+}
+
+export async function quitarAdjuntoFirmado(slot) {
+  _archivos[slot] = null;
+  if (_thumbCache[slot]) _thumbCache[slot] = { sig: '', thumbs: [] };
+  if (slot === 'referencia053' || slot === 'epicrisis') {
+    const estUnico = document.getElementById('drvEstadoPdfUnico');
+    if (estUnico && !_archivos.referencia053 && !_archivos.epicrisis) {
+      estUnico.textContent = '';
+      estUnico.classList.remove('is-ok');
+    }
+  }
+  await persistirArchivos();
+  renderizarResumenAdjuntosPaso4();
+}
+
+function obtenerFilasCedulasParaPdf() {
+  if (_modoSubidaCedulas === 'grupal') {
+    const anvs = _archivos.grupal.anversos;
+    const revs = _archivos.grupal.reversos;
+    const total = Math.min(3, Math.max(anvs.length, revs.length));
+    return Array.from({ length: total }, (_, i) => ({
+      etiqueta: ETIQUETAS_FILAS[i] || `Persona ${i + 1}`,
+      anverso: anvs[i] || null,
+      reverso: revs[i] || null
+    })).filter(f => f.anverso || f.reverso);
+  }
+  return _archivos.cedulas.slice(0, _filasCedulasCount).map((f, i) => ({
+    etiqueta: ETIQUETAS_FILAS[i],
+    anverso: f?.anverso || null,
+    reverso: f?.reverso || null
+  })).filter(f => f.anverso || f.reverso);
+}
+
+function firmaAdjunto(adj) {
+  if (!adj) return '';
+  if (adj.tipo === 'pdf' && adj.bytes) return `pdf:${adj.bytes.length}:${adj.name || ''}`;
+  if (adj.tipo === 'imgs' && Array.isArray(adj.pages)) {
+    return `imgs:${adj.pages.map(p => (p?.dataUrl?.length || 0)).join(',')}`;
+  }
+  if (adj.dataUrl) return `img:${adj.dataUrl.length}:${adj.name || ''}`;
+  return adj.name || '';
+}
+
+async function obtenerMiniaturasAdjunto(slotKey, maxPages = 2) {
+  const adj = _archivos[slotKey];
+  if (!adj) return [];
+  if (adj.tipo === 'imgs' && Array.isArray(adj.pages)) {
+    return adj.pages.map((p, i) => (p?.dataUrl ? { url: p.dataUrl, cap: `Pág ${i + 1}` } : null)).filter(Boolean);
+  }
+  if (adj.tipo !== 'pdf' && adj.dataUrl) {
+    return [{ url: adj.dataUrl, cap: 'Foto' }];
+  }
+  if ((adj.tipo === 'pdf' || String(adj.mime || '').includes('pdf')) && adj.bytes) {
+    const sig = firmaAdjunto(adj);
+    const cached = _thumbCache[slotKey];
+    if (cached && cached.sig === sig && cached.thumbs.length) return cached.thumbs;
+    try {
+      const urls = await renderizarMiniaturasPdf(adj.bytes, { maxPages, maxWidth: 360 });
+      const thumbs = urls.map((url, i) => ({ url, cap: urls.length > 1 ? `Pág ${i + 1}` : 'Pág 1' }));
+      _thumbCache[slotKey] = { sig, thumbs };
+      return thumbs;
+    } catch (_) {
+      return [];
+    }
+  }
+  return [];
+}
+
+function renderizarCajaMiniaturas(el, thumbs, tituloLightbox, textoFallback = '') {
+  if (!el) return;
+  if (!thumbs || !thumbs.length) {
+    if (textoFallback) {
+      el.innerHTML = `<div class="drv-doc-text-mini" title="Toca para ampliar" onclick="window.verTextoDocDerivacion('${tituloLightbox.replace(/'/g, "\\'")}')">${textoFallback.slice(0, 240).replace(/</g, '&lt;')}</div>`;
+    } else {
+      el.innerHTML = `<div class="drv-doc-empty">Sin documento</div>`;
+    }
+    return;
+  }
+  const safeTitle = tituloLightbox.replace(/'/g, "\\'");
+  if (thumbs.length === 1) {
+    el.innerHTML = `<button type="button" class="drv-doc-thumb-btn" onclick="window.verImagenDocDerivacion('${safeTitle}', this.querySelector('img').src)"><img src="${thumbs[0].url}" alt="${tituloLightbox}"><span class="drv-doc-thumb-cap">${thumbs[0].cap}</span></button>`;
+  } else {
+    el.innerHTML = `<div class="drv-doc-thumb-grid">${thumbs.map(t => `<button type="button" class="drv-doc-thumb-btn" onclick="window.verImagenDocDerivacion('${safeTitle} · ${t.cap}', this.querySelector('img').src)"><img src="${t.url}" alt="${t.cap}"><span class="drv-doc-thumb-cap">${t.cap}</span></button>`).join('')}</div>`;
+  }
+}
+
+export function verImagenDocDerivacion(titulo, src) {
+  if (typeof Swal === 'undefined' || !src) return;
+  Swal.fire({
+    title: titulo,
+    imageUrl: src,
+    imageAlt: titulo,
+    width: 'min(92vw, 760px)',
+    showConfirmButton: false,
+    showCloseButton: true,
+    background: 'var(--apple-card)',
+    color: 'var(--apple-text)'
+  });
+}
+
+export function verTextoDocDerivacion(titulo) {
+  if (typeof Swal === 'undefined') return;
+  const txt = val('drv_iess_texto') || '';
+  Swal.fire({
+    title: titulo,
+    html: `<pre style="text-align:left;white-space:pre-wrap;font-size:0.8rem;max-height:60vh;overflow:auto;background:var(--apple-subcard-bg);padding:12px;border-radius:10px;border:1px solid var(--apple-border);">${txt.replace(/</g, '&lt;')}</pre>`,
+    width: 'min(92vw, 680px)',
+    showConfirmButton: false,
+    showCloseButton: true,
+    background: 'var(--apple-card)',
+    color: 'var(--apple-text)'
+  });
+}
+
+let _renderPrevToken = 0;
+export function renderizarResumenAdjuntosPaso4() {
+  const token = ++_renderPrevToken;
+  const nombrePx = val('drv_nombre_px') || 'PACIENTE';
+  const fechasPorTipo = obtenerFechasPorTipoDerivacion();
+
+  const setPill = (id, txt, ok) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.textContent = txt;
+    el.classList.toggle('is-ok', Boolean(ok));
+  };
+  const setCardReady = (id, ok) => {
+    document.getElementById(id)?.classList.toggle('is-ready', Boolean(ok));
+  };
+
+  // Sincronizar visuales del switch y orden
+  const esUnico = _modoSubidaFirmados === 'pdf_unico';
+  document.getElementById('btnDrvFirmadoPdfUnico')?.classList.toggle('active', esUnico);
+  document.getElementById('btnDrvFirmadoFotos')?.classList.toggle('active', !esUnico);
+  const pUnico = document.getElementById('drvFirmadoPanelPdfUnico');
+  const pFotos = document.getElementById('drvFirmadoPanelFotos');
+  if (pUnico) pUnico.style.display = esUnico ? 'block' : 'none';
+  if (pFotos) pFotos.style.display = esUnico ? 'none' : 'block';
+  document.getElementById('btnDrvOrdenEpi053')?.classList.toggle('active', _ordenPdfFirmado === 'epi-053');
+  document.getElementById('btnDrvOrden053Epi')?.classList.toggle('active', _ordenPdfFirmado === '053-epi');
+
+  // 1. 053
+  const ok053 = Boolean(_archivos.referencia053);
+  const lbl053 = ok053 ? (_archivos.referencia053.tipo === 'pdf' ? 'PDF listo' : 'Foto lista') : 'Vacío';
+  setPill('drvEst_referencia053', ok053 ? lbl053 : 'Sin cargar', ok053);
+  setPill('drvPrevEst_053', lbl053, ok053);
+  setCardReady('drvCardPrev_053', ok053);
+
+  // 2. Epicrisis
+  const okEpi = Boolean(_archivos.epicrisis);
+  const epiCount = _archivos.epicrisis?.tipo === 'imgs' ? (_archivos.epicrisis.pages?.filter(Boolean).length || 0) : (_archivos.epicrisis?.pageCount || 1);
+  const lblEpi = okEpi ? (_archivos.epicrisis.tipo === 'pdf' ? `${epiCount} pág PDF` : `${epiCount} foto${epiCount === 1 ? '' : 's'}`) : 'Vacío';
+  setPill('drvEst_epicrisis', okEpi ? lblEpi : 'Sin cargar', okEpi);
+  setPill('drvPrevEst_epicrisis', lblEpi, okEpi);
+  setCardReady('drvCardPrev_epicrisis', okEpi);
+
+  // 3. Cédulas
+  const filasCed = obtenerFilasCedulasParaPdf();
+  const cedThumbs = [];
+  filasCed.forEach((f, idx) => {
+    const tag = f.etiqueta || `P${idx + 1}`;
+    if (f.anverso?.dataUrl) cedThumbs.push({ url: f.anverso.dataUrl, cap: `${tag} Anv` });
+    if (f.reverso?.dataUrl) cedThumbs.push({ url: f.reverso.dataUrl, cap: `${tag} Rev` });
+  });
+  setPill('drvEstCedulas', filasCed.length ? `${filasCed.length} fila${filasCed.length === 1 ? '' : 's'}` : 'Vacío', filasCed.length > 0);
+  setCardReady('drvCardPrev_cedulas', filasCed.length > 0);
+  renderizarCajaMiniaturas(document.getElementById('drvThumb_cedulas'), cedThumbs.slice(0, 6), 'Cédulas');
+
+  // 4. Carnet / Pago SSC
+  const sscThumbs = [];
+  if (_archivos.ssc.carnetAnverso?.dataUrl) sscThumbs.push({ url: _archivos.ssc.carnetAnverso.dataUrl, cap: 'Carnet Anv' });
+  if (_archivos.ssc.carnetReverso?.dataUrl) sscThumbs.push({ url: _archivos.ssc.carnetReverso.dataUrl, cap: 'Carnet Rev' });
+  if (_archivos.ssc.comprobantePago?.dataUrl) sscThumbs.push({ url: _archivos.ssc.comprobantePago.dataUrl, cap: 'Pago' });
+  const hasSsc = sscThumbs.length > 0;
+  setPill('drvEstSsc', hasSsc ? `${sscThumbs.length} img` : 'Opcional', hasSsc);
+  setCardReady('drvCardPrev_ssc', hasSsc);
+  renderizarCajaMiniaturas(document.getElementById('drvThumb_ssc'), sscThumbs, 'Carnet y Pago SSC');
+
+  // 5. Calificación IESS
+  const txtIess = val('drv_iess_texto');
+  const okCalif = Boolean(_archivos.calificacionIess || txtIess);
+  setPill('drvEstCalif', _archivos.calificacionIess ? 'Cargado' : (txtIess ? 'Texto' : 'Vacío'), okCalif);
+  setCardReady('drvCardPrev_calificacion', okCalif);
+
+  // Renderizar miniaturas async de PDFs/imágenes para 053, Epicrisis y Calificación IESS
+  (async () => {
+    const [t053, tEpi, tCal] = await Promise.all([
+      obtenerMiniaturasAdjunto('referencia053', 1),
+      obtenerMiniaturasAdjunto('epicrisis', 2),
+      obtenerMiniaturasAdjunto('calificacionIess', 1)
+    ]);
+    if (token !== _renderPrevToken) return;
+    renderizarCajaMiniaturas(document.getElementById('drvThumb_053'), t053, '053 Firmada');
+    renderizarCajaMiniaturas(document.getElementById('drvThumb_epicrisis'), tEpi, 'Epicrisis Firmada');
+    renderizarCajaMiniaturas(document.getElementById('drvThumb_calificacion'), tCal, 'Calificación IESS', !_archivos.calificacionIess ? txtIess : '');
+  })();
+
+  // Lista de nombres oficiales sugeridos (solo para copiar; 1 solo botón para el PDF completo)
+  const contNom = document.getElementById('drvNombresOficialesList');
+  if (contNom) {
+    const tipos = [
+      { tipo: 'REFERENCIA', lbl: '1. Form. 053 firmado' },
+      { tipo: 'EPICRISIS', lbl: '2. Epicrisis firmada' },
+      { tipo: 'DERIVACION', lbl: '3. PDF completo de derivación' }
+    ];
+    contNom.innerHTML = tipos.map(t => {
+      const fn = construirNombreAdjuntoDerivacion(nombrePx, t.tipo, t.tipo === 'DERIVACION' ? fechasPorTipo.PRELACION : fechasPorTipo[t.tipo], 'pdf');
+      const fnAttr = escapeHtml(fn.replace(/'/g, "\\'"));
+      return `
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 py-2 border-bottom" style="border-color: var(--apple-border) !important; font-size: 0.8rem;">
+          <div class="text-truncate" style="max-width: 100%;"><span class="text-muted">${escapeHtml(t.lbl)}:</span> <code class="user-select-all">${escapeHtml(fn)}</code></div>
+          <button type="button" class="drv-btn-subtle py-1 px-3" style="font-size:0.74rem;" onclick="window.copiarTextoSimpleDerivacion('${fnAttr}', 'Nombre copiado')">Copiar</button>
+        </div>
+      `;
+    }).join('');
+  }
+}
+
+export async function exportarPdfDerivacion() {
+  const nombrePx = val('drv_nombre_px') || 'PACIENTE';
+  const fechasPorTipo = obtenerFechasPorTipoDerivacion();
+  const fechaIso = fechasPorTipo.PRELACION;
+  const membretar = document.getElementById('drv_membretar')?.checked !== false;
+  const mostrarEtiquetasCedulas = Boolean(document.getElementById('drv_etiquetas_cedulas')?.checked);
+
+  // Orden oficial exigido: 053, Epicrisis, Cédulas, Carnet y pago (si aplica), Certificado de calificación
+  const secciones = [];
+  if (document.getElementById('drv_inc_053')?.checked !== false) secciones.push('referencia053');
+  if (document.getElementById('drv_inc_epicrisis')?.checked !== false) secciones.push('epicrisis');
+  if (document.getElementById('drv_inc_cedulas')?.checked !== false) secciones.push('cedulas');
+  if (document.getElementById('drv_inc_ssc')?.checked !== false) secciones.push('ssc');
+  if (document.getElementById('drv_inc_calificacion')?.checked !== false) secciones.push('calificacion');
+  const labelArchivo = 'DERIVACION';
+
+  mostrarLoader('Generando PDF...', 'Membretando y uniendo toda la derivación.');
+  try {
+    const res = await compilarPdfDerivacion({
+      nombrePaciente: nombrePx,
+      fechaActualizacion: fechaIso,
+      fechasPorTipo,
+      membretar,
+      tipoSalida: labelArchivo,
+      mostrarEtiquetasCedulas,
+      secciones,
+      filasCedulas: obtenerFilasCedulasParaPdf(),
+      calificacionIess: _archivos.calificacionIess,
+      calificacionIessTexto: val('drv_iess_texto'),
+      ssc: (_archivos.ssc.carnetAnverso || _archivos.ssc.carnetReverso || _archivos.ssc.comprobantePago)
+        ? { ..._archivos.ssc }
+        : null,
+      referencia053: _archivos.referencia053,
+      epicrisis: _archivos.epicrisis
+    });
+    registrarFichaGenerada({
+      modo: 'derivacion',
+      formato: 'pdf',
+      establecimiento: val('drv_unidad_deriva')
+    });
+    mostrarPdfResultado(res.blob, res.fileName);
+    toast('success', 'PDF listo', `${res.pageCount} página(s)`);
+  } catch (err) {
+    console.error(err);
+    toast('error', 'No se pudo generar el PDF', err.message || 'Verifica que hayas subido al menos un documento.');
+  } finally {
+    ocultarLoader();
+  }
+}
+
+function leerDatosCorreoActual() {
+  return {
+    areaSolicita: val('drv_area'),
+    cedula: val('drv_cedula'),
+    nombrePaciente: val('drv_nombre_px'),
+    edad: val('drv_edad'),
+    condicionEdad: val('drv_cond_edad'),
+    sexo: val('drv_sexo'),
+    fechaInicio053: val('drv_fecha_053'),
+    fechaGestion: val('drv_fecha_gestion'),
+    especialidadSolicitada: val('drv_especialidad_sol'),
+    codigoProcedimiento: val('drv_codigo_proc'),
+    nombreProcedimiento: val('drv_nombre_proc'),
+    motivoDerivacion: val('drv_motivo'),
+    requerimientoSolicitado: val('drv_requerimiento'),
+    tipoRequerimiento: val('drv_tipo_req'),
+    diagnosticoPrincipalCie: val('drv_cie_1'),
+    diagnosticoPrincipalDesc: val('drv_desc_1'),
+    diagnosticoSec1Cie: val('drv_cie_2'),
+    diagnosticoSec1Desc: val('drv_desc_2'),
+    diagnosticoSec2Cie: val('drv_cie_3'),
+    diagnosticoSec2Desc: val('drv_desc_3'),
+    especialidadQueSolicita: val('drv_esp_que_solicita'),
+    medicoSolicita: val('drv_medico_solicita'),
+    medicoEspecialidad: val('drv_medico_esp'),
+    profesionalValida: val('drv_prof_valida'),
+    tipoCobertura: val('drv_tipo_cobertura'),
+    afiliadoCedula: val('drv_afil_cedula'),
+    afiliadoNombre: val('drv_afil_nombre'),
+    afiliadoSexo: val('drv_afil_sexo'),
+    afiliadoEdad: val('drv_afil_edad'),
+    afiliadoRelacion: val('drv_afil_relacion'),
+    unidadDeriva: val('drv_unidad_deriva'),
+    subsistema: val('drv_subsistema'),
+    nivelAtencion: val('drv_nivel'),
+    jefeServicio: val('drv_jefe_servicio')
+  };
+}
+
+function aplicarVisibilidadSeccionCorreo(mostrar, animar = false) {
+  const wrap = document.getElementById('drvCorreoSectionWrap');
+  const chk = document.getElementById('drv_subir_correo');
+  if (chk) chk.checked = Boolean(mostrar);
+  if (!wrap) return;
+  if (mostrar) {
+    wrap.style.display = 'block';
+    if (animar) {
+      wrap.classList.remove('drv-panel-anim');
+      void wrap.offsetWidth;
+      wrap.classList.add('drv-panel-anim');
+    }
+    actualizarVistaPreviaCorreo();
+  } else {
+    wrap.style.display = 'none';
+  }
+}
+
+export function toggleSeccionCorreoDerivacion(mostrar) {
+  aplicarVisibilidadSeccionCorreo(Boolean(mostrar), true);
+  guardarCamposTexto();
+}
+
+export function actualizarVistaPreviaCorreo() {
+  const correo = construirCorreoDerivacion(leerDatosCorreoActual());
+  const elAsunto = document.getElementById('drvPreviewAsunto');
+  const elTabla = document.getElementById('drvPreviewTabla');
+  const elTexto = document.getElementById('drvPreviewCuerpo');
+  if (elAsunto) elAsunto.textContent = correo.asunto;
+  if (elTabla) elTabla.innerHTML = correo.tablaHtml;
+  if (elTexto) elTexto.textContent = correo.cuerpoTexto;
+}
+
+// Cadena de respaldo compatible con Gmail / Outlook / Safari / iOS: ClipboardItem (text/html + text/plain) -> copy DOM enriquecido -> writeText
+async function copiarRichHtmlConFallback(html, plainText) {
+  const fullHtml = `<!DOCTYPE html><html><head><meta charset="utf-8"></head><body style="margin:0;background:#ffffff;color:#111827;font-family:Arial,sans-serif;">${html}</body></html>`;
+
+  if (typeof ClipboardItem !== 'undefined' && navigator.clipboard && navigator.clipboard.write) {
+    try {
+      const item = new ClipboardItem({
+        'text/html': new Blob([fullHtml], { type: 'text/html' }),
+        'text/plain': new Blob([plainText], { type: 'text/plain' })
+      });
+      await navigator.clipboard.write([item]);
+      return true;
+    } catch (_) {}
+  }
+
+  try {
+    const holder = document.createElement('div');
+    holder.contentEditable = 'true';
+    holder.style.position = 'fixed';
+    holder.style.left = '-9999px';
+    holder.style.top = '0';
+    holder.style.background = '#ffffff';
+    holder.style.color = '#111827';
+    holder.style.fontFamily = 'Arial, sans-serif';
+    holder.innerHTML = html;
+    document.body.appendChild(holder);
+    const range = document.createRange();
+    range.selectNodeContents(holder);
+    const sel = window.getSelection();
+    sel.removeAllRanges();
+    sel.addRange(range);
+    const ok = document.execCommand('copy');
+    sel.removeAllRanges();
+    document.body.removeChild(holder);
+    if (ok) return true;
+  } catch (_) {}
+
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    try {
+      await navigator.clipboard.writeText(plainText);
+      return true;
+    } catch (_) {}
+  }
+  return false;
+}
+
+export async function copiarTextoSimpleDerivacion(texto, msg = 'Copiado') {
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(texto);
+    } else {
+      const ta = document.createElement('textarea');
+      ta.value = texto;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+    }
+    toast('success', msg);
+  } catch (_) {
+    toast('error', 'No se pudo copiar');
+  }
+}
+
+export async function copiarAsuntoDerivacion() {
+  const c = construirCorreoDerivacion(leerDatosCorreoActual());
+  await copiarTextoSimpleDerivacion(c.asunto, 'Asunto copiado');
+}
+
+export async function copiarTablaDerivacionExcel() {
+  const c = construirCorreoDerivacion(leerDatosCorreoActual());
+  const ok = await copiarRichHtmlConFallback(c.tablaHtml, c.tablaTsv);
+  if (ok) toast('success', 'Tabla copiada', 'Pégala directo en Gmail, Outlook o Excel conservando filas y columnas.');
+  else toast('error', 'No se pudo copiar la tabla');
+}
+
+export async function copiarCorreoCompletoDerivacion() {
+  const c = construirCorreoDerivacion(leerDatosCorreoActual());
+  const ok = await copiarRichHtmlConFallback(c.cuerpoHtml, `${c.tablaTsv}\n\n${c.cuerpoTexto}`);
+  if (ok) toast('success', 'Correo completo copiado', 'Pégalo directo en Gmail / Outlook con tabla formateada.');
+  else toast('error', 'No se pudo copiar el correo');
+}
+
+export async function limpiarTodoDerivacion() {
+  if (typeof Swal !== 'undefined') {
+    const r = await Swal.fire({
+      icon: 'warning',
+      title: '¿Limpiar Derivación actual?',
+      text: 'Se borrarán las fotos, PDFs temporales y campos del paciente (se conservarán los datos fijos del servicio).',
+      showCancelButton: true,
+      confirmButtonText: 'Sí, limpiar',
+      cancelButtonText: 'Cancelar'
+    });
+    if (!r.isConfirmed) return;
+  }
+
+  localStorage.removeItem(STORAGE_FORM_KEY);
+  await Promise.all([
+    'slot_cedulas', 'slot_grupal', 'slot_ssc', 'slot_calificacionIess',
+    'slot_referencia053', 'slot_epicrisis', 'slot_rx', 'slot_ekg', 'slot_imagen', 'estado_archivos'
+  ].map(k => eliminarArchivoDerivacion(k)));
+  _epicrisisCache = {};
+  _ultimoPacienteEpiKey = '';
+  _ultimaCedulaDerivNubeCheck = '';
+  _modoSubidaFirmados = 'pdf_unico';
+  _ordenPdfFirmado = '053-epi';
+  _form053Cache = {};
+  _form053Nombre = '';
+  _certIessCache = {};
+  _conflictosActivos = [];
+  _pdfUnicoFirmado = null;
+  _thumbCache = {
+    referencia053: { sig: '', thumbs: [] },
+    epicrisis: { sig: '', thumbs: [] },
+    calificacionIess: { sig: '', thumbs: [] }
+  };
+  _archivos.cedulas = [{ anverso: null, reverso: null }, { anverso: null, reverso: null }, { anverso: null, reverso: null }];
+  _archivos.grupal = {
+    anversos: [],
+    reversos: [],
+    srcAnversos: null,
+    srcReversos: null,
+    tarjetasAnversos: null,
+    tarjetasReversos: null,
+    filtroAnversos: 'color',
+    filtroReversos: 'color'
+  };
+  _archivos.ssc = { carnetAnverso: null, carnetReverso: null, comprobantePago: null };
+  ['calificacionIess', 'referencia053', 'epicrisis'].forEach(k => { _archivos[k] = null; });
+
+  CAMPOS_TEXTO_DERIV.forEach(id => {
+    if (!CAMPOS_FIJOS_SERVICIO.includes(id)) setVal(id, '');
+  });
+  restaurarCamposTexto();
+  const r053 = document.getElementById('drvResumen053');
+  if (r053) r053.innerHTML = '';
+  const rIess = document.getElementById('drvResumenIess');
+  if (rIess) rIess.innerHTML = '';
+  const estUnico = document.getElementById('drvEstadoPdfUnico');
+  if (estUnico) estUnico.innerHTML = '';
+  aplicarVisibilidadSeccionCorreo(false);
+  renderizarAlertasConflictos();
+  actualizarChecklistUI();
+  renderizarSlotsPaso3();
+  renderizarResumenAdjuntosPaso4();
+  actualizarVistaPreviaCorreo();
+  irAPasoDerivacion(1);
+  toast('success', 'Derivación limpia');
+}
+
+export async function inicializarModuloDerivacion() {
+  if (_initPromise) return _initPromise;
+  _initPromise = _inicializarModuloDerivacionInterno().finally(() => { _initPromise = null; });
+  return _initPromise;
+}
+
+async function _inicializarModuloDerivacionInterno() {
+  if (!_iniciado) {
+    _iniciado = true;
+    enlazarEventosCanvasEditor();
+    enlazarDropzonesDerivacion();
+    // Auto-guardar cambios de la Epicrisis embebida en Paso 1
+    const epiFormEl = document.getElementById('epiForm');
+    if (epiFormEl && epiFormEl.dataset.drvEpiBound !== '1') {
+      epiFormEl.dataset.drvEpiBound = '1';
+      let t = null;
+      const syncEpi = () => {
+        if (window.modoAppActual !== 'derivacion') return;
+        clearTimeout(t);
+        t = setTimeout(() => {
+          try { saveFormData('epicrisis'); } catch (_) {}
+        }, 250);
+      };
+      epiFormEl.addEventListener('input', syncEpi);
+      epiFormEl.addEventListener('change', syncEpi);
+    }
+    CAMPOS_TEXTO_DERIV.forEach(id => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      const evt = el.tagName === 'SELECT' ? 'change' : 'input';
+      el.addEventListener(evt, () => {
+        guardarCamposTexto();
+        if (id === 'drv_nombre_px' || id === 'drv_fecha_actualizacion' || id === 'drv_fecha_membrete_053' || id === 'drv_fecha_membrete_epicrisis' || id === 'drv_fecha_053') renderizarResumenAdjuntosPaso4();
+        if (id === 'drv_cedula') programarChequeoDerivacionNube(el.value);
+        actualizarVistaPreviaCorreo();
+      });
+    });
+    const cedEpiEl = document.getElementById('cedula');
+    if (cedEpiEl && cedEpiEl.dataset.drvNubeBound !== '1') {
+      cedEpiEl.dataset.drvNubeBound = '1';
+      cedEpiEl.addEventListener('input', () => {
+        if (window.modoAppActual === 'derivacion') {
+          programarChequeoDerivacionNube(cedEpiEl.value);
+        }
+      });
+    }
+    ['drv_es_campesino', 'drv_es_dependiente', 'drv_membretar', 'drv_etiquetas_cedulas',
+      'drv_inc_cedulas', 'drv_inc_calificacion', 'drv_inc_ssc', 'drv_inc_053', 'drv_inc_epicrisis'
+    ].forEach(id => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.addEventListener('change', () => {
+        guardarCamposTexto();
+        if (id === 'drv_es_campesino' || id === 'drv_es_dependiente') actualizarChecklistUI();
+      });
+    });
+  }
+
+  restaurarCamposTexto();
+  await restaurarArchivos();
+  renderizarResumen053();
+  // Cargar la Epicrisis real dentro del Paso 1 (sin perder los datos propios de Derivación)
+  try {
+    loadFormData('epicrisis', true);
+    const sec1 = document.getElementById('sec1');
+    const btnSec1 = document.querySelector('#headingIdentificacion .accordion-button');
+    if (sec1 && !sec1.classList.contains('show')) sec1.classList.add('show');
+    if (btnSec1) {
+      btnSec1.classList.remove('collapsed');
+      btnSec1.setAttribute('aria-expanded', 'true');
+    }
+  } catch (_) {}
+  sincronizarDesdeEpicrisisActual(false);
+  if (val('drv_iess_texto')) {
+    procesarTextoCertificadoIess(val('drv_iess_texto'), 'Guardado localmente', { soloVista: true });
+  } else if (_archivos.calificacionIess?.name) {
+    const badgeEl = document.getElementById('drvResumenIess');
+    if (badgeEl) {
+      badgeEl.innerHTML = `<div class="p-2 rounded-3 mt-2" style="background: var(--apple-card); border: 1px solid var(--apple-border); font-size: 0.82rem;"><span class="badge bg-success-subtle text-success-emphasis rounded-pill me-1">Guardado</span> <strong>${escapeHtml(_archivos.calificacionIess.name)}</strong></div>`;
+    }
+  }
+  actualizarChecklistUI();
+  renderizarSlotsPaso3();
+  renderizarResumenAdjuntosPaso4();
+  actualizarVistaPreviaCorreo();
+  irAPasoDerivacion(_pasoActual);
+}
+
+export function obtenerSnapshotDerivacionParaNube() {
+  guardarCamposTexto();
+  try { saveFormData('epicrisis'); } catch (_) {}
+  const formData = JSON.parse(localStorage.getItem(STORAGE_FORM_KEY) || '{}');
+  let epicrisisData = null;
+  try { epicrisisData = JSON.parse(localStorage.getItem('epicrisisFormData') || 'null'); } catch (_) {}
+
+  const items = [];
+  const pushImg = (key, pathSuffix, obj) => {
+    if (!obj?.dataUrl) return;
+    items.push({
+      key,
+      pathSuffix,
+      dataUrl: obj.dataUrl,
+      contentType: obj.mime || 'image/jpeg',
+      tipo: 'img',
+      name: obj.name || pathSuffix,
+      width: obj.width || null,
+      height: obj.height || null
+    });
+  };
+  const pushAdj = (key, pathSuffix, adj) => {
+    if (!adj) return;
+    if (adj.tipo === 'pdf' && adj.bytes) {
+      items.push({
+        key,
+        pathSuffix: `${pathSuffix}.pdf`,
+        bytes: adj.bytes instanceof Uint8Array ? adj.bytes.slice(0) : new Uint8Array(adj.bytes),
+        contentType: 'application/pdf',
+        tipo: 'pdf',
+        name: adj.name || `${pathSuffix}.pdf`,
+        pageCount: adj.pageCount || null
+      });
+    } else if (adj.tipo === 'imgs' && Array.isArray(adj.pages)) {
+      adj.pages.forEach((p, idx) => {
+        if (p?.dataUrl) pushImg(`${key}_p${idx}`, `${pathSuffix}_p${idx}.jpg`, p);
+      });
+    } else if (adj.dataUrl) {
+      pushImg(key, `${pathSuffix}.jpg`, adj);
+    }
+  };
+
+  for (let i = 0; i < 3; i++) {
+    pushImg(`ced_${i}_anv`, `ced_${i}_anv.jpg`, _archivos.cedulas[i]?.anverso);
+    pushImg(`ced_${i}_rev`, `ced_${i}_rev.jpg`, _archivos.cedulas[i]?.reverso);
+  }
+  (_archivos.grupal.anversos || []).forEach((p, i) => pushImg(`grp_anv_${i}`, `grp_anv_${i}.jpg`, p));
+  (_archivos.grupal.reversos || []).forEach((p, i) => pushImg(`grp_rev_${i}`, `grp_rev_${i}.jpg`, p));
+  pushImg('ssc_carnet_anv', 'ssc_carnet_anv.jpg', _archivos.ssc.carnetAnverso);
+  pushImg('ssc_carnet_rev', 'ssc_carnet_rev.jpg', _archivos.ssc.carnetReverso);
+  pushImg('ssc_pago', 'ssc_pago.jpg', _archivos.ssc.comprobantePago);
+
+  pushAdj('calificacionIess', 'calificacion_iess', _archivos.calificacionIess);
+  pushAdj('referencia053', 'referencia_053', _archivos.referencia053);
+  pushAdj('epicrisis', 'epicrisis', _archivos.epicrisis);
+
+  return {
+    formData,
+    epicrisisData,
+    items,
+    cedula: val('drv_cedula'),
+    nombrePaciente: val('drv_nombre_px')
+  };
+}
+
+export async function aplicarSnapshotDerivacionDesdeNube(docData = {}, archivosMap = {}) {
+  if (docData.formDataDerivacion) {
+    localStorage.setItem(STORAGE_FORM_KEY, JSON.stringify(docData.formDataDerivacion));
+  }
+  if (docData.epicrisisFormData) {
+    localStorage.setItem('epicrisisFormData', JSON.stringify(docData.epicrisisFormData));
+  }
+
+  _thumbCache = {
+    referencia053: { sig: '', thumbs: [] },
+    epicrisis: { sig: '', thumbs: [] },
+    calificacionIess: { sig: '', thumbs: [] }
+  };
+  _archivos.cedulas = [{ anverso: null, reverso: null }, { anverso: null, reverso: null }, { anverso: null, reverso: null }];
+  _archivos.grupal = {
+    anversos: [],
+    reversos: [],
+    srcAnversos: null,
+    srcReversos: null,
+    tarjetasAnversos: null,
+    tarjetasReversos: null,
+    filtroAnversos: 'color',
+    filtroReversos: 'color'
+  };
+  _archivos.ssc = { carnetAnverso: null, carnetReverso: null, comprobantePago: null };
+  _archivos.calificacionIess = null;
+  _archivos.referencia053 = null;
+  _archivos.epicrisis = null;
+
+  for (let i = 0; i < 3; i++) {
+    if (archivosMap[`ced_${i}_anv`]) _archivos.cedulas[i].anverso = archivosMap[`ced_${i}_anv`];
+    if (archivosMap[`ced_${i}_rev`]) _archivos.cedulas[i].reverso = archivosMap[`ced_${i}_rev`];
+  }
+  Object.keys(archivosMap).sort().forEach((k) => {
+    const item = archivosMap[k];
+    if (k.startsWith('grp_anv_')) _archivos.grupal.anversos.push(item);
+    else if (k.startsWith('grp_rev_')) _archivos.grupal.reversos.push(item);
+  });
+  if (archivosMap.ssc_carnet_anv) _archivos.ssc.carnetAnverso = archivosMap.ssc_carnet_anv;
+  if (archivosMap.ssc_carnet_rev) _archivos.ssc.carnetReverso = archivosMap.ssc_carnet_rev;
+  if (archivosMap.ssc_pago) _archivos.ssc.comprobantePago = archivosMap.ssc_pago;
+  if (archivosMap.calificacionIess) _archivos.calificacionIess = archivosMap.calificacionIess;
+  if (archivosMap.referencia053) _archivos.referencia053 = archivosMap.referencia053;
+  if (archivosMap.epicrisis) {
+    _archivos.epicrisis = archivosMap.epicrisis;
+  } else if (archivosMap.epicrisis_p0 || archivosMap.epicrisis_p1) {
+    const pages = [archivosMap.epicrisis_p0 || null, archivosMap.epicrisis_p1 || null];
+    const cnt = pages.filter(Boolean).length;
+    _archivos.epicrisis = { tipo: 'imgs', pages, name: `Epicrisis (${cnt} foto${cnt === 1 ? '' : 's'})` };
+  }
+
+  restaurarCamposTexto();
+  await persistirArchivos();
+  try { loadFormData('epicrisis', true); } catch (_) {}
+  sincronizarDesdeEpicrisisActual(false);
+  renderizarResumen053();
+  if (val('drv_iess_texto')) {
+    procesarTextoCertificadoIess(val('drv_iess_texto'), 'Guardado en la nube', { soloVista: true });
+  }
+  actualizarChecklistUI();
+  renderizarSlotsPaso3();
+  renderizarResumenAdjuntosPaso4();
+  actualizarVistaPreviaCorreo();
+  irAPasoDerivacion(_pasoActual);
+}
+
+// =====================================================================
+// ANEXO CÉDULAS EN SPPAT (AISLADO EN INDEXEDDB, MISMO MOTOR Y EDITOR)
+// =====================================================================
+const ETIQUETAS_FILAS_SPPAT = ['Paciente', 'Familiar / Acompañante', '3ra Cédula'];
+let _sppatCedInitPromise = null;
+let _sppatCedulas = {
+  modo: 'individual',
+  filasCount: 1,
+  cedulas: [
+    { anverso: null, reverso: null },
+    { anverso: null, reverso: null },
+    { anverso: null, reverso: null }
+  ],
+  grupal: {
+    anversos: [],
+    reversos: [],
+    srcAnversos: null,
+    srcReversos: null,
+    tarjetasAnversos: null,
+    tarjetasReversos: null,
+    filtroAnversos: 'color',
+    filtroReversos: 'color'
+  }
+};
+
+async function persistirCedulasSppat() {
+  try {
+    await Promise.all([
+      guardarArchivoDerivacion('sppat_slot_cedulas', _sppatCedulas.cedulas),
+      guardarArchivoDerivacion('sppat_slot_grupal', _sppatCedulas.grupal),
+      guardarArchivoDerivacion('sppat_cedulas_meta', { modo: _sppatCedulas.modo, filasCount: _sppatCedulas.filasCount })
+    ]);
+  } catch (err) {
+    console.warn('No se pudieron guardar las cédulas de SPPAT:', err);
+  }
+}
+
+export async function inicializarCedulasSppat() {
+  if (_sppatCedInitPromise) return _sppatCedInitPromise;
+  _sppatCedInitPromise = (async () => {
+    try {
+      const [ceds, grp, meta] = await Promise.all([
+        obtenerArchivoDerivacion('sppat_slot_cedulas'),
+        obtenerArchivoDerivacion('sppat_slot_grupal'),
+        obtenerArchivoDerivacion('sppat_cedulas_meta')
+      ]);
+      if (Array.isArray(ceds)) {
+        for (let i = 0; i < 3; i++) {
+          _sppatCedulas.cedulas[i] = ceds[i] || { anverso: null, reverso: null };
+        }
+      }
+      if (grp && typeof grp === 'object') {
+        _sppatCedulas.grupal = {
+          anversos: Array.isArray(grp.anversos) ? grp.anversos : [],
+          reversos: Array.isArray(grp.reversos) ? grp.reversos : [],
+          srcAnversos: grp.srcAnversos || null,
+          srcReversos: grp.srcReversos || null,
+          tarjetasAnversos: Array.isArray(grp.tarjetasAnversos) ? grp.tarjetasAnversos : null,
+          tarjetasReversos: Array.isArray(grp.tarjetasReversos) ? grp.tarjetasReversos : null,
+          filtroAnversos: grp.filtroAnversos || 'color',
+          filtroReversos: grp.filtroReversos || 'color'
+        };
+      }
+      if (meta && typeof meta === 'object') {
+        if (meta.modo === 'grupal' || meta.modo === 'individual') _sppatCedulas.modo = meta.modo;
+        if (meta.filasCount) _sppatCedulas.filasCount = Math.min(3, Math.max(1, Number(meta.filasCount) || 1));
+      }
+    } catch (_) {}
+    enlazarEventosCanvasEditor();
+    renderizarSlotsCedulasSppat();
+  })().finally(() => { _sppatCedInitPromise = null; });
+  return _sppatCedInitPromise;
+}
+
+export function setModoCedulasSppat(modo) {
+  _sppatCedulas.modo = modo === 'grupal' ? 'grupal' : 'individual';
+  persistirCedulasSppat();
+  renderizarSlotsCedulasSppat();
+}
+
+export function setFilasCedulasSppat(n) {
+  _sppatCedulas.filasCount = Math.min(3, Math.max(1, Number(n) || 1));
+  persistirCedulasSppat();
+  renderizarSlotsCedulasSppat();
+}
+
+export function renderizarSlotsCedulasSppat() {
+  const esInd = _sppatCedulas.modo === 'individual';
+  document.getElementById('btnSppatCedIndiv')?.classList.toggle('active', esInd);
+  document.getElementById('btnSppatCedGrupal')?.classList.toggle('active', !esInd);
+  const pInd = document.getElementById('sppatPanelCedIndiv');
+  const pGrp = document.getElementById('sppatPanelCedGrupal');
+  const selFilas = document.getElementById('sppatCedFilasSelector');
+  if (pInd) pInd.style.display = esInd ? 'block' : 'none';
+  if (pGrp) pGrp.style.display = esInd ? 'none' : 'block';
+  if (selFilas) selFilas.style.display = esInd ? 'flex' : 'none';
+  [1, 2, 3].forEach(k => {
+    document.getElementById(`btnSppatCedFilas${k}`)?.classList.toggle('active', _sppatCedulas.filasCount === k);
+  });
+
+  const contInd = document.getElementById('sppatCedulasIndivGrid');
+  if (contInd) {
+    contInd.innerHTML = Array.from({ length: _sppatCedulas.filasCount }, (_, i) => {
+      const f = _sppatCedulas.cedulas[i] || {};
+      const renderSlot = (lado, lbl) => {
+        const img = f[lado];
+        return `
+          <div class="col-6">
+            <div class="drv-photo-slot ${img ? 'has-img' : ''}">
+              <div class="drv-photo-slot-label">${lbl}</div>
+              ${img ? `<button type="button" class="drv-img-edit-btn" title="Toca para editar el recorte" onclick="window.editarRecorteCedulaSppatIndiv(${i}, '${lado}')"><img src="${img.dataUrl}" alt="${lbl}"><span class="drv-img-edit-hint">Editar recorte</span></button>` : '<div class="text-muted small py-3">Sin foto</div>'}
+              <div class="d-flex gap-1 mt-2 justify-content-center flex-wrap">
+                <label class="drv-btn-subtle py-0 px-2 mb-0" style="font-size:0.74rem; cursor:pointer;">
+                  ${img ? 'Cambiar' : 'Subir'}
+                  <input type="file" accept="image/*,.png,.jpg,.jpeg,.webp,.heic,.bmp,.PNG,.JPG,.JPEG" class="d-none" onchange="window.seleccionarFotoCedulaSppatIndiv(${i}, '${lado}', this.files?.[0]); this.value='';">
+                </label>
+                ${img ? `<button type="button" class="drv-btn-danger-ghost py-0 px-2" style="font-size:0.74rem;" onclick="window.quitarFotoCedulaSppatIndiv(${i}, '${lado}')">Quitar</button>` : ''}
+              </div>
+            </div>
+          </div>
+        `;
+      };
+      return `
+        <div class="p-3 rounded-3 mb-2" style="background: var(--apple-subcard-bg); border: 1px solid var(--apple-border);">
+          <div class="fw-bold mb-2" style="font-size: 0.85rem;">Fila ${i + 1}: ${ETIQUETAS_FILAS_SPPAT[i]}</div>
+          <div class="row g-2">
+            ${renderSlot('anverso', 'Anverso')}
+            ${renderSlot('reverso', 'Reverso')}
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  const contGrp = document.getElementById('sppatCedulasGrupalPreview');
+  if (contGrp) {
+    const anvs = _sppatCedulas.grupal.anversos;
+    const revs = _sppatCedulas.grupal.reversos;
+    const total = Math.max(anvs.length, revs.length);
+    if (total === 0) {
+      contGrp.innerHTML = `<div class="text-muted small text-center py-2">Sube una foto con los anversos y otra con los reversos para recortar y emparejar cada cédula automáticamente.</div>`;
+    } else {
+      contGrp.innerHTML = Array.from({ length: total }, (_, i) => {
+        const a = anvs[i];
+        const r = revs[i];
+        return `
+          <div class="row g-2 align-items-center p-2 mb-2 rounded-3" style="background: var(--apple-subcard-bg); border: 1px solid var(--apple-border);">
+            <div class="col-5 text-center">
+              <div class="small fw-semibold mb-1">Anverso ${i + 1}</div>
+              ${a ? `<button type="button" class="drv-img-edit-btn" title="Toca para editar el recorte" onclick="window.editarRecorteCedulaSppatGrupal('anversos', ${i})"><img src="${a.dataUrl}" class="drv-thumb-sm" alt="Anverso ${i + 1}"><span class="drv-img-edit-hint">Editar recorte</span></button>` : '<span class="text-muted small">—</span>'}
+            </div>
+            <div class="col-2 text-center d-flex flex-column gap-1 align-items-center">
+              <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" ${i === 0 ? 'disabled' : ''} onclick="window.moverGrupalReversoSppat(${i}, -1)" title="Subir reverso">↑</button>
+              <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" ${i >= total - 1 ? 'disabled' : ''} onclick="window.moverGrupalReversoSppat(${i}, 1)" title="Bajar reverso">↓</button>
+            </div>
+            <div class="col-5 text-center">
+              <div class="small fw-semibold mb-1">Reverso ${i + 1}</div>
+              ${r ? `<button type="button" class="drv-img-edit-btn" title="Toca para editar el recorte" onclick="window.editarRecorteCedulaSppatGrupal('reversos', ${i})"><img src="${r.dataUrl}" class="drv-thumb-sm" alt="Reverso ${i + 1}"><span class="drv-img-edit-hint">Editar recorte</span></button>` : '<span class="text-muted small">—</span>'}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+  }
+}
+
+export async function seleccionarFotoCedulaSppatIndiv(fila, lado, file) {
+  if (!file) return;
+  mostrarLoader('Preparando foto...', 'Detectando bordes de la cédula.');
+  try {
+    const canvas = await cargarImagenSegura(file, 1800);
+    const tarjetas = await detectarTarjetasEnCanvas(canvas, { modo: 'individual', maxTarjetas: 1 });
+    abrirEditorRecorte({
+      destino: { scope: 'sppat', tipo: 'cedula', fila, lado },
+      canvas,
+      tarjetas,
+      titulo: `SPPAT · Cédula — ${ETIQUETAS_FILAS_SPPAT[fila]} (${lado.toUpperCase()})`
+    });
+  } catch (err) {
+    console.error(err);
+    toast('error', 'No se pudo cargar la foto');
+  } finally {
+    ocultarLoader();
+  }
+}
+
+export async function seleccionarFotoCedulaSppatGrupal(lado, file) {
+  if (!file) return;
+  mostrarLoader('Detectando varias cédulas...', 'Buscando tarjetas en la foto.');
+  try {
+    const canvas = await cargarImagenSegura(file, 1800);
+    const tarjetas = await detectarTarjetasEnCanvas(canvas, { modo: 'grupal', maxTarjetas: 3 });
+    abrirEditorRecorte({
+      destino: { scope: 'sppat', tipo: 'grupal', lado },
+      canvas,
+      tarjetas,
+      titulo: `SPPAT · ${lado === 'anversos' ? 'ANVERSOS' : 'REVERSOS'} grupales (${tarjetas.length} detectadas)`
+    });
+  } catch (err) {
+    console.error(err);
+    toast('error', 'No se pudo cargar la foto grupal');
+  } finally {
+    ocultarLoader();
+  }
+}
+
+export async function editarRecorteCedulaSppatIndiv(fila, lado) {
+  const item = _sppatCedulas.cedulas[fila]?.[lado];
+  if (!item?.dataUrl) return;
+  mostrarLoader('Abriendo editor...', 'Cargando foto para ajustar bordes.');
+  try {
+    const src = item.srcDataUrl || item.dataUrl;
+    const canvas = await dataUrlToCanvas(src, 1800);
+    const tarjetas = (item.srcDataUrl && Array.isArray(item.corners) && item.corners.length === 4)
+      ? [item.corners.map(p => ({ x: p.x, y: p.y }))]
+      : [esquinasPorDefecto(canvas.width, canvas.height)];
+    abrirEditorRecorte({
+      destino: { scope: 'sppat', tipo: 'cedula', fila, lado },
+      canvas,
+      tarjetas,
+      titulo: `SPPAT · Editar Cédula — ${ETIQUETAS_FILAS_SPPAT[fila]} (${lado.toUpperCase()})`,
+      filtroInicial: item.filtro || 'color'
+    });
+  } catch (err) {
+    console.error(err);
+    toast('error', 'No se pudo abrir el editor');
+  } finally {
+    ocultarLoader();
+  }
+}
+
+export async function editarRecorteCedulaSppatGrupal(lado, idx = 0) {
+  const lista = _sppatCedulas.grupal[lado] || [];
+  const item = lista[idx];
+  if (!item?.dataUrl) return;
+  const esAnv = lado === 'anversos';
+  const srcGrp = esAnv ? _sppatCedulas.grupal.srcAnversos : _sppatCedulas.grupal.srcReversos;
+  const tarjetasGrp = esAnv ? _sppatCedulas.grupal.tarjetasAnversos : _sppatCedulas.grupal.tarjetasReversos;
+  const filtroGrp = esAnv ? _sppatCedulas.grupal.filtroAnversos : _sppatCedulas.grupal.filtroReversos;
+
+  mostrarLoader('Abriendo editor...', 'Cargando foto grupal para ajustar bordes.');
+  try {
+    if (srcGrp && Array.isArray(tarjetasGrp) && tarjetasGrp.length > 0) {
+      const canvas = await dataUrlToCanvas(srcGrp, 1800);
+      const tarjetas = tarjetasGrp.map(pts => pts.map(p => ({ x: p.x, y: p.y })));
+      const origIdx = (typeof item.origIdx === 'number' && item.origIdx < tarjetas.length)
+        ? item.origIdx
+        : Math.min(idx, tarjetas.length - 1);
+      abrirEditorRecorte({
+        destino: { scope: 'sppat', tipo: 'grupal', lado },
+        canvas,
+        tarjetas,
+        titulo: `SPPAT · Editar ${esAnv ? 'ANVERSOS' : 'REVERSOS'} grupales (Cédula ${origIdx + 1})`,
+        indiceInicial: origIdx,
+        filtroInicial: filtroGrp || 'color'
+      });
+    } else {
+      const canvas = await dataUrlToCanvas(item.dataUrl, 1800);
+      abrirEditorRecorte({
+        destino: { scope: 'sppat', tipo: 'grupalSingle', lado, idx },
+        canvas,
+        tarjetas: [esquinasPorDefecto(canvas.width, canvas.height)],
+        titulo: `SPPAT · Editar ${esAnv ? 'Anverso' : 'Reverso'} ${idx + 1}`,
+        filtroInicial: item.filtro || 'color'
+      });
+    }
+  } catch (err) {
+    console.error(err);
+    toast('error', 'No se pudo abrir el editor');
+  } finally {
+    ocultarLoader();
+  }
+}
+
+export async function quitarFotoCedulaSppatIndiv(fila, lado) {
+  if (_sppatCedulas.cedulas[fila]) _sppatCedulas.cedulas[fila][lado] = null;
+  await persistirCedulasSppat();
+  renderizarSlotsCedulasSppat();
+}
+
+export async function moverGrupalReversoSppat(idx, dir) {
+  const arr = _sppatCedulas.grupal.reversos;
+  const target = idx + dir;
+  if (idx < 0 || target < 0 || (idx >= arr.length && target >= arr.length)) return;
+  const tmp = arr[idx] || null;
+  arr[idx] = arr[target] || null;
+  arr[target] = tmp;
+  await persistirCedulasSppat();
+  renderizarSlotsCedulasSppat();
+}
+
+export async function invertirOrdenReversosSppat() {
+  _sppatCedulas.grupal.reversos.reverse();
+  await persistirCedulasSppat();
+  renderizarSlotsCedulasSppat();
+  toast('info', 'Orden de reversos invertido');
+}
+
+export function obtenerFilasCedulasSppatParaPdf() {
+  if (_sppatCedulas.modo === 'grupal') {
+    const anvs = _sppatCedulas.grupal.anversos;
+    const revs = _sppatCedulas.grupal.reversos;
+    const total = Math.min(3, Math.max(anvs.length, revs.length));
+    return Array.from({ length: total }, (_, i) => ({
+      etiqueta: ETIQUETAS_FILAS_SPPAT[i] || `Persona ${i + 1}`,
+      anverso: anvs[i] || null,
+      reverso: revs[i] || null
+    })).filter(f => f.anverso || f.reverso);
+  }
+  return _sppatCedulas.cedulas.slice(0, _sppatCedulas.filasCount).map((f, i) => ({
+    etiqueta: ETIQUETAS_FILAS_SPPAT[i],
+    anverso: f?.anverso || null,
+    reverso: f?.reverso || null
+  })).filter(f => f.anverso || f.reverso);
+}
+
+export async function limpiarCedulasSppat(silencioso = false) {
+  _sppatCedulas.cedulas = [{ anverso: null, reverso: null }, { anverso: null, reverso: null }, { anverso: null, reverso: null }];
+  _sppatCedulas.grupal = {
+    anversos: [],
+    reversos: [],
+    srcAnversos: null,
+    srcReversos: null,
+    tarjetasAnversos: null,
+    tarjetasReversos: null,
+    filtroAnversos: 'color',
+    filtroReversos: 'color'
+  };
+  await persistirCedulasSppat();
+  renderizarSlotsCedulasSppat();
+  if (!silencioso) toast('success', 'Cédulas de SPPAT limpiadas');
+}
+
+// Exponer funciones al objeto global window para handlers inline en index.html
+if (typeof window !== 'undefined') {
+  window.irAPasoDerivacion = irAPasoDerivacion;
+  window.cargarEstadoDerivacion = inicializarModuloDerivacion;
+  window.sincronizarDesdeEpicrisisActual = sincronizarDesdeEpicrisisActual;
+  window.buscarDerivacionPorCedulaNube = buscarDerivacionPorCedulaNube;
+  window.resolverConflictoDerivacion = resolverConflictoDerivacion;
+  window.manejarSubida053Digital = manejarSubida053Digital;
+  window.abrirPortalIessConCedula = abrirPortalIessConCedula;
+  window.procesarTextoCertificadoIess = procesarTextoCertificadoIess;
+  window.manejarSubidaCalificacionIess = manejarSubidaCalificacionIess;
+  window.cambiarModoSubidaCedulas = cambiarModoSubidaCedulas;
+  window.setFilasCedulasCount = setFilasCedulasCount;
+  window.seleccionarFotoCedulaIndiv = seleccionarFotoCedulaIndiv;
+  window.seleccionarFotoCedulaGrupal = seleccionarFotoCedulaGrupal;
+  window.seleccionarFotoSsc = seleccionarFotoSsc;
+  window.quitarFotoCedulaIndiv = quitarFotoCedulaIndiv;
+  window.quitarFotoSsc = quitarFotoSsc;
+  window.editarRecorteCedulaIndiv = editarRecorteCedulaIndiv;
+  window.editarRecorteCedulaGrupal = editarRecorteCedulaGrupal;
+  window.editarRecorteSsc = editarRecorteSsc;
+  window.moverGrupalReverso = moverGrupalReverso;
+  window.invertirOrdenReversosGrupales = invertirOrdenReversosGrupales;
+  window.seleccionarTarjetaEditor = seleccionarTarjetaEditor;
+  window.agregarTarjetaEditor = agregarTarjetaEditor;
+  window.eliminarTarjetaActivaEditor = eliminarTarjetaActivaEditor;
+  window.rotarEditorCanvas = rotarEditorCanvas;
+  window.setFiltroEditor = setFiltroEditor;
+  window.aplicarRecorteEditor = aplicarRecorteEditor;
+  window.setModoSubidaFirmados = setModoSubidaFirmados;
+  window.manejarSubidaFotoEpicrisis = manejarSubidaFotoEpicrisis;
+  window.manejarSubidaAdjuntoFirmado = manejarSubidaAdjuntoFirmado;
+  window.manejarSubidaPdfFirmadoUnico = manejarSubidaPdfFirmadoUnico;
+  window.setOrdenPdfFirmado = setOrdenPdfFirmado;
+  window.quitarAdjuntoFirmado = quitarAdjuntoFirmado;
+  window.verImagenDocDerivacion = verImagenDocDerivacion;
+  window.verTextoDocDerivacion = verTextoDocDerivacion;
+  window.obtenerSnapshotDerivacionParaNube = obtenerSnapshotDerivacionParaNube;
+  window.aplicarSnapshotDerivacionDesdeNube = aplicarSnapshotDerivacionDesdeNube;
+  window.exportarPdfDerivacion = exportarPdfDerivacion;
+  window.copiarTextoSimpleDerivacion = copiarTextoSimpleDerivacion;
+  window.actualizarVistaPreviaCorreo = actualizarVistaPreviaCorreo;
+  window.toggleSeccionCorreoDerivacion = toggleSeccionCorreoDerivacion;
+  window.copiarAsuntoDerivacion = copiarAsuntoDerivacion;
+  window.copiarTablaDerivacionExcel = copiarTablaDerivacionExcel;
+  window.copiarCorreoCompletoDerivacion = copiarCorreoCompletoDerivacion;
+  window.limpiarTodoDerivacion = limpiarTodoDerivacion;
+  window.inicializarCedulasSppat = inicializarCedulasSppat;
+  window.setModoCedulasSppat = setModoCedulasSppat;
+  window.setFilasCedulasSppat = setFilasCedulasSppat;
+  window.seleccionarFotoCedulaSppatIndiv = seleccionarFotoCedulaSppatIndiv;
+  window.seleccionarFotoCedulaSppatGrupal = seleccionarFotoCedulaSppatGrupal;
+  window.editarRecorteCedulaSppatIndiv = editarRecorteCedulaSppatIndiv;
+  window.editarRecorteCedulaSppatGrupal = editarRecorteCedulaSppatGrupal;
+  window.quitarFotoCedulaSppatIndiv = quitarFotoCedulaSppatIndiv;
+  window.moverGrupalReversoSppat = moverGrupalReversoSppat;
+  window.invertirOrdenReversosSppat = invertirOrdenReversosSppat;
+  window.obtenerFilasCedulasSppatParaPdf = obtenerFilasCedulasSppatParaPdf;
+  window.limpiarCedulasSppat = limpiarCedulasSppat;
+}

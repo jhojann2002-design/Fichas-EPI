@@ -6,6 +6,7 @@ import {
   generarEpicrisisPdfDoc
 } from './epicrisis.js';
 import { obtenerFechaLocalISO, parsearFechaISOEstricta } from './epiUtils.js';
+import { agregarHojaCedulasAPdf } from './derivacionPdf.js';
 
 const MESES_ES = [
   'ENERO', 'FEBRERO', 'MARZO', 'ABRIL', 'MAYO', 'JUNIO',
@@ -1407,12 +1408,19 @@ export function recopilarDatosSppat() {
     condicionLlegada: up(getVal('sppat_condicion_llegada')),
     lugarAccidente: up(getVal('sppat_lugar_evento')),
     direccionAccidente: up(getVal('sppat_dir_evento')),
+    provinciaAccidente: up(getVal('sppat_prov_evento')),
+    cantonAccidente: up(getVal('sppat_canton_evento')),
+    parroquiaAccidente: up(getVal('sppat_parroquia_evento')),
+    barrioAccidente: up(getVal('sppat_barrio_evento')),
     condicionAccidentado: up(getVal('sppat_condicion_accidentado') || 'CONDUCTOR'),
     relatoAccidente,
     relatoReclamacion,
     custodiaPolicial: getChk('sppat_custodia_policial') ? 'SI' : 'NO',
     alientoAlcoholico: getChk('sppat_aliento_alcohol') ? 'SUGESTIVO' : '',
     modoLlegada: up(getVal('sppat_modo_llegada') || 'OTRO'),
+    fuenteInfoManual: up(getVal('sppat_fuente_info')),
+    entregaPersona: up(getVal('sppat_entrega_persona')),
+    entregaTelefono: getVal('sppat_entrega_telefono').trim(),
 
     // Vehículo y póliza (Reclamación SPPAT - en blanco por defecto salvo ingreso explícito)
     vehiculoPlaca,
@@ -2426,7 +2434,7 @@ export function construirDatosEpicrisisDesdeSppat(d) {
 /**
  * Compone el expediente completo dentro de un PDFDocument destino a partir de buffers de plantillas.
  */
-export async function compilarExpedienteSppatDoc(PDFDocument, StandardFonts, plantillas, d) {
+export async function compilarExpedienteSppatDoc(PDFDocument, StandardFonts, plantillas, d, pdfLibExtra = null) {
   const masterDoc = await PDFDocument.create();
   const fontReg = await masterDoc.embedFont(StandardFonts.Helvetica);
   const fontBold = await masterDoc.embedFont(StandardFonts.HelveticaBold);
@@ -2477,6 +2485,17 @@ export async function compilarExpedienteSppatDoc(PDFDocument, StandardFonts, pla
     estamparForm012A(page012, d, fontBold);
   }
 
+  // 8. Hoja de Cédulas A4 (opcional, reutiliza el mismo motor que Derivación)
+  const incluirCedulas = d.incluirCedulas !== false;
+  if (incluirCedulas && Array.isArray(d.filasCedulas) && d.filasCedulas.some(f => f && (f.anverso || f.reverso))) {
+    const libRef = pdfLibExtra || await asegurarPdfLib();
+    await agregarHojaCedulasAPdf(masterDoc, d.filasCedulas, {
+      membrete: '',
+      mostrarEtiquetas: Boolean(d.mostrarEtiquetasCedulas),
+      lib: libRef
+    });
+  }
+
   return masterDoc;
 }
 
@@ -2484,7 +2503,8 @@ export async function compilarExpedienteSppatDoc(PDFDocument, StandardFonts, pla
  * Función principal: Carga perezosa de pdf-lib + plantillas limpias y compila el Blob PDF SPPAT (incluyendo Epicrisis 006).
  */
 export async function generarExpedienteSppatBlob(datosSppat) {
-  const { PDFDocument, StandardFonts } = await asegurarPdfLib();
+  const libPdf = await asegurarPdfLib();
+  const { PDFDocument, StandardFonts } = libPdf;
   if (!PDFDocument) {
     throw new Error('La librería PDF-Lib no está cargada en el navegador.');
   }
@@ -2513,7 +2533,8 @@ export async function generarExpedienteSppatBlob(datosSppat) {
     PDFDocument,
     StandardFonts,
     { acta, form024, reclamacion, form008, epicrisis: epicrisisBytes, form012a },
-    datosSppat
+    datosSppat,
+    libPdf
   );
 
   const pdfBytes = await masterDoc.save();

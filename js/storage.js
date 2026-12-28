@@ -20,6 +20,7 @@ export function desbloquearInicializacion() {
 
 export function obtenerClaveStorage(modoExplicito) {
   const modo = modoExplicito || window.modoAppActual || localStorage.getItem('modoAppActual') || 'epi';
+  if (modo === 'derivacion') return 'derivacionFormData';
   if (modo === 'epicrisis') return 'epicrisisFormData';
   if (modo === 'f008') return 'f008FormData';
   return modo === 'sppat' ? 'sppatFormData' : 'epiFormData';
@@ -29,6 +30,7 @@ export function saveFormData(modoExplicito) {
   if (isInitializing) return; // Evitar que el autoguardado borre datos mientras se carga o cambia de formulario
 
   const modo = modoExplicito || window.modoAppActual || 'epi';
+  if (modo === 'derivacion') return; // Derivación gestiona su propio storage e IndexedDB
   const storageKey = obtenerClaveStorage(modo);
 
   const data = {};
@@ -39,8 +41,10 @@ export function saveFormData(modoExplicito) {
     const esCampoExclusivoEpi = el.classList.contains('ocultar-en-sppat') || Boolean(el.closest('.ocultar-en-sppat')) || Boolean(el.closest('#contenedorEpiTb'));
     const esDirUnica = el.id === 'direccion' || Boolean(el.closest('.ocultar-en-008-y-sppat'));
     const esSolo008Sppat = Boolean(el.closest('.mostrar-solo-008-y-sppat'));
+    const esCampoDerivacion = el.id?.startsWith('drv_') || Boolean(el.closest('#contenedorDerivacion'));
 
     // Evitar mezclar campos entre formularios
+    if (esCampoDerivacion) return;
     if (modo === 'sppat' && (esCampoExclusivoEpi || esCampoEpicrisis || esCampoF008 || esDirUnica)) return;
     if (modo === 'f008' && (esCampoExclusivoEpi || esCampoEpicrisis || esCampoSppat || esDirUnica)) return;
     if (modo === 'epicrisis' && (esCampoExclusivoEpi || esCampoSppat || esCampoF008 || esSolo008Sppat)) return;
@@ -188,6 +192,7 @@ function resetearCamposBaseEnDOM(modo) {
     const defaultsSppat = {
       sppat_unicodigo: '13D01',
       sppat_condicion_llegada: 'ESTABLE',
+      sppat_modo_llegada: 'OTRO',
       sppat_atencion_tipo: 'OBSERVACION',
       sppat_egreso_vital: 'VIVO',
       sppat_egreso_estado: 'ESTABLE',
@@ -374,6 +379,14 @@ export function loadFormData(modoExplicito = null, desdeCambioModo = false) {
   isInitializing = true; // Bloqueamos el autoguardado durante la carga
   
   const modo = modoExplicito || window.modoAppActual || localStorage.getItem('modoAppActual') || 'epi';
+  if (modo === 'derivacion') {
+    if (!desdeCambioModo && typeof window.cambiarModoApp === 'function') {
+      window.cambiarModoApp('derivacion', true);
+    }
+    window.cargarEstadoDerivacion?.();
+    setTimeout(() => { isInitializing = false; }, 120);
+    return;
+  }
   const storageKey = obtenerClaveStorage(modo);
   const savedData = localStorage.getItem(storageKey);
 
@@ -633,6 +646,10 @@ export function loadFormData(modoExplicito = null, desdeCambioModo = false) {
 
 export function limpiarFormulario() {
   const modo = window.modoAppActual || 'epi';
+  if (modo === 'derivacion') {
+    window.limpiarTodoDerivacion?.();
+    return;
+  }
   const esSppat = (modo === 'sppat');
   const esF008 = (modo === 'f008');
   const esEpicrisis = (modo === 'epicrisis');
@@ -667,6 +684,9 @@ export function limpiarFormulario() {
   }).then((result) => {
     if (result.isConfirmed) {
       localStorage.removeItem(obtenerClaveStorage(modo));
+      if (esSppat && typeof window.limpiarCedulasSppat === 'function') {
+        window.limpiarCedulasSppat(true);
+      }
       isInitializing = true;
       resetearCamposBaseEnDOM(modo);
       setTimeout(() => {

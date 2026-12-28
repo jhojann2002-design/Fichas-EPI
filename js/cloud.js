@@ -118,9 +118,10 @@ export async function toggleLogin() {
   }
 
   const ultimaCedula = localStorage.getItem('epiLastDoctorCedula') || '';
-  const { value: cedulaMedico } = await Swal.fire({
+  const { value: cedulaRaw } = await Swal.fire({
     title: 'Acceso de Personal',
-    input: 'number',
+    input: 'text',
+    inputAttributes: { inputmode: 'numeric', maxlength: '13', autocomplete: 'username' },
     inputLabel: 'Ingrese su número de cédula',
     inputValue: ultimaCedula,
     inputPlaceholder: 'Ej: 1301234567',
@@ -136,6 +137,7 @@ export async function toggleLogin() {
     }
   });
 
+  const cedulaMedico = String(cedulaRaw || '').trim();
   if (!cedulaMedico || cedulaMedico.length < 9) return;
   localStorage.setItem('epiLastDoctorCedula', cedulaMedico);
 
@@ -155,10 +157,26 @@ export async function toggleLogin() {
     Swal.fire({ icon: 'success', title: `¡Bienvenido(a), ${nombre}!`, timer: 1500, showConfirmButton: false });
   } catch (error) {
     ocultarLoader();
+    const code = String(error?.code || '');
+    console.error('[cloud auth] signIn error:', code, error?.message || '');
+
+    // Solo ofrecer "Primer Ingreso" si Firebase indica que el usuario no existe / credencial no registrada.
+    // Si es bloqueo por dominio/referrer, red, límite de intentos, etc., mostrar el error real.
+    const puedeSerNuevo = code === 'auth/user-not-found' || code === 'auth/invalid-credential';
+    if (!puedeSerNuevo) {
+      Swal.fire({
+        icon: 'error',
+        title: 'No se pudo iniciar sesión',
+        html: `Firebase rechazó el acceso desde este entorno.<br><small class="text-muted"><b>Código:</b> ${escapeHtml(code || 'desconocido')}<br>${escapeHtml(error?.message || '')}</small>`,
+        confirmButtonColor: 'var(--apple-blue)'
+      });
+      return;
+    }
+
     try {
       const { value: nombreMedico } = await Swal.fire({
         title: 'Primer Ingreso',
-        text: 'Parece que es tu primera vez usando esta función. ¿Cuál es tu nombre corto?',
+        text: 'No se encontró una cuenta activa con esa cédula. Si es tu primera vez aquí, escribe tu nombre corto:',
         input: 'text',
         inputPlaceholder: 'Ej: Dr. Zambrano',
         showCancelButton: true,
@@ -169,7 +187,7 @@ export async function toggleLogin() {
         }
       });
 
-      if(!nombreMedico) return;
+      if (!nombreMedico) return;
       mostrarLoader("Creando cuenta...");
 
       const userCredential = await createUserWithEmailAndPassword(auth, email, password);
@@ -185,7 +203,23 @@ export async function toggleLogin() {
       Swal.fire('¡Registrado!', `Bienvenido(a), ${nombreMedico}.`, 'success');
     } catch (err2) {
       ocultarLoader();
-      Swal.fire('Error', 'No se pudo acceder: ' + err2.message, 'error');
+      const code2 = String(err2?.code || '');
+      console.error('[cloud auth] createUser error:', code2, err2?.message || '');
+      if (code2 === 'auth/email-already-in-use') {
+        Swal.fire({
+          icon: 'warning',
+          title: 'La cuenta ya existe',
+          html: `Esa cédula <b>sí está registrada</b> en Firebase, pero no permitió iniciar sesión.<br><small class="text-muted"><b>Error inicial:</b> ${escapeHtml(code || 'desconocido')}<br>Puede deberse a contraseña distinta o a un bloqueo temporal. Verifica en Firebase Console → Authentication.</small>`,
+          confirmButtonColor: 'var(--apple-blue)'
+        });
+      } else {
+        Swal.fire({
+          icon: 'error',
+          title: 'Error de acceso',
+          html: `No se pudo acceder ni registrar la cuenta.<br><small class="text-muted"><b>Código:</b> ${escapeHtml(code2 || code || 'desconocido')}<br>${escapeHtml(err2?.message || '')}</small>`,
+          confirmButtonColor: 'var(--apple-blue)'
+        });
+      }
     }
   }
 }
@@ -453,9 +487,240 @@ export async function buscarPacientePorCedulaCache(cedula) {
   return resultado;
 }
 
+const FIRESTORE_CHUNK_CHARS = 550000; // ~550 KB por documento (límite Firestore: 1 MB)
+const DERIV_SHARED_COLLECTION = 'derivaciones_compartidas';
+
+function bytesToBase64Cloud(bytes) {
+  let binary = '';
+  const chunk = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunk) {
+    binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+  }
+  return btoa(binary);
+}
+
+function bytesToDataUrl(bytes, mime = 'image/jpeg') {
+  return `data:${mime};base64,${bytesToBase64Cloud(bytes)}`;
+}
+
+function base64ToBytesCloud(b64) {
+  const bin = atob(String(b64 || ''));
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+function dataUrlToBase64Cloud(dataUrl) {
+  const s = String(dataUrl || '');
+  const idx = s.indexOf(',');
+  return idx >= 0 ? s.slice(idx + 1) : s;
+}
+
+async function subirArchivosDerivacionNube(cedula, items = []) {
+  const archivosCloud = {};
+  const errores = [];
+  const nuevosIds = new Set();
+  const colRef = collection(db, DERIV_SHARED_COLLECTION, cedula, 'archivos');
+
+  // Limpiar después cualquier fragmento huérfano que ya no exista en este expediente
+  let idsPrevios = [];
+  try {
+    const prevSnap = await getDocs(colRef);
+    prevSnap.forEach(d => idsPrevios.push(d.id));
+  } catch (_) {}
+
+  for (const item of items) {
+    try {
+      const b64 = item.bytes instanceof Uint8Array
+        ? bytesToBase64Cloud(item.bytes)
+        : (item.dataUrl ? dataUrlToBase64Cloud(item.dataUrl) : '');
+      if (!b64) continue;
+
+      const totalChunks = Math.ceil(b64.length / FIRESTORE_CHUNK_CHARS);
+      for (let i = 0; i < totalChunks; i++) {
+        const chunkId = `${item.key}_c${i}`;
+        const chunkData = b64.slice(i * FIRESTORE_CHUNK_CHARS, (i + 1) * FIRESTORE_CHUNK_CHARS);
+        await setDoc(doc(db, DERIV_SHARED_COLLECTION, cedula, 'archivos', chunkId), {
+          data: chunkData,
+          idx: i,
+          total: totalChunks,
+          key: item.key,
+          actualizadoEn: new Date().toISOString()
+        });
+        nuevosIds.add(chunkId);
+      }
+
+      archivosCloud[item.key] = {
+        backend: 'firestore',
+        tipo: item.tipo,
+        mime: item.contentType || (item.tipo === 'pdf' ? 'application/pdf' : 'image/jpeg'),
+        name: item.name || item.pathSuffix,
+        width: item.width || null,
+        height: item.height || null,
+        pageCount: item.pageCount || null,
+        chunks: totalChunks
+      };
+    } catch (err) {
+      errores.push(`${item.name || item.key}: ${err?.code || err?.message || 'error'}`);
+    }
+  }
+
+  // Borrar fragmentos antiguos que ya no forman parte de la derivación actual
+  await Promise.all(
+    idsPrevios
+      .filter(id => !nuevosIds.has(id))
+      .map(id => deleteDoc(doc(db, DERIV_SHARED_COLLECTION, cedula, 'archivos', id)).catch(() => {}))
+  );
+
+  return { archivosCloud, errores };
+}
+
+async function descargarArchivosDerivacionNube(cedula, archivosCloud = {}) {
+  const out = {};
+  const entries = Object.entries(archivosCloud || {});
+  await Promise.all(entries.map(async ([key, meta]) => {
+    if (!meta) return;
+    try {
+      if (meta.backend === 'firestore' || Number(meta.chunks) > 0) {
+        const total = Math.max(1, Number(meta.chunks) || 1);
+        const snaps = await Promise.all(
+          Array.from({ length: total }, (_, i) =>
+            getDoc(doc(db, DERIV_SHARED_COLLECTION, cedula, 'archivos', `${key}_c${i}`))
+          )
+        );
+        if (snaps.some(s => !s.exists())) return;
+        const b64 = snaps.map(s => String(s.data()?.data || '')).join('');
+        if (!b64) return;
+        if (meta.tipo === 'pdf') {
+          out[key] = {
+            tipo: 'pdf',
+            bytes: base64ToBytesCloud(b64),
+            mime: meta.mime || 'application/pdf',
+            name: meta.name || `${key}.pdf`,
+            pageCount: meta.pageCount || null
+          };
+        } else {
+          const mime = meta.mime || 'image/jpeg';
+          out[key] = {
+            tipo: 'img',
+            dataUrl: `data:${mime};base64,${b64}`,
+            mime,
+            name: meta.name || `${key}.jpg`,
+            width: meta.width || null,
+            height: meta.height || null
+          };
+        }
+      } else if (meta.storagePath) {
+        const url = await getDownloadURL(ref(storage, meta.storagePath));
+        const resp = await fetch(url);
+        if (!resp.ok) return;
+        const bytes = new Uint8Array(await resp.arrayBuffer());
+        if (meta.tipo === 'pdf') {
+          out[key] = { tipo: 'pdf', bytes, mime: meta.mime || 'application/pdf', name: meta.name || `${key}.pdf`, pageCount: meta.pageCount || null };
+        } else {
+          out[key] = { tipo: 'img', dataUrl: bytesToDataUrl(bytes, meta.mime || 'image/jpeg'), mime: meta.mime || 'image/jpeg', name: meta.name || `${key}.jpg`, width: meta.width || null, height: meta.height || null };
+        }
+      }
+    } catch (_) {}
+  }));
+  return out;
+}
+
+export async function obtenerResumenDerivacionCompartida(cedula) {
+  const c = String(cedula || '').trim();
+  if (!/^\d{10}$/.test(c)) return null;
+  if (!currentUser || (typeof navigator !== 'undefined' && !navigator.onLine)) return null;
+  try {
+    const snap = await getDoc(doc(db, DERIV_SHARED_COLLECTION, c));
+    if (!snap.exists()) return null;
+    const d = snap.data();
+    return {
+      cedula: c,
+      nombrePaciente: d.drv_nombre_px || '',
+      guardadoPor: d.guardadoPor || '',
+      fecha: d.fecha_sincronizacion || '',
+      totalArchivos: Object.keys(d.archivosCloud || {}).length
+    };
+  } catch (_) {
+    return null;
+  }
+}
+
+export async function cargarDerivacionCompartida(cedula, opts = {}) {
+  const c = String(cedula || '').trim();
+  if (!/^\d{10}$/.test(c)) {
+    Swal.fire('Cédula inválida', 'Ingresa una cédula de 10 dígitos para buscar la derivación en la nube.', 'info');
+    return false;
+  }
+  if (!currentUser) {
+    Swal.fire('Inicia sesión', 'Debes iniciar sesión con tu cédula para cargar derivaciones compartidas de la nube.', 'info');
+    return false;
+  }
+  if (typeof navigator !== 'undefined' && !navigator.onLine) {
+    Swal.fire('Sin conexión', 'Necesitas conexión a internet para consultar derivaciones en la nube.', 'warning');
+    return false;
+  }
+
+  mostrarLoader('Buscando derivación en la nube...', `Paciente C.I. ${c}`);
+  try {
+    const snap = await getDoc(doc(db, DERIV_SHARED_COLLECTION, c));
+    if (!snap.exists()) {
+      ocultarLoader();
+      if (!opts.silencioso) {
+        Swal.fire({ icon: 'info', title: 'No encontrada', text: `No hay derivación compartida en la nube para ${c}.`, timer: 2400, showConfirmButton: false });
+      }
+      return false;
+    }
+    const data = snap.data();
+    const totalArch = Object.keys(data.archivosCloud || {}).length;
+    if (opts.confirmar) {
+      ocultarLoader();
+      const fechaTxt = data.fecha_sincronizacion
+        ? new Date(data.fecha_sincronizacion).toLocaleString('es-EC', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
+        : '';
+      const r = await Swal.fire({
+        icon: 'question',
+        title: 'Derivación encontrada en la nube',
+        html: `<b>${escapeHtml(data.drv_nombre_px || c)}</b><br><small class="text-muted">${data.guardadoPor ? `Guardada por <b>${escapeHtml(data.guardadoPor)}</b>` : 'Guardada'}${fechaTxt ? ` · ${escapeHtml(fechaTxt)}` : ''}<br>Incluye <b>${totalArch}</b> archivo(s) adjunto(s) (cédulas, 053, epicrisis, etc.).</small>`,
+        showCancelButton: true,
+        confirmButtonText: 'Cargar todo',
+        cancelButtonText: 'Ahora no',
+        confirmButtonColor: '#0891b2'
+      });
+      if (!r.isConfirmed) return false;
+      mostrarLoader('Descargando derivación y adjuntos...', `${totalArch} archivo(s)`);
+    }
+
+    const archivosMap = await descargarArchivosDerivacionNube(c, data.archivosCloud || {});
+    if (typeof window.cambiarModoApp === 'function' && window.modoAppActual !== 'derivacion') {
+      window.cambiarModoApp('derivacion');
+    }
+    if (typeof window.aplicarSnapshotDerivacionDesdeNube === 'function') {
+      await window.aplicarSnapshotDerivacionDesdeNube(data, archivosMap);
+    }
+    ocultarLoader();
+    Swal.fire({
+      icon: 'success',
+      title: 'Derivación cargada',
+      text: `Se restauraron datos y ${Object.keys(archivosMap).length} archivo(s) desde la nube.`,
+      timer: 2200,
+      showConfirmButton: false
+    });
+    return true;
+  } catch (err) {
+    ocultarLoader();
+    console.error('[cloud] cargarDerivacionCompartida:', err);
+    Swal.fire('Error', 'No se pudo cargar la derivación: ' + (err?.code || err?.message || err), 'error');
+    return false;
+  }
+}
+
 export async function guardarFichaNube() {
-  const cedulaRaw = document.getElementById('cedula').value.trim();
-  const esSdF008 = window.modoAppActual === 'f008' && (document.getElementById('f008_tipo_doc')?.value || '').toUpperCase() === 'SD';
+  const modo = window.modoAppActual || 'epi';
+  const cedulaRaw = modo === 'derivacion'
+    ? (document.getElementById('drv_cedula')?.value || document.getElementById('cedula')?.value || '').trim()
+    : (document.getElementById('cedula')?.value || '').trim();
+  const esSdF008 = modo === 'f008' && (document.getElementById('f008_tipo_doc')?.value || '').toUpperCase() === 'SD';
   if (!cedulaRaw && !esSdF008) return Swal.fire('Falta Cédula', 'Ingrese el número de cédula del paciente antes de guardar.', 'warning');
   const cedula = cedulaRaw || 'SD';
 
@@ -479,9 +744,48 @@ export async function guardarFichaNube() {
     if(bsOffcanvas) bsOffcanvas.hide();
   }
 
-  mostrarLoader("Guardando datos en la nube...");
+  mostrarLoader(modo === 'derivacion' ? "Guardando derivación y adjuntos en la nube..." : "Guardando datos en la nube...");
   try {
-    const modo = window.modoAppActual || 'epi';
+    if (modo === 'derivacion') {
+      if (typeof window.obtenerSnapshotDerivacionParaNube !== 'function') {
+        throw new Error('El módulo de Derivación no está listo.');
+      }
+      const snap = window.obtenerSnapshotDerivacionParaNube();
+      const { archivosCloud, errores } = await subirArchivosDerivacionNube(cedula, snap.items);
+      const docId = `derivacion_${cedula}`;
+      const payloadDeriv = {
+        _modoFormulario: 'derivacion',
+        compartida: true,
+        cedula,
+        drv_nombre_px: snap.nombrePaciente || snap.formData?.drv_nombre_px || '',
+        primer_apellido: snap.epicrisisData?.primer_apellido || '',
+        primer_nombre: snap.epicrisisData?.primer_nombre || '',
+        formDataDerivacion: snap.formData || {},
+        epicrisisFormData: snap.epicrisisData || null,
+        archivosCloud,
+        guardadoPor: currentUser.displayName || currentUser.email?.split('@')[0] || '',
+        guardadoPorCedula: obtenerCedulaSesionActual(),
+        fecha_sincronizacion: new Date().toISOString()
+      };
+      // Guardar en colección compartida (accesible entre guardias por cédula) y en Mis Fichas del médico
+      await Promise.all([
+        setDoc(doc(db, DERIV_SHARED_COLLECTION, cedula), payloadDeriv),
+        setDoc(doc(db, `usuarios/${currentUser.uid}/fichas/${docId}`), payloadDeriv)
+      ]);
+      ocultarLoader();
+      if (errores.length > 0) {
+        Swal.fire({
+          icon: 'warning',
+          title: 'Datos guardados (adjuntos parciales)',
+          html: `Los textos y datos del expediente se guardaron para todas las guardias, pero <b>${errores.length}</b> archivo(s) no se pudieron guardar en Firestore.<br><small class="text-muted">Tus fotos y PDFs siguen guardados localmente en este equipo.<br>${escapeHtml(errores[0])}</small>`
+        });
+      } else {
+        const nArch = Object.keys(archivosCloud).length;
+        Swal.fire('¡Guardado para todas las guardias!', `Derivación y ${nArch} archivo(s) guardados en la nube. Cualquier compañero podrá cargarlos ingresando la cédula ${cedula}.`, 'success');
+      }
+      return;
+    }
+
     saveFormData(modo);
     const savedData = localStorage.getItem(obtenerClaveStorage(modo));
     if(!savedData) throw new Error("No hay datos para guardar.");
@@ -582,6 +886,7 @@ export async function cargarFichaNube() {
     querySnapshot.forEach((docData) => {
       const d = docData.data();
       fichasArray.push({ id: docData.id, ...d });
+      if (d?._modoFormulario === 'derivacion' || docData.id.startsWith('derivacion_')) return;
       const cedDoc = String(d?.cedula || docData.id.replace(/^(epi|sppat|f008|epicrisis)_/, '')).trim();
       const norm = normalizarPayloadDesdeDatosFicha(cedDoc, d);
       if (norm) {
@@ -605,11 +910,11 @@ export async function cargarFichaNube() {
     `;
 
     fichasArray.forEach((data) => {
-      const cedVisible = String(data.cedula || data.id || '').replace(/^(epi|sppat|f008|epicrisis)_/, '') || data.id;
-      const modoDoc = (data._modoFormulario || (/^(epi|sppat|f008|epicrisis)_/.exec(data.id)?.[1]) || 'epi').toLowerCase();
-      const modoLabel = modoDoc === 'sppat' ? 'SPPAT' : (modoDoc === 'f008' ? 'FORM. 008' : (modoDoc === 'epicrisis' ? 'EPICRISIS' : 'EPI'));
-      const badgeBg = modoDoc === 'sppat' ? '#ff453a' : (modoDoc === 'f008' ? '#6f42c1' : (modoDoc === 'epicrisis' ? '#28a745' : 'var(--apple-blue)'));
-      const nombre = `${data.primer_apellido || ''} ${data.primer_nombre || ''}`.trim() || 'Sin Nombre';
+      const cedVisible = String(data.cedula || data.id || '').replace(/^(epi|sppat|f008|epicrisis|derivacion)_/, '') || data.id;
+      const modoDoc = (data._modoFormulario || (/^(epi|sppat|f008|epicrisis|derivacion)_/.exec(data.id)?.[1]) || 'epi').toLowerCase();
+      const modoLabel = modoDoc === 'sppat' ? 'SPPAT' : (modoDoc === 'f008' ? 'FORM. 008' : (modoDoc === 'epicrisis' ? 'EPICRISIS' : (modoDoc === 'derivacion' ? 'DERIVACIÓN' : 'EPI')));
+      const badgeBg = modoDoc === 'sppat' ? '#ff453a' : (modoDoc === 'f008' ? '#6f42c1' : (modoDoc === 'epicrisis' ? '#28a745' : (modoDoc === 'derivacion' ? '#0891b2' : 'var(--apple-blue)')));
+      const nombre = (data.drv_nombre_px || `${data.primer_apellido || ''} ${data.primer_nombre || ''}`).trim() || 'Sin Nombre';
       const fecha = data.fecha_sincronizacion ? new Date(data.fecha_sincronizacion).toLocaleDateString() + ' ' + new Date(data.fecha_sincronizacion).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
       const busquedaSafe = escapeHtml(`${data.id} ${cedVisible} ${modoLabel} ${nombre}`.toLowerCase());
       const idSafe = escapeHtml(String(data.id || '').replace(/['"\\]/g, ''));
@@ -686,7 +991,22 @@ export async function cargarYDescargarPDF(docId) {
     }
 
     const data = docElegido.data();
-    const modoDestino = data._modoFormulario || (/^(epi|sppat|f008|epicrisis)_/.exec(docId)?.[1]) || 'epi';
+    const modoDestino = data._modoFormulario || (/^(epi|sppat|f008|epicrisis|derivacion)_/.exec(docId)?.[1]) || 'epi';
+    if (modoDestino === 'derivacion') {
+      const cedDeriv = String(data.cedula || docId).replace(/^derivacion_/, '');
+      const archivosMap = await descargarArchivosDerivacionNube(cedDeriv, data.archivosCloud || {});
+      if (typeof window.cambiarModoApp === 'function' && window.modoAppActual !== 'derivacion') {
+        window.cambiarModoApp('derivacion');
+      }
+      if (typeof window.aplicarSnapshotDerivacionDesdeNube === 'function') {
+        await window.aplicarSnapshotDerivacionDesdeNube(data, archivosMap);
+      }
+      ocultarLoader();
+      if (typeof window.exportarPdfDerivacion === 'function') {
+        await window.exportarPdfDerivacion('COMBINADO');
+      }
+      return;
+    }
     localStorage.setItem(obtenerClaveStorage(modoDestino), JSON.stringify(data));
     if (typeof window.cambiarModoApp === 'function' && window.modoAppActual !== modoDestino) {
       window.cambiarModoApp(modoDestino);
@@ -724,8 +1044,21 @@ export async function cargarFichaEspecifica(docId) {
       return;
     }
     const data = docElegido.data();
-    const modoDestino = data._modoFormulario || (/^(epi|sppat|f008|epicrisis)_/.exec(docId)?.[1]) || 'epi';
-    const cedVisible = String(data.cedula || docId).replace(/^(epi|sppat|f008|epicrisis)_/, '');
+    const modoDestino = data._modoFormulario || (/^(epi|sppat|f008|epicrisis|derivacion)_/.exec(docId)?.[1]) || 'epi';
+    const cedVisible = String(data.cedula || docId).replace(/^(epi|sppat|f008|epicrisis|derivacion)_/, '');
+    if (modoDestino === 'derivacion') {
+      const archivosMap = await descargarArchivosDerivacionNube(cedVisible, data.archivosCloud || {});
+      if (typeof window.cambiarModoApp === 'function' && window.modoAppActual !== 'derivacion') {
+        window.cambiarModoApp('derivacion');
+      }
+      if (typeof window.aplicarSnapshotDerivacionDesdeNube === 'function') {
+        await window.aplicarSnapshotDerivacionDesdeNube(data, archivosMap);
+      }
+      ocultarLoader();
+      const nArch = Object.keys(archivosMap).length;
+      Swal.fire('¡Cargado!', `Derivación de ${cedVisible} restaurada (${nArch} archivo(s)).`, 'success');
+      return;
+    }
     localStorage.setItem(obtenerClaveStorage(modoDestino), JSON.stringify(data));
     if (typeof window.cambiarModoApp === 'function' && window.modoAppActual !== modoDestino) {
       window.cambiarModoApp(modoDestino);
@@ -741,7 +1074,7 @@ export async function cargarFichaEspecifica(docId) {
 }
 
 export async function eliminarFichaNube(docId) {
-  const cedVisible = String(docId).replace(/^(epi|sppat|f008|epicrisis)_/, '');
+  const cedVisible = String(docId).replace(/^(epi|sppat|f008|epicrisis|derivacion)_/, '');
   const { isConfirmed } = await Swal.fire({
     title: '¿Estás seguro?',
     text: `Se borrarán los datos de la ficha de ${cedVisible} permanentemente.`,
@@ -756,7 +1089,15 @@ export async function eliminarFichaNube(docId) {
   if (isConfirmed) {
     mostrarLoader("Borrando registro...");
     try {
-      await deleteDoc(doc(db, `usuarios/${currentUser.uid}/fichas/${docId}`));
+      const docRef = doc(db, `usuarios/${currentUser.uid}/fichas/${docId}`);
+      if (String(docId).startsWith('derivacion_')) {
+        try {
+          const snap = await getDoc(docRef);
+          const ac = snap.exists() ? (snap.data()?.archivosCloud || {}) : {};
+          await Promise.all(Object.values(ac).map(m => m?.storagePath ? deleteObject(ref(storage, m.storagePath)).catch(() => {}) : null));
+        } catch (_) {}
+      }
+      await deleteDoc(docRef);
 
       ocultarLoader();
       Swal.fire({ icon: 'success', title: 'Borrada', text: 'La ficha ha sido eliminada.', timer: 1500, showConfirmButton: false });
@@ -792,3 +1133,5 @@ window.cargarYDescargarPDF = cargarYDescargarPDF;
 window.sincronizarBorradoresNube = sincronizarBorradoresNube;
 window.guardarPacienteEnCache = guardarPacienteEnCache;
 window.buscarPacientePorCedulaCache = buscarPacientePorCedulaCache;
+window.obtenerResumenDerivacionCompartida = obtenerResumenDerivacionCompartida;
+window.cargarDerivacionCompartida = cargarDerivacionCompartida;
