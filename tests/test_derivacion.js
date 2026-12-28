@@ -318,6 +318,61 @@ await test('extraerDatosDesdeEpicrisis + fusionarDatosDerivacion prioriza Epicri
   assert.equal(sinConf.conflictos.length, 0);
   assert.equal(sinConf.datos.especialidadSolicitada, 'NEUMOLOGIA - PEDIATRIA (HO)');
 
+  // Médico del correo debe priorizar el que firma el Form. 053 sobre la Epicrisis
+  const medPrioridad = fusionarDatosDerivacion({
+    epicrisis: epi,
+    form053: {
+      cedula: '1353047036',
+      medicoSolicita: 'JIMENEZ CEDEÑO FATIMA ISABEL',
+      medicoCedula: '1306232024'
+    }
+  });
+  assert.equal(medPrioridad.datos.medicoSolicita, 'JIMENEZ CEDEÑO FATIMA ISABEL');
+  assert.equal(medPrioridad.datos.medicoCedula, '1306232024');
+
+  // Nunca usar H.C. como cédula cuando cedula está vacía
+  const epiSinCed = extraerDatosDesdeEpicrisis({ cedula: '', historia_clinica: '866652', epicrisis_hcu: '866652' });
+  assert.equal(epiSinCed.cedula, '', 'HCU jamás debe copiarse como cédula');
+
+  // Dependiente adulto no debe etiquetarse como MENOR DE 18 AÑOS
+  const depAdulto = parsearTextoCertificadoIess(`
+CON COBERTURA IESS
+Identificación del Asegurado:
+1311111111
+Apellidos y Nombres:
+PEREZ GOMEZ MARIA
+Tipo de Afiliación:
+Afiliado Seguro General Tiempo Completo
+Observación:
+Dependiente Cónyuge
+Nro.\tC.I. Acreditador\tNombres del Acreditador\tTipo de Afiliación Acreditador
+1\t1302222222\tPEREZ LOPEZ JUAN\tTitular
+  `);
+  assert.equal(depAdulto.tipoCoberturaCorreo, 'DEPENDIENTE');
+
+  // Lactante (8 M) debe incluir la unidad en tabla y cuerpo, no solo "8"
+  const correoBebe = construirCorreoDerivacion({
+    areaSolicita: 'EMERGENCIAS',
+    cedula: '1354669713',
+    nombrePaciente: 'MACIAS CEDEÑO MATEO GAEL',
+    edad: '8',
+    condicionEdad: 'M',
+    sexo: 'M',
+    especialidadSolicitada: 'PEDIATRIA (EM)'
+  });
+  assert.equal(correoBebe.filaTabla[4], '8 MESES');
+  assert.ok(correoBebe.cuerpoTexto.includes('5 Edad: 8 MESES'));
+
+  // 053 no debe robar cédula aleatoria de un tercero ni marcar EMERGENCIA desde el relato clínico
+  const p053Guard = parsearTexto053(`
+A. DATOS DEL USUARIO/PACIENTE
+MACIAS CEDEÑO MATEO GAEL M 19-07-2025 1 X
+C. RESUMEN DEL CUADRO CLINICO
+PACIENTE ACUDIO A EMERGENCIA HACE 3 DIAS. PADRE CEDULA 1309998887.
+  `);
+  assert.equal(p053Guard.medicoCedula, '', 'No debe robar la cédula de un tercero en el relato');
+  assert.equal(p053Guard.servicioSolicita, '', 'No debe inferir EMERGENCIAS desde el relato clínico');
+
   // Con conflicto real de CIE-10
   const conConf = fusionarDatosDerivacion({
     epicrisis: epi,

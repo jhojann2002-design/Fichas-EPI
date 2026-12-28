@@ -3700,9 +3700,13 @@
           <small class="text-muted">Al pasar al Paso 2 se toman automáticamente paciente, cédula, edad, diagnósticos CIE-10 y médico.</small>
         </div>
         <div class="d-flex flex-wrap gap-2">
-          <button type="button" class="drv-btn-accent py-2 px-3" onclick="window.buscarDerivacionPorCedulaNube()">
-            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"></path></svg>
+          <button type="button" class="drv-btn-subtle py-2 px-3" onclick="window.buscarDerivacionPorCedulaNube()">
+            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
             Buscar en nube
+          </button>
+          <button type="button" class="drv-btn-accent py-2 px-3" onclick="window.guardarFichaNube()">
+            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M19 16.9A5 5 0 0 0 18 7h-1.26a8 8 0 1 0-11.62 9"></path><polyline points="16 12 12 8 8 12"></polyline><line x1="12" y1="8" x2="12" y2="21"></line></svg>
+            Guardar en nube
           </button>
           <button type="button" class="btn btn-sm btn-outline-danger rounded-pill px-3" onclick="window.limpiarTodoDerivacion()">Nueva derivación</button>
           <button type="button" class="btn-apple drv-btn-next py-2" onclick="window.irAPasoDerivacion(2)">
@@ -3782,12 +3786,18 @@
       <!-- Checklist dinámico -->
       <div id="drvChecklistBox" class="drv-checklist-box mb-4"></div>
 
-      <div class="d-flex justify-content-between align-items-center gap-2">
-        <button type="button" class="btn btn-outline-secondary rounded-pill px-4" onclick="window.irAPasoDerivacion(1)">← Paso 1</button>
-        <button type="button" class="btn-apple drv-btn-next" onclick="window.irAPasoDerivacion(3)">
-          Continuar al Paso 3
-          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
-        </button>
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <button type="button" class="drv-btn-subtle px-4 py-2" onclick="window.irAPasoDerivacion(1)">← Paso 1</button>
+        <div class="d-flex flex-wrap gap-2 align-items-center">
+          <button type="button" class="drv-btn-accent px-3 py-2" onclick="window.guardarFichaNube()">
+            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M19 16.9A5 5 0 0 0 18 7h-1.26a8 8 0 1 0-11.62 9"></path><polyline points="16 12 12 8 8 12"></polyline><line x1="12" y1="8" x2="12" y2="21"></line></svg>
+            Guardar en nube
+          </button>
+          <button type="button" class="btn-apple drv-btn-next" onclick="window.irAPasoDerivacion(3)">
+            Continuar al Paso 3
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
+          </button>
+        </div>
       </div>
     </div>
 
@@ -3798,10 +3808,10 @@
           <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"></rect><circle cx="8" cy="12" r="2"></circle><line x1="14" y1="10" x2="18" y2="10"></line><line x1="14" y1="14" x2="18" y2="14"></line></svg>
         </div>
         <div class="flex-grow-1">
-          <h5 class="fw-bold mb-0 drv-title">Paso 3 · Fotos de Cédulas y Carnet SSC</h5>
+          <h5 class="fw-bold mb-0 drv-title" id="drvPaso3Titulo">Paso 3 · Fotos de Cédulas</h5>
           <small class="text-muted">Recorte y mejora 100% real en tu dispositivo (sin IA generativa). Rostros, firmas y números intactos.</small>
         </div>
-        <div class="drv-segmented" role="group">
+        <div class="drv-segmented" id="drvCedModoSwitch" role="group" style="display: none;">
           <button type="button" id="btnDrvModoIndiv" class="drv-seg-btn active" onclick="window.cambiarModoSubidaCedulas('individual')">1 por 1</button>
           <button type="button" id="btnDrvModoGrupal" class="drv-seg-btn" onclick="window.cambiarModoSubidaCedulas('grupal')">Grupal (2–3 juntas)</button>
         </div>
@@ -3850,8 +3860,8 @@
         </div>
       </div>
 
-      <!-- BLOQUE SSC (SEGURO SOCIAL CAMPESINO) -->
-      <div id="drvCardSsc" class="drv-subcard mb-4 mt-3">
+      <!-- BLOQUE SSC (SEGURO SOCIAL CAMPESINO — oculto si no es SSC) -->
+      <div id="drvCardSsc" class="drv-subcard mb-4 mt-3" style="display: none;">
         <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
           <div>
             <div class="drv-section-title mb-0">Hoja A4 Seguro Social Campesino (SSC)</div>
@@ -3866,12 +3876,18 @@
         </div>
       </div>
 
-      <div class="d-flex justify-content-between align-items-center gap-2">
-        <button type="button" class="btn btn-outline-secondary rounded-pill px-4" onclick="window.irAPasoDerivacion(2)">← Paso 2</button>
-        <button type="button" class="btn-apple drv-btn-next" onclick="window.irAPasoDerivacion(4)">
-          Continuar al Paso 4
-          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
-        </button>
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <button type="button" class="drv-btn-subtle px-4 py-2" onclick="window.irAPasoDerivacion(2)">← Paso 2</button>
+        <div class="d-flex flex-wrap gap-2 align-items-center">
+          <button type="button" class="drv-btn-accent px-3 py-2" onclick="window.guardarFichaNube()">
+            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M19 16.9A5 5 0 0 0 18 7h-1.26a8 8 0 1 0-11.62 9"></path><polyline points="16 12 12 8 8 12"></polyline><line x1="12" y1="8" x2="12" y2="21"></line></svg>
+            Guardar en nube
+          </button>
+          <button type="button" class="btn-apple drv-btn-next" onclick="window.irAPasoDerivacion(4)">
+            Continuar al Paso 4
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
+          </button>
+        </div>
       </div>
     </div>
 

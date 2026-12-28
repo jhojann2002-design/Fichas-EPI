@@ -52,7 +52,7 @@ const CAMPOS_TEXTO_DERIV = [
 ];
 
 const CAMPOS_FIJOS_SERVICIO = [
-  'drv_unidad_deriva', 'drv_subsistema', 'drv_nivel', 'drv_jefe_servicio', 'drv_esp_que_solicita'
+  'drv_unidad_deriva', 'drv_subsistema', 'drv_nivel', 'drv_jefe_servicio'
 ];
 
 // Estado en memoria (respaldado en IndexedDB para resistir recargas y cámara en celular)
@@ -517,13 +517,40 @@ export async function buscarDerivacionPorCedulaNube(cedulaOpcional = '') {
 
 export function sincronizarDesdeEpicrisisActual(mostrarToast = false, forzar = false) {
   const prevKey = _ultimoPacienteEpiKey;
+  const prevCed = (prevKey || '').split('|')[0] || '';
   const raw = leerEpicrisisGuardada();
   _epicrisisCache = extraerDatosDesdeEpicrisis(raw);
-  const newKey = `${_epicrisisCache.cedula || ''}|${_epicrisisCache.nombrePaciente || ''}`;
+  const newCed = _epicrisisCache.cedula || '';
+  const newKey = `${newCed}|${_epicrisisCache.nombrePaciente || ''}`;
+  const cambioCedulaReal = Boolean(/^\d{10}$/.test(prevCed) && /^\d{10}$/.test(newCed) && prevCed !== newCed);
   const cambioPaciente = Boolean((prevKey && newKey && prevKey !== newKey) || forzar);
   if (newKey !== '|') _ultimoPacienteEpiKey = newKey;
 
-  if (_epicrisisCache.fechaAtencion && (forzar || !val('drv_fecha_membrete_epicrisis'))) {
+  // Si cambió la cédula real del paciente en Epicrisis, limpiar datos residuales de 053/IESS/afiliado del paciente anterior
+  if (cambioCedulaReal) {
+    _form053Cache = {};
+    _form053Nombre = '';
+    _certIessCache = {};
+    _conflictosActivos = [];
+    [
+      'drv_afil_cedula', 'drv_afil_nombre', 'drv_afil_sexo', 'drv_afil_edad', 'drv_afil_relacion',
+      'drv_tipo_cobertura', 'drv_especialidad_sol', 'drv_codigo_proc', 'drv_nombre_proc',
+      'drv_motivo', 'drv_requerimiento', 'drv_tipo_req', 'drv_esp_que_solicita',
+      'drv_medico_solicita', 'drv_medico_esp', 'drv_prof_valida', 'drv_iess_texto',
+      'drv_fecha_053', 'drv_fecha_membrete_053', 'drv_fecha_gestion', 'drv_fecha_membrete_epicrisis'
+    ].forEach(id => setVal(id, ''));
+    const chkC = document.getElementById('drv_es_campesino');
+    const chkD = document.getElementById('drv_es_dependiente');
+    if (chkC) chkC.checked = false;
+    if (chkD) chkD.checked = false;
+    _filasCedulasCount = 1;
+    _modoSubidaCedulas = 'individual';
+    renderizarResumen053();
+    const rIess = document.getElementById('drvResumenIess');
+    if (rIess) rIess.innerHTML = '';
+  }
+
+  if (_epicrisisCache.fechaAtencion && (forzar || cambioCedulaReal || !val('drv_fecha_membrete_epicrisis'))) {
     setVal('drv_fecha_membrete_epicrisis', _epicrisisCache.fechaAtencion);
   }
 
@@ -534,10 +561,10 @@ export function sincronizarDesdeEpicrisisActual(mostrarToast = false, forzar = f
       resEl.innerHTML = `
         <div class="d-flex flex-wrap gap-2 align-items-center">
           <span class="badge bg-success-subtle text-success-emphasis rounded-pill">Epicrisis detectada</span>
-          <strong>${_epicrisisCache.nombrePaciente || 'Sin nombre'}</strong>
-          <span class="text-muted">C.I.: ${_epicrisisCache.cedula || '—'}</span>
-          ${_epicrisisCache.edad ? `<span class="text-muted">Edad: ${_epicrisisCache.edad} ${_epicrisisCache.condicionEdad || 'A'}</span>` : ''}
-          ${dx1 ? `<span class="badge bg-primary-subtle text-primary-emphasis">${dx1.cie || ''} ${dx1.descripcion || ''}</span>` : ''}
+          <strong>${escapeHtml(_epicrisisCache.nombrePaciente || 'Sin nombre')}</strong>
+          <span class="text-muted">C.I.: ${escapeHtml(_epicrisisCache.cedula || '—')}</span>
+          ${_epicrisisCache.edad ? `<span class="text-muted">Edad: ${escapeHtml(_epicrisisCache.edad)} ${escapeHtml(_epicrisisCache.condicionEdad || 'A')}</span>` : ''}
+          ${dx1 ? `<span class="badge bg-primary-subtle text-primary-emphasis">${escapeHtml(dx1.cie || '')} ${escapeHtml(dx1.descripcion || '')}</span>` : ''}
         </div>
       `;
     } else {
@@ -627,15 +654,19 @@ function renderizarAlertasConflictos() {
   cont.innerHTML = `
     <div class="fw-bold mb-2" style="font-size: 0.84rem;">Diferencias detectadas entre Epicrisis y Form. 053 (elige cuál conservar):</div>
     <div class="d-flex flex-column gap-2">
-      ${_conflictosActivos.map((c, idx) => `
+      ${_conflictosActivos.map((c, idx) => {
+        const veAttr = escapeHtml(String(c.valorEpicrisis).replace(/'/g, "\\'"));
+        const v053Attr = escapeHtml(String(c.valor053).replace(/'/g, "\\'"));
+        return `
         <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 p-2 rounded-3" style="background: rgba(255,193,7,0.12); border: 1px solid rgba(255,193,7,0.35);">
-          <div style="font-size: 0.82rem;"><strong>${c.label}:</strong> Epicrisis = <code>${c.valorEpicrisis}</code> · 053 = <code>${c.valor053}</code></div>
+          <div style="font-size: 0.82rem;"><strong>${escapeHtml(c.label)}:</strong> Epicrisis = <code>${escapeHtml(c.valorEpicrisis)}</code> · 053 = <code>${escapeHtml(c.valor053)}</code></div>
           <div class="d-flex gap-1">
-            <button type="button" class="btn btn-sm btn-outline-primary py-0 px-2" onclick="window.resolverConflictoDerivacion('${mapaId[c.campo] || ''}', '${String(c.valorEpicrisis).replace(/'/g, "\\'")}', ${idx})">Usar Epicrisis</button>
-            <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" onclick="window.resolverConflictoDerivacion('${mapaId[c.campo] || ''}', '${String(c.valor053).replace(/'/g, "\\'")}', ${idx})">Usar 053</button>
+            <button type="button" class="btn btn-sm btn-outline-primary py-0 px-2" onclick="window.resolverConflictoDerivacion('${mapaId[c.campo] || ''}', '${veAttr}', ${idx})">Usar Epicrisis</button>
+            <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" onclick="window.resolverConflictoDerivacion('${mapaId[c.campo] || ''}', '${v053Attr}', ${idx})">Usar 053</button>
           </div>
         </div>
-      `).join('')}
+      `;
+      }).join('')}
     </div>
   `;
 }
@@ -668,6 +699,9 @@ export async function manejarSubida053Digital(file) {
     forzarSi('drv_area', parsed.servicioSolicita);
     forzarSi('drv_especialidad_sol', parsed.especialidadSolicitada);
     forzarSi('drv_motivo', parsed.motivoDescripcion);
+    // El médico del correo es el que elabora el Form. 053 (no la Epicrisis)
+    forzarSi('drv_medico_solicita', parsed.medicoSolicita);
+    forzarSi('drv_prof_valida', parsed.medicoSolicita);
     if (parsed.codigoProcedimiento) setVal('drv_codigo_proc', parsed.codigoProcedimiento);
 
     // Completar el resto sin sobrescribir Epicrisis en silencio
@@ -705,7 +739,19 @@ export function procesarTextoCertificadoIess(texto, origen = 'texto', { soloVist
   if (chkCamp) chkCamp.checked = Boolean(parsed.esCampesino);
   if (chkDep) chkDep.checked = Boolean(parsed.esDependiente);
 
-  if (parsed.tipoCoberturaCorreo) setVal('drv_tipo_cobertura', parsed.tipoCoberturaCorreo);
+  if (parsed.tipoCoberturaCorreo) {
+    let cob = parsed.tipoCoberturaCorreo;
+    // Ajustar etiqueta "MENOR DE 18 AÑOS" según la edad real del paciente cuando sea dependiente
+    if (!parsed.esCampesino && parsed.esDependiente) {
+      const edadChk = parseInt(val('drv_edad'), 10);
+      const condChk = val('drv_cond_edad') || 'A';
+      if (!isNaN(edadChk)) {
+        const esMenorChk = condChk !== 'A' || edadChk < 18;
+        cob = esMenorChk ? 'DEPENDIENTE MENOR DE 18 AÑOS' : 'DEPENDIENTE';
+      }
+    }
+    setVal('drv_tipo_cobertura', cob);
+  }
   if (parsed.afiliadoCedula) setVal('drv_afil_cedula', parsed.afiliadoCedula);
   if (parsed.afiliadoNombre) setVal('drv_afil_nombre', parsed.afiliadoNombre);
   if (parsed.fecha && (!soloVista || !val('drv_fecha_actualizacion'))) setVal('drv_fecha_actualizacion', parsed.fecha);
@@ -802,7 +848,12 @@ export function actualizarChecklistUI() {
   }
 
   const cardSsc = document.getElementById('drvCardSsc');
+  const tituloP3 = document.getElementById('drvPaso3Titulo');
+  if (tituloP3) {
+    tituloP3.textContent = esCamp ? 'Paso 3 · Fotos de Cédulas y Carnet SSC' : 'Paso 3 · Fotos de Cédulas';
+  }
   if (cardSsc) {
+    cardSsc.style.display = esCamp ? 'block' : 'none';
     cardSsc.style.borderColor = esCamp ? '#f59e0b' : 'var(--apple-border)';
     const badgeSsc = document.getElementById('drvBadgeSsc');
     if (badgeSsc) {
@@ -810,6 +861,15 @@ export function actualizarChecklistUI() {
       badgeSsc.className = esCamp ? 'badge bg-warning text-dark rounded-pill' : 'badge bg-secondary rounded-pill';
     }
   }
+
+  // Ocultar modo "Grupal (2–3 juntas)" cuando solo se requiere 1 cédula individual
+  const permiteGrupal = esDep || esMenor || _filasCedulasCount > 1;
+  const swGrupal = document.getElementById('drvCedModoSwitch');
+  if (swGrupal) swGrupal.style.display = permiteGrupal ? 'inline-flex' : 'none';
+  if (!permiteGrupal && _modoSubidaCedulas === 'grupal') {
+    _modoSubidaCedulas = 'individual';
+  }
+  renderizarSlotsPaso3();
 }
 
 // =====================================================================
@@ -817,6 +877,18 @@ export function actualizarChecklistUI() {
 // =====================================================================
 export function cambiarModoSubidaCedulas(modo) {
   _modoSubidaCedulas = modo === 'grupal' ? 'grupal' : 'individual';
+  const permiteGrupal = _filasCedulasCount > 1
+    || Boolean(document.getElementById('drv_es_dependiente')?.checked)
+    || (() => {
+      const edadNum = parseInt(val('drv_edad'), 10);
+      return !isNaN(edadNum) && ((val('drv_cond_edad') || 'A') !== 'A' || edadNum < 18);
+    })();
+  const swGrupal = document.getElementById('drvCedModoSwitch');
+  if (swGrupal) swGrupal.style.display = permiteGrupal ? 'inline-flex' : 'none';
+  if (!permiteGrupal && _modoSubidaCedulas === 'grupal') {
+    _modoSubidaCedulas = 'individual';
+  }
+
   document.getElementById('btnDrvModoIndiv')?.classList.toggle('active', _modoSubidaCedulas === 'individual');
   document.getElementById('btnDrvModoGrupal')?.classList.toggle('active', _modoSubidaCedulas === 'grupal');
   const pInd = document.getElementById('drvPanelCedulasIndiv');
@@ -839,6 +911,18 @@ export function setFilasCedulasCount(n) {
 const ETIQUETAS_FILAS = ['Paciente', 'Afiliado / Padre', 'Madre / 3ra Cédula'];
 
 export function renderizarSlotsPaso3() {
+  const permiteGrupal = _filasCedulasCount > 1
+    || Boolean(document.getElementById('drv_es_dependiente')?.checked)
+    || (() => {
+      const edadNum = parseInt(val('drv_edad'), 10);
+      return !isNaN(edadNum) && ((val('drv_cond_edad') || 'A') !== 'A' || edadNum < 18);
+    })();
+  const swGrupal = document.getElementById('drvCedModoSwitch');
+  if (swGrupal) swGrupal.style.display = permiteGrupal ? 'inline-flex' : 'none';
+  if (!permiteGrupal && _modoSubidaCedulas === 'grupal') {
+    _modoSubidaCedulas = 'individual';
+  }
+
   document.getElementById('btnDrvModoIndiv')?.classList.toggle('active', _modoSubidaCedulas === 'individual');
   document.getElementById('btnDrvModoGrupal')?.classList.toggle('active', _modoSubidaCedulas === 'grupal');
   const pInd = document.getElementById('drvPanelCedulasIndiv');
@@ -1596,8 +1680,17 @@ async function dividirPdfFirmadoUnicoSegunOrden(bytes, name) {
 
   const estEl = document.getElementById('drvEstadoPdfUnico');
   if (estEl) {
-    estEl.textContent = `Listo: ${refIdxs.length} pág 053 · ${epiIdxs.length} pág Epicrisis`;
+    estEl.textContent = total > 3
+      ? `Aviso (${total} págs): ${refIdxs.length} pág 053 · ${epiIdxs.length} pág Epicrisis`
+      : `Listo: ${refIdxs.length} pág 053 · ${epiIdxs.length} pág Epicrisis`;
     estEl.classList.add('is-ok');
+  }
+  if (total === 1) {
+    toast('warning', 'PDF de 1 sola página', 'Se asignó únicamente a 053 firmada. Falta la Epicrisis.');
+  } else if (total === 2) {
+    toast('warning', 'PDF de 2 páginas', 'Se asignó únicamente a Epicrisis firmada. Falta la 053.');
+  } else if (total > 3) {
+    toast('warning', `PDF de ${total} páginas`, `Se asignó 1 pág a 053 y ${epiIdxs.length} págs a Epicrisis. Verifica el resultado.`);
   }
   await persistirArchivos();
   renderizarResumenAdjuntosPaso4();
@@ -1890,6 +1983,9 @@ export function renderizarResumenAdjuntosPaso4() {
   if (_archivos.ssc.carnetReverso?.dataUrl) sscThumbs.push({ url: _archivos.ssc.carnetReverso.dataUrl, cap: 'Carnet Rev' });
   if (_archivos.ssc.comprobantePago?.dataUrl) sscThumbs.push({ url: _archivos.ssc.comprobantePago.dataUrl, cap: 'Pago' });
   const hasSsc = sscThumbs.length > 0;
+  const esCampPaso4 = Boolean(document.getElementById('drv_es_campesino')?.checked);
+  const cardPrevSsc = document.getElementById('drvCardPrev_ssc');
+  if (cardPrevSsc) cardPrevSsc.style.display = (esCampPaso4 || hasSsc) ? '' : 'none';
   setPill('drvEstSsc', hasSsc ? `${sscThumbs.length} img` : 'Opcional', hasSsc);
   setCardReady('drvCardPrev_ssc', hasSsc);
   renderizarCajaMiniaturas(document.getElementById('drvThumb_ssc'), sscThumbs, 'Carnet y Pago SSC');
@@ -1941,12 +2037,13 @@ export async function exportarPdfDerivacion() {
   const membretar = document.getElementById('drv_membretar')?.checked !== false;
   const mostrarEtiquetasCedulas = Boolean(document.getElementById('drv_etiquetas_cedulas')?.checked);
 
-  // Orden oficial exigido: 053, Epicrisis, Cédulas, Carnet y pago (si aplica), Certificado de calificación
+  // Orden oficial exigido: 053, Epicrisis, Cédulas, Carnet y pago (solo si es SSC), Certificado de calificación
   const secciones = [];
   if (document.getElementById('drv_inc_053')?.checked !== false) secciones.push('referencia053');
   if (document.getElementById('drv_inc_epicrisis')?.checked !== false) secciones.push('epicrisis');
   if (document.getElementById('drv_inc_cedulas')?.checked !== false) secciones.push('cedulas');
-  if (document.getElementById('drv_inc_ssc')?.checked !== false) secciones.push('ssc');
+  const esCampExport = Boolean(document.getElementById('drv_es_campesino')?.checked);
+  if (esCampExport && document.getElementById('drv_inc_ssc')?.checked !== false) secciones.push('ssc');
   if (document.getElementById('drv_inc_calificacion')?.checked !== false) secciones.push('calificacion');
   const labelArchivo = 'DERIVACION';
 
@@ -2237,6 +2334,13 @@ async function _inicializarModuloDerivacionInterno() {
       if (!el) return;
       const evt = el.tagName === 'SELECT' ? 'change' : 'input';
       el.addEventListener(evt, () => {
+        if (id === 'drv_fecha_membrete_053' && el.value) {
+          setVal('drv_fecha_053', el.value);
+        } else if (id === 'drv_fecha_053' && el.value) {
+          setVal('drv_fecha_membrete_053', el.value);
+        } else if (id === 'drv_area' && el.value) {
+          if (!val('drv_tipo_req')) setVal('drv_tipo_req', el.value);
+        }
         guardarCamposTexto();
         if (id === 'drv_nombre_px' || id === 'drv_fecha_actualizacion' || id === 'drv_fecha_membrete_053' || id === 'drv_fecha_membrete_epicrisis' || id === 'drv_fecha_053') renderizarResumenAdjuntosPaso4();
         if (id === 'drv_cedula') programarChequeoDerivacionNube(el.value);
@@ -2258,8 +2362,19 @@ async function _inicializarModuloDerivacionInterno() {
       const el = document.getElementById(id);
       if (!el) return;
       el.addEventListener('change', () => {
+        if (id === 'drv_es_dependiente') {
+          const esCamp = Boolean(document.getElementById('drv_es_campesino')?.checked);
+          const esDep = Boolean(document.getElementById('drv_es_dependiente')?.checked);
+          const edadNum = parseInt(val('drv_edad'), 10);
+          const esMenor = !isNaN(edadNum) && ((val('drv_cond_edad') || 'A') !== 'A' || edadNum < 18);
+          _filasCedulasCount = generarChecklistDocumentos({ esCampesino: esCamp, esDependiente: esDep, esMenor }).filasCedulasSugeridas;
+          if (_filasCedulasCount <= 1) _modoSubidaCedulas = 'individual';
+        }
         guardarCamposTexto();
-        if (id === 'drv_es_campesino' || id === 'drv_es_dependiente') actualizarChecklistUI();
+        if (id === 'drv_es_campesino' || id === 'drv_es_dependiente') {
+          actualizarChecklistUI();
+          renderizarResumenAdjuntosPaso4();
+        }
       });
     });
   }
@@ -2410,6 +2525,21 @@ export async function aplicarSnapshotDerivacionDesdeNube(docData = {}, archivosM
     _archivos.epicrisis = { tipo: 'imgs', pages, name: `Epicrisis (${cnt} foto${cnt === 1 ? '' : 's'})` };
   }
 
+  // Limpiar estado local previo antes de aplicar snapshot remoto (evita mezclar pacientes)
+  _form053Cache = {};
+  _form053Nombre = '';
+  _certIessCache = {};
+  _conflictosActivos = [];
+  _pdfUnicoFirmado = null;
+  _ultimoPacienteEpiKey = '';
+  CAMPOS_TEXTO_DERIV.forEach(id => {
+    if (!CAMPOS_FIJOS_SERVICIO.includes(id)) setVal(id, '');
+  });
+  const estUnicoCloud = document.getElementById('drvEstadoPdfUnico');
+  if (estUnicoCloud) {
+    estUnicoCloud.textContent = '';
+    estUnicoCloud.classList.remove('is-ok');
+  }
   restaurarCamposTexto();
   await persistirArchivos();
   try { loadFormData('epicrisis', true); } catch (_) {}

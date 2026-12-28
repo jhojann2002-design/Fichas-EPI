@@ -723,6 +723,9 @@ export async function guardarFichaNube() {
   const esSdF008 = modo === 'f008' && (document.getElementById('f008_tipo_doc')?.value || '').toUpperCase() === 'SD';
   if (!cedulaRaw && !esSdF008) return Swal.fire('Falta Cédula', 'Ingrese el número de cédula del paciente antes de guardar.', 'warning');
   const cedula = cedulaRaw || 'SD';
+  if (modo === 'derivacion' && !/^\d{10}$/.test(cedula)) {
+    return Swal.fire('Cédula inválida', 'Para guardar la derivación en la nube (compartida entre guardias), la cédula del paciente debe tener exactamente 10 dígitos.', 'warning');
+  }
 
   // Si no hay conexión a internet, se guarda automáticamente en borradores locales
   if (!navigator.onLine) {

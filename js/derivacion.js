@@ -362,12 +362,17 @@ export function parsearTexto053(textoRaw) {
     res.servicioSolicita = 'HOSPITALIZACION';
   } else if (/\(CE\)/i.test(res.especialidadSolicitada)) {
     res.servicioSolicita = 'CONSULTA EXTERNA';
-  } else if (/\bEMERGENCIA(?:S)?\b/i.test(raw)) {
-    res.servicioSolicita = 'EMERGENCIAS';
-  } else if (/\bHOSPITALIZACI[ÓO]N\b/i.test(raw)) {
-    res.servicioSolicita = 'HOSPITALIZACION';
-  } else if (/\bCONSULTA\s+EXTERNA\b/i.test(raw)) {
-    res.servicioSolicita = 'CONSULTA EXTERNA';
+  } else {
+    // Solo revisar encabezado/sección B (evita falsos positivos dentro del relato clínico)
+    const idxSecC = raw.search(/\bC\.\s*RESUMEN\s+DEL\s+CUADRO\b/i);
+    const cabecera053 = idxSecC > 0 ? raw.slice(0, idxSecC) : raw.slice(0, 900);
+    if (/\b(?:SERVICIO|AREA)\s*[:.]?\s*EMERGENCIAS?\b|\bEMERGENCIAS?\s*-\s*[A-ZÁÉÍÓÚÑ]/i.test(cabecera053)) {
+      res.servicioSolicita = 'EMERGENCIAS';
+    } else if (/\b(?:SERVICIO|AREA)\s*[:.]?\s*HOSPITALIZACI[ÓO]N\b|\bHOSPITALIZACI[ÓO]N\s*-\s*[A-ZÁÉÍÓÚÑ]/i.test(cabecera053)) {
+      res.servicioSolicita = 'HOSPITALIZACION';
+    } else if (/\b(?:SERVICIO|AREA)\s*[:.]?\s*CONSULTA\s+EXTERNA\b|\bCONSULTA\s+EXTERNA\s*-\s*[A-ZÁÉÍÓÚÑ]/i.test(cabecera053)) {
+      res.servicioSolicita = 'CONSULTA EXTERNA';
+    }
   }
 
   // --- SECCIÓN E OFICIAL: Diagnósticos en formato "DESCRIPCIÓN CIE10 X" O "CIE10 DESCRIPCIÓN" ---
@@ -444,18 +449,13 @@ export function parsearTexto053(textoRaw) {
   res.codigosProcedimiento = extraerCodigosProcedimiento(raw);
   res.codigoProcedimiento = res.codigosProcedimiento.join(', ');
 
-  // Médico que solicita (respaldo si no vino en el bloque de firma oficial)
+  // Médico que solicita (respaldo estricto: solo dentro de la etiqueta de firma, nunca "cualquier cédula" del texto)
   if (!res.medicoSolicita) {
     const mMedBlock = raw.match(/(?:M[ÉE]DICO(?:\s+QUE\s+(?:SOLICITA|DERIVA|REMITE))?|PROFESIONAL\s+(?:QUE\s+(?:SOLICITA|DERIVA|REMITE)|RESPONSABLE))\s*[:.]?\s*([A-ZÁÉÍÓÚÑ\s]{6,60}?)(?:\s+(\d{10}))?(?=\n|$|\s+C[ÉE]DULA|\s+FECHA|\s+FIRMA)/i);
     if (mMedBlock) {
       res.medicoSolicita = up(mMedBlock[1]);
       if (mMedBlock[2] && mMedBlock[2] !== res.cedula) res.medicoCedula = mMedBlock[2];
     }
-  }
-  if (!res.medicoCedula && res.cedula) {
-    const todasCed = flat.match(/\b(?:0[1-9]|1[0-9]|2[0-4]|30)\d{8}\b/g) || [];
-    const otra = todasCed.find(c => c !== res.cedula);
-    if (otra) res.medicoCedula = otra;
   }
 
   // Inferir condición de edad real (A/M/D) usando fecha de nacimiento vs fecha 053 si el paciente es menor de 1 año
@@ -589,13 +589,14 @@ export function parsearTextoCertificadoIess(textoRaw) {
     res.afiliadoTipo = res.tipoAfiliacion;
   }
 
-  // Tipo de cobertura sugerido para el correo
+  // Tipo de cobertura sugerido para el correo (sin asumir "MENOR DE 18 AÑOS" si es dependiente adulto)
   if (res.esCampesino && res.esDependiente) {
     res.tipoCoberturaCorreo = 'DEPENDIENTE DE SEGURO SOCIAL CAMPESINO';
   } else if (res.esCampesino) {
     res.tipoCoberturaCorreo = res.esJefeFamiliaSsc ? 'JEFE DE FAMILIA DEL SSC' : (res.tipoAfiliacion || 'AFILIADO SEGURO CAMPESINO');
   } else if (res.esDependiente) {
-    res.tipoCoberturaCorreo = 'DEPENDIENTE MENOR DE 18 AÑOS';
+    const mencionaMenor = /MENOR\s+DE\s+18/.test(textoComb);
+    res.tipoCoberturaCorreo = mencionaMenor ? 'DEPENDIENTE MENOR DE 18 AÑOS' : 'DEPENDIENTE';
   } else if (res.tipoAfiliacion) {
     res.tipoCoberturaCorreo = res.tipoAfiliacion;
   }
@@ -683,7 +684,8 @@ export function extraerDatosDesdeEpicrisis(data = {}) {
   return {
     establecimientoOrigen: up(g('establecimiento')),
     subsistema: up(g('institucion')).includes('SEGURIDAD SOCIAL') ? 'IESS' : (up(g('institucion')) || ''),
-    cedula: normalizarCedula(g('cedula') || g('historia_clinica') || g('epicrisis_hcu')),
+    // Nunca usar el número de Historia Clínica (H.C.) como cédula del paciente
+    cedula: normalizarCedula(g('cedula')),
     hcu: up(g('historia_clinica') || g('epicrisis_hcu')),
     nombrePaciente,
     sexo,
@@ -754,9 +756,10 @@ export function fusionarDatosDerivacion({ epicrisis = {}, form053 = {}, certIess
       areaSolicita: form053.servicioSolicita || '',
       motivoDerivacion: form053.motivoDescripcion || '',
       codigoProcedimiento: form053.codigoProcedimiento || '',
-      medicoSolicita: epicrisis.medicoSolicita || form053.medicoSolicita || '',
-      medicoEspecialidad: epicrisis.medicoEspecialidad || '',
-      medicoCedula: epicrisis.medicoCedula || form053.medicoCedula || '',
+      // El médico del correo es el que firma el Form. 053 (solo usa Epicrisis como respaldo si la 053 no lo trae)
+      medicoSolicita: form053.medicoSolicita || epicrisis.medicoSolicita || '',
+      medicoEspecialidad: form053.medicoEspecialidad || epicrisis.medicoEspecialidad || '',
+      medicoCedula: form053.medicoCedula || epicrisis.medicoCedula || '',
       diagnosticoPrincipalCie: normalizarCie10(dxPrincipalCie),
       diagnosticoPrincipalDesc: up(dxPrincipalDesc),
       diagnosticoSec1Cie: normalizarCie10(dxSec1.cie),
@@ -837,6 +840,10 @@ export function construirCorreoDerivacion(d = {}) {
   const afilRelacion = val('afiliadoRelacion');
   const jefeServicio = val('jefeServicio');
 
+  const condEdad = up(d.condicionEdad || 'A').slice(0, 1);
+  // En tabla y cuerpo: si es menor de 1 año (M/D/H), mostrar SIEMPRE la unidad para evitar confundir 8 meses con 8 años
+  const edadTablaYCuerpo = edadNum ? (condEdad !== 'A' ? edadTx : edadNum) : '';
+
   const asunto = `${area} ++++++++++++++++++++++++++++++++++${cedulaPx} ${nombrePx} ${edadTx} QUE REQUIERE DE MANEJO POR ${espSolicitadaSinParen || espSolicitada}`.replace(/\s{2,}/g, ' ').trim();
 
   const filaTabla = [
@@ -844,7 +851,7 @@ export function construirCorreoDerivacion(d = {}) {
     nomProc,
     cedulaPx,
     nombrePx,
-    edadNum,
+    edadTablaYCuerpo,
     genero,
     cedulaAfil,
     nombreAfil,
@@ -888,7 +895,7 @@ export function construirCorreoDerivacion(d = {}) {
     `2 Cédula de identidad del/ la paciente: ${cedulaPx}`,
     `3 Tipo de Cobertura: ${tipoSeguro}`,
     `4 Genero: ${genero}`,
-    `5 Edad: ${edadNum}`,
+    `5 Edad: ${edadTablaYCuerpo}`,
     `6 Diagnóstico Principal y código CIE 10: ${dxLinea(cie1, desc1)}`,
     `7 Diagnostico secundario y código CIE 10: ${dxLinea(cie2, desc2)}`,
     `8 Diagnóstico terciario y código CIE 10: ${dxLinea(cie3, desc3)}`,
