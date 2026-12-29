@@ -238,11 +238,15 @@ body.modo-grinch #navidad-bottom-banner {
 }
 
 #navidad-bottom-banner img {
-  width: 100%;
+  width: auto;
+  max-width: min(100%, 460px);
+  max-height: 620px;
   height: auto;
+  margin: 0 auto;
   display: block;
+  border-radius: 18px;
   background: transparent;
-  filter: drop-shadow(0 10px 22px rgba(0, 0, 0, 0.22));
+  filter: drop-shadow(0 12px 24px rgba(0, 0, 0, 0.28));
 }
 
 @media (prefers-reduced-motion: reduce) {
