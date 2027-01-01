@@ -1019,35 +1019,69 @@ export function renderizarSlotsPaso3() {
     }).join('');
   }
 
-  // 2) Render grupal (emparejamiento Anverso i <-> Reverso i)
+  // 2) Render unificado automático (emparejamiento Anverso i <-> Reverso i + agregar foto extra + quitar)
   const contGrp = document.getElementById('drvCedulasGrupalPreview');
   if (contGrp) {
+    // Migrar visualmente cédulas legadas (si existieran en IndexedDB/nube y aún no están en grupal)
+    if (_archivos.grupal.anversos.length === 0 && _archivos.grupal.reversos.length === 0) {
+      const legacy = _archivos.cedulas.filter(f => f?.anverso || f?.reverso);
+      if (legacy.length > 0) {
+        _archivos.grupal.anversos = legacy.map(f => f.anverso || null);
+        _archivos.grupal.reversos = legacy.map(f => f.reverso || null);
+        _modoSubidaCedulas = 'grupal';
+      }
+    }
     const anvs = _archivos.grupal.anversos;
     const revs = _archivos.grupal.reversos;
-    const total = Math.max(anvs.length, revs.length);
+    const total = Math.max(anvs.filter(Boolean).length, revs.filter(Boolean).length, anvs.length, revs.length);
+    const tb = document.getElementById('drvCedGrupalToolbar');
+    if (tb) tb.style.display = total >= 2 ? 'flex' : 'none';
+
     if (total === 0) {
-      contGrp.innerHTML = `<div class="text-muted small text-center py-2">Sube una foto con los anversos y otra con los reversos para recortar y emparejar cada cédula automáticamente.</div>`;
+      contGrp.innerHTML = `<div class="text-muted small text-center py-2">Sube arriba una foto con 1, 2 o 3 cédulas (anversos y reversos). La app detecta cuántas hay y las empareja automáticamente.</div>`;
     } else {
-      contGrp.innerHTML = Array.from({ length: total }, (_, i) => {
+      const rowsHtml = Array.from({ length: total }, (_, i) => {
         const a = anvs[i];
         const r = revs[i];
+        const etq = ETIQUETAS_FILAS[i] || `Persona ${i + 1}`;
         return `
-          <div class="row g-2 align-items-center p-2 mb-2 rounded-3" style="background: var(--apple-subcard-bg); border: 1px solid var(--apple-border);">
-            <div class="col-5 text-center">
-              <div class="small fw-semibold mb-1">Anverso ${i + 1}</div>
-              ${a ? `<button type="button" class="drv-img-edit-btn" title="Toca para editar el recorte" onclick="window.editarRecorteCedulaGrupal('anversos', ${i})"><img src="${a.dataUrl}" class="drv-thumb-sm" alt="Anverso ${i + 1}"><span class="drv-img-edit-hint">Editar recorte</span></button>` : '<span class="text-muted small">—</span>'}
-            </div>
-            <div class="col-2 text-center d-flex flex-column gap-1 align-items-center">
-              <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" ${i === 0 ? 'disabled' : ''} onclick="window.moverGrupalReverso(${i}, -1)" title="Subir reverso">↑</button>
-              <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" ${i >= total - 1 ? 'disabled' : ''} onclick="window.moverGrupalReverso(${i}, 1)" title="Bajar reverso">↓</button>
-            </div>
-            <div class="col-5 text-center">
-              <div class="small fw-semibold mb-1">Reverso ${i + 1}</div>
-              ${r ? `<button type="button" class="drv-img-edit-btn" title="Toca para editar el recorte" onclick="window.editarRecorteCedulaGrupal('reversos', ${i})"><img src="${r.dataUrl}" class="drv-thumb-sm" alt="Reverso ${i + 1}"><span class="drv-img-edit-hint">Editar recorte</span></button>` : '<span class="text-muted small">—</span>'}
+          <div class="p-2 p-md-3 mb-2 rounded-3" style="background: var(--apple-subcard-bg); border: 1px solid var(--apple-border);">
+            <div class="small fw-bold mb-2 text-muted">Cédula ${i + 1} · ${etq}</div>
+            <div class="row g-2 align-items-center">
+              <div class="col-5 text-center">
+                <div class="small fw-semibold mb-1">Anverso</div>
+                ${a
+                  ? `<button type="button" class="drv-img-edit-btn" title="Toca para editar el recorte" onclick="window.editarRecorteCedulaGrupal('anversos', ${i})"><img src="${a.dataUrl}" class="drv-thumb-sm" alt="Anverso ${i + 1}"><span class="drv-img-edit-hint">Editar</span></button>
+                     <div class="mt-1"><button type="button" class="drv-btn-danger-ghost py-0 px-2" style="font-size:0.72rem;" onclick="window.quitarTarjetaCedulaAuto('derivacion', 'anversos', ${i})">Quitar</button></div>`
+                  : '<span class="text-muted small d-block py-3">Sin foto</span>'}
+              </div>
+              <div class="col-2 text-center d-flex flex-column gap-1 align-items-center">
+                ${total >= 2 ? `
+                  <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" ${i === 0 ? 'disabled' : ''} onclick="window.moverGrupalReverso(${i}, -1)" title="Subir reverso">↑</button>
+                  <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" ${i >= total - 1 ? 'disabled' : ''} onclick="window.moverGrupalReverso(${i}, 1)" title="Bajar reverso">↓</button>
+                ` : '<span class="text-muted small">↔</span>'}
+              </div>
+              <div class="col-5 text-center">
+                <div class="small fw-semibold mb-1">Reverso</div>
+                ${r
+                  ? `<button type="button" class="drv-img-edit-btn" title="Toca para editar el recorte" onclick="window.editarRecorteCedulaGrupal('reversos', ${i})"><img src="${r.dataUrl}" class="drv-thumb-sm" alt="Reverso ${i + 1}"><span class="drv-img-edit-hint">Editar</span></button>
+                     <div class="mt-1"><button type="button" class="drv-btn-danger-ghost py-0 px-2" style="font-size:0.72rem;" onclick="window.quitarTarjetaCedulaAuto('derivacion', 'reversos', ${i})">Quitar</button></div>`
+                  : '<span class="text-muted small d-block py-3">Sin foto</span>'}
+              </div>
             </div>
           </div>
         `;
       }).join('');
+
+      const canAddAnv = anvs.filter(Boolean).length < 3;
+      const canAddRev = revs.filter(Boolean).length < 3;
+      const addBtns = (canAddAnv || canAddRev)
+        ? `<div class="d-flex flex-wrap justify-content-center gap-2 mt-2">
+            ${canAddAnv ? `<label class="drv-btn-subtle py-1 px-3 mb-0" style="font-size:0.78rem; cursor:pointer;">+ Agregar otro anverso<input type="file" accept="image/*,.png,.jpg,.jpeg,.webp,.heic,.bmp,.PNG,.JPG,.JPEG" class="d-none" onchange="window.seleccionarFotoCedulaGrupal('anversos', this.files?.[0], true); this.value='';"></label>` : ''}
+            ${canAddRev ? `<label class="drv-btn-subtle py-1 px-3 mb-0" style="font-size:0.78rem; cursor:pointer;">+ Agregar otro reverso<input type="file" accept="image/*,.png,.jpg,.jpeg,.webp,.heic,.bmp,.PNG,.JPG,.JPEG" class="d-none" onchange="window.seleccionarFotoCedulaGrupal('reversos', this.files?.[0], true); this.value='';"></label>` : ''}
+          </div>`
+        : '';
+      contGrp.innerHTML = rowsHtml + addBtns;
     }
   }
 
@@ -1093,23 +1127,39 @@ export async function seleccionarFotoCedulaIndiv(fila, lado, file) {
   }
 }
 
-export async function seleccionarFotoCedulaGrupal(lado, file) {
+export async function seleccionarFotoCedulaGrupal(lado, file, append = false) {
   if (!file) return;
-  mostrarLoader('Detectando varias cédulas...', 'Buscando tarjetas en la foto.');
+  mostrarLoader('Detectando cédula(s)...', 'Analizando bordes automáticamente.');
   try {
     const canvas = await cargarImagenSegura(file, 1800);
     const tarjetas = await detectarTarjetasEnCanvas(canvas, { modo: 'grupal', maxTarjetas: 3 });
+    _modoSubidaCedulas = 'grupal';
     abrirEditorRecorte({
-      destino: { tipo: 'grupal', lado },
+      destino: { tipo: 'grupal', lado, append: Boolean(append) },
       canvas,
       tarjetas,
-      titulo: `Recortar ${lado === 'anversos' ? 'ANVERSOS' : 'REVERSOS'} grupales (${tarjetas.length} detectadas)`
+      titulo: `Recortar ${lado === 'anversos' ? 'ANVERSO(S)' : 'REVERSO(S)'} (${tarjetas.length} detectada${tarjetas.length === 1 ? '' : 's'})`
     });
   } catch (err) {
     console.error(err);
-    toast('error', 'No se pudo cargar la foto grupal');
+    toast('error', 'No se pudo cargar la foto');
   } finally {
     ocultarLoader();
+  }
+}
+
+export async function quitarTarjetaCedulaAuto(scope, lado, idx) {
+  const grp = scope === 'sppat' ? _sppatCedulas.grupal : _archivos.grupal;
+  if (Array.isArray(grp[lado])) {
+    grp[lado].splice(idx, 1);
+  }
+  if (scope === 'sppat') {
+    await persistirCedulasSppat();
+    renderizarSlotsCedulasSppat();
+  } else {
+    await persistirArchivos();
+    renderizarSlotsPaso3();
+    renderizarResumenAdjuntosPaso4();
   }
 }
 
@@ -1694,15 +1744,20 @@ export async function aplicarRecorteEditor() {
         const proc = await recortarYProcesarTarjeta(_editor.canvas, tarjetasSaved[i], { tipo: 'cedula', filtro: _editor.filtro });
         res.push({ ...proc, origIdx: i });
       }
-      targetGrupal[dest.lado] = res;
-      if (dest.lado === 'anversos') {
-        targetGrupal.srcAnversos = srcDataUrl;
-        targetGrupal.tarjetasAnversos = tarjetasSaved;
-        targetGrupal.filtroAnversos = _editor.filtro;
+      if (dest.append && Array.isArray(targetGrupal[dest.lado]) && targetGrupal[dest.lado].length > 0) {
+        const existentes = targetGrupal[dest.lado].filter(Boolean);
+        targetGrupal[dest.lado] = existentes.concat(res).slice(0, 3);
       } else {
-        targetGrupal.srcReversos = srcDataUrl;
-        targetGrupal.tarjetasReversos = tarjetasSaved;
-        targetGrupal.filtroReversos = _editor.filtro;
+        targetGrupal[dest.lado] = res.slice(0, 3);
+        if (dest.lado === 'anversos') {
+          targetGrupal.srcAnversos = srcDataUrl;
+          targetGrupal.tarjetasAnversos = tarjetasSaved;
+          targetGrupal.filtroAnversos = _editor.filtro;
+        } else {
+          targetGrupal.srcReversos = srcDataUrl;
+          targetGrupal.tarjetasReversos = tarjetasSaved;
+          targetGrupal.filtroReversos = _editor.filtro;
+        }
       }
     } else if (dest.tipo === 'grupalSingle') {
       const corners = _editor.tarjetas[0].map(p => ({ x: Math.round(p.x), y: Math.round(p.y) }));
@@ -1983,10 +2038,10 @@ export async function quitarAdjuntoFirmado(slot) {
   renderizarResumenAdjuntosPaso4();
 }
 
-function obtenerFilasCedulasParaPdf() {
-  if (_modoSubidaCedulas === 'grupal') {
-    const anvs = _archivos.grupal.anversos;
-    const revs = _archivos.grupal.reversos;
+export function obtenerFilasCedulasParaPdf() {
+  const anvs = _archivos.grupal.anversos || [];
+  const revs = _archivos.grupal.reversos || [];
+  if (anvs.some(Boolean) || revs.some(Boolean)) {
     const total = Math.min(3, Math.max(anvs.length, revs.length));
     return Array.from({ length: total }, (_, i) => ({
       etiqueta: ETIQUETAS_FILAS[i] || `Persona ${i + 1}`,
@@ -2871,82 +2926,90 @@ export function setFilasCedulasSppat(n) {
 }
 
 export function renderizarSlotsCedulasSppat() {
-  const esInd = _sppatCedulas.modo === 'individual';
-  document.getElementById('btnSppatCedIndiv')?.classList.toggle('active', esInd);
-  document.getElementById('btnSppatCedGrupal')?.classList.toggle('active', !esInd);
-  const pInd = document.getElementById('sppatPanelCedIndiv');
-  const pGrp = document.getElementById('sppatPanelCedGrupal');
-  const selFilas = document.getElementById('sppatCedFilasSelector');
-  if (pInd) pInd.style.display = esInd ? 'block' : 'none';
-  if (pGrp) pGrp.style.display = esInd ? 'none' : 'block';
-  if (selFilas) selFilas.style.display = esInd ? 'flex' : 'none';
-  [1, 2, 3].forEach(k => {
-    document.getElementById(`btnSppatCedFilas${k}`)?.classList.toggle('active', _sppatCedulas.filasCount === k);
-  });
+  const contGrp = document.getElementById('sppatCedulasGrupalPreview');
+  if (contGrp) {
+    // Migrar visualmente cédulas legadas de SPPAT si aún no están en grupal
+    if (_sppatCedulas.grupal.anversos.length === 0 && _sppatCedulas.grupal.reversos.length === 0) {
+      const legacy = _sppatCedulas.cedulas.filter(f => f?.anverso || f?.reverso);
+      if (legacy.length > 0) {
+        _sppatCedulas.grupal.anversos = legacy.map(f => f.anverso || null);
+        _sppatCedulas.grupal.reversos = legacy.map(f => f.reverso || null);
+        _sppatCedulas.modo = 'grupal';
+      }
+    }
+    const anvs = _sppatCedulas.grupal.anversos;
+    const revs = _sppatCedulas.grupal.reversos;
+    const total = Math.max(anvs.filter(Boolean).length, revs.filter(Boolean).length, anvs.length, revs.length);
+    const tb = document.getElementById('sppatCedGrupalToolbar');
+    if (tb) tb.style.display = total >= 2 ? 'flex' : 'none';
 
-  const contInd = document.getElementById('sppatCedulasIndivGrid');
-  if (contInd) {
-    contInd.innerHTML = Array.from({ length: _sppatCedulas.filasCount }, (_, i) => {
-      const f = _sppatCedulas.cedulas[i] || {};
-      const renderSlot = (lado, lbl) => {
-        const img = f[lado];
+    if (total === 0) {
+      contGrp.innerHTML = `<div class="text-muted small text-center py-2">Sube arriba una foto con 1, 2 o 3 cédulas (anversos y reversos). La app detecta cuántas hay y las empareja automáticamente.</div>`;
+    } else {
+      const rowsHtml = Array.from({ length: total }, (_, i) => {
+        const a = anvs[i];
+        const r = revs[i];
+        const etq = ETIQUETAS_FILAS_SPPAT[i] || `Persona ${i + 1}`;
         return `
-          <div class="col-6">
-            <div class="drv-photo-slot ${img ? 'has-img' : ''}">
-              <div class="drv-photo-slot-label">${lbl}</div>
-              ${img ? `<button type="button" class="drv-img-edit-btn" title="Toca para editar el recorte" onclick="window.editarRecorteCedulaSppatIndiv(${i}, '${lado}')"><img src="${img.dataUrl}" alt="${lbl}"><span class="drv-img-edit-hint">Editar recorte</span></button>` : '<div class="text-muted small py-3">Sin foto</div>'}
-              <div class="d-flex gap-1 mt-2 justify-content-center flex-wrap">
-                <label class="drv-btn-subtle py-0 px-2 mb-0" style="font-size:0.74rem; cursor:pointer;">
-                  ${img ? 'Cambiar' : 'Subir'}
-                  <input type="file" accept="image/*,.png,.jpg,.jpeg,.webp,.heic,.bmp,.PNG,.JPG,.JPEG" class="d-none" onchange="window.seleccionarFotoCedulaSppatIndiv(${i}, '${lado}', this.files?.[0]); this.value='';">
-                </label>
-                ${img ? `<button type="button" class="drv-btn-danger-ghost py-0 px-2" style="font-size:0.74rem;" onclick="window.quitarFotoCedulaSppatIndiv(${i}, '${lado}')">Quitar</button>` : ''}
+          <div class="p-2 p-md-3 mb-2 rounded-3" style="background: var(--apple-subcard-bg); border: 1px solid var(--apple-border);">
+            <div class="small fw-bold mb-2 text-muted">Cédula ${i + 1} · ${etq}</div>
+            <div class="row g-2 align-items-center">
+              <div class="col-5 text-center">
+                <div class="small fw-semibold mb-1">Anverso</div>
+                ${a
+                  ? `<button type="button" class="drv-img-edit-btn" title="Toca para editar el recorte" onclick="window.editarRecorteCedulaSppatGrupal('anversos', ${i})"><img src="${a.dataUrl}" class="drv-thumb-sm" alt="Anverso ${i + 1}"><span class="drv-img-edit-hint">Editar</span></button>
+                     <div class="mt-1"><button type="button" class="drv-btn-danger-ghost py-0 px-2" style="font-size:0.72rem;" onclick="window.quitarTarjetaCedulaAuto('sppat', 'anversos', ${i})">Quitar</button></div>`
+                  : '<span class="text-muted small d-block py-3">Sin foto</span>'}
+              </div>
+              <div class="col-2 text-center d-flex flex-column gap-1 align-items-center">
+                ${total >= 2 ? `
+                  <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" ${i === 0 ? 'disabled' : ''} onclick="window.moverGrupalReversoSppat(${i}, -1)" title="Subir reverso">↑</button>
+                  <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" ${i >= total - 1 ? 'disabled' : ''} onclick="window.moverGrupalReversoSppat(${i}, 1)" title="Bajar reverso">↓</button>
+                ` : '<span class="text-muted small">↔</span>'}
+              </div>
+              <div class="col-5 text-center">
+                <div class="small fw-semibold mb-1">Reverso</div>
+                ${r
+                  ? `<button type="button" class="drv-img-edit-btn" title="Toca para editar el recorte" onclick="window.editarRecorteCedulaSppatGrupal('reversos', ${i})"><img src="${r.dataUrl}" class="drv-thumb-sm" alt="Reverso ${i + 1}"><span class="drv-img-edit-hint">Editar</span></button>
+                     <div class="mt-1"><button type="button" class="drv-btn-danger-ghost py-0 px-2" style="font-size:0.72rem;" onclick="window.quitarTarjetaCedulaAuto('sppat', 'reversos', ${i})">Quitar</button></div>`
+                  : '<span class="text-muted small d-block py-3">Sin foto</span>'}
               </div>
             </div>
           </div>
         `;
-      };
-      return `
-        <div class="p-3 rounded-3 mb-2" style="background: var(--apple-subcard-bg); border: 1px solid var(--apple-border);">
-          <div class="fw-bold mb-2" style="font-size: 0.85rem;">Fila ${i + 1}: ${ETIQUETAS_FILAS_SPPAT[i]}</div>
-          <div class="row g-2">
-            ${renderSlot('anverso', 'Anverso')}
-            ${renderSlot('reverso', 'Reverso')}
-          </div>
-        </div>
-      `;
-    }).join('');
-  }
-
-  const contGrp = document.getElementById('sppatCedulasGrupalPreview');
-  if (contGrp) {
-    const anvs = _sppatCedulas.grupal.anversos;
-    const revs = _sppatCedulas.grupal.reversos;
-    const total = Math.max(anvs.length, revs.length);
-    if (total === 0) {
-      contGrp.innerHTML = `<div class="text-muted small text-center py-2">Sube una foto con los anversos y otra con los reversos para recortar y emparejar cada cédula automáticamente.</div>`;
-    } else {
-      contGrp.innerHTML = Array.from({ length: total }, (_, i) => {
-        const a = anvs[i];
-        const r = revs[i];
-        return `
-          <div class="row g-2 align-items-center p-2 mb-2 rounded-3" style="background: var(--apple-subcard-bg); border: 1px solid var(--apple-border);">
-            <div class="col-5 text-center">
-              <div class="small fw-semibold mb-1">Anverso ${i + 1}</div>
-              ${a ? `<button type="button" class="drv-img-edit-btn" title="Toca para editar el recorte" onclick="window.editarRecorteCedulaSppatGrupal('anversos', ${i})"><img src="${a.dataUrl}" class="drv-thumb-sm" alt="Anverso ${i + 1}"><span class="drv-img-edit-hint">Editar recorte</span></button>` : '<span class="text-muted small">—</span>'}
-            </div>
-            <div class="col-2 text-center d-flex flex-column gap-1 align-items-center">
-              <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" ${i === 0 ? 'disabled' : ''} onclick="window.moverGrupalReversoSppat(${i}, -1)" title="Subir reverso">↑</button>
-              <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" ${i >= total - 1 ? 'disabled' : ''} onclick="window.moverGrupalReversoSppat(${i}, 1)" title="Bajar reverso">↓</button>
-            </div>
-            <div class="col-5 text-center">
-              <div class="small fw-semibold mb-1">Reverso ${i + 1}</div>
-              ${r ? `<button type="button" class="drv-img-edit-btn" title="Toca para editar el recorte" onclick="window.editarRecorteCedulaSppatGrupal('reversos', ${i})"><img src="${r.dataUrl}" class="drv-thumb-sm" alt="Reverso ${i + 1}"><span class="drv-img-edit-hint">Editar recorte</span></button>` : '<span class="text-muted small">—</span>'}
-            </div>
-          </div>
-        `;
       }).join('');
+
+      const canAddAnv = anvs.filter(Boolean).length < 3;
+      const canAddRev = revs.filter(Boolean).length < 3;
+      const addBtns = (canAddAnv || canAddRev)
+        ? `<div class="d-flex flex-wrap justify-content-center gap-2 mt-2">
+            ${canAddAnv ? `<label class="drv-btn-subtle py-1 px-3 mb-0" style="font-size:0.78rem; cursor:pointer;">+ Agregar otro anverso<input type="file" accept="image/*,.png,.jpg,.jpeg,.webp,.heic,.bmp,.PNG,.JPG,.JPEG" class="d-none" onchange="window.seleccionarFotoCedulaSppatAuto('anversos', this.files?.[0], true); this.value='';"></label>` : ''}
+            ${canAddRev ? `<label class="drv-btn-subtle py-1 px-3 mb-0" style="font-size:0.78rem; cursor:pointer;">+ Agregar otro reverso<input type="file" accept="image/*,.png,.jpg,.jpeg,.webp,.heic,.bmp,.PNG,.JPG,.JPEG" class="d-none" onchange="window.seleccionarFotoCedulaSppatAuto('reversos', this.files?.[0], true); this.value='';"></label>` : ''}
+          </div>`
+        : '';
+      contGrp.innerHTML = rowsHtml + addBtns;
     }
+  }
+}
+
+export async function seleccionarFotoCedulaSppatAuto(lado, file, append = false) {
+  if (!file) return;
+  mostrarLoader('Detectando cédula(s)...', 'Analizando bordes automáticamente.');
+  try {
+    const canvas = await cargarImagenSegura(file, 1800);
+    const tarjetas = await detectarTarjetasEnCanvas(canvas, { modo: 'grupal', maxTarjetas: 3 });
+    _sppatCedulas.modo = 'grupal';
+    abrirEditorRecorte({
+      destino: { scope: 'sppat', tipo: 'grupal', lado, append: Boolean(append) },
+      canvas,
+      tarjetas,
+      titulo: `SPPAT · Recortar ${lado === 'anversos' ? 'ANVERSO(S)' : 'REVERSO(S)'} (${tarjetas.length} detectada${tarjetas.length === 1 ? '' : 's'})`
+    });
+  } catch (err) {
+    console.error(err);
+    toast('error', 'No se pudo cargar la foto');
+  } finally {
+    ocultarLoader();
   }
 }
 
@@ -3083,9 +3146,9 @@ export async function invertirOrdenReversosSppat() {
 }
 
 export function obtenerFilasCedulasSppatParaPdf() {
-  if (_sppatCedulas.modo === 'grupal') {
-    const anvs = _sppatCedulas.grupal.anversos;
-    const revs = _sppatCedulas.grupal.reversos;
+  const anvs = _sppatCedulas.grupal.anversos || [];
+  const revs = _sppatCedulas.grupal.reversos || [];
+  if (anvs.some(Boolean) || revs.some(Boolean)) {
     const total = Math.min(3, Math.max(anvs.length, revs.length));
     return Array.from({ length: total }, (_, i) => ({
       etiqueta: ETIQUETAS_FILAS_SPPAT[i] || `Persona ${i + 1}`,
@@ -3250,25 +3313,21 @@ async function aplicarItemQrRecibido(scope, slotKey, data) {
     const m = /^ced_(\d)_(anv|rev)$/.exec(slotKey);
     if (m) {
       const fila = Number(m[1]);
-      const lado = m[2] === 'anv' ? 'anverso' : 'reverso';
-      if (_sppatCedulas.cedulas[fila]) {
-        _sppatCedulas.modo = 'individual';
-        if (_sppatCedulas.filasCount < fila + 1) _sppatCedulas.filasCount = fila + 1;
-        _sppatCedulas.cedulas[fila][lado] = imgObj;
-        await persistirCedulasSppat();
-        renderizarSlotsCedulasSppat();
-      }
+      const ladoKey = m[2] === 'anv' ? 'anversos' : 'reversos';
+      _sppatCedulas.modo = 'grupal';
+      while (_sppatCedulas.grupal[ladoKey].length < fila) _sppatCedulas.grupal[ladoKey].push(null);
+      _sppatCedulas.grupal[ladoKey][fila] = imgObj;
+      await persistirCedulasSppat();
+      renderizarSlotsCedulasSppat();
     }
   } else {
     const m = /^ced_(\d)_(anv|rev)$/.exec(slotKey);
     if (m) {
       const fila = Number(m[1]);
-      const lado = m[2] === 'anv' ? 'anverso' : 'reverso';
-      if (_archivos.cedulas[fila]) {
-        _modoSubidaCedulas = 'individual';
-        if (_filasCedulasCount < fila + 1) _filasCedulasCount = fila + 1;
-        _archivos.cedulas[fila][lado] = imgObj;
-      }
+      const ladoKey = m[2] === 'anv' ? 'anversos' : 'reversos';
+      _modoSubidaCedulas = 'grupal';
+      while (_archivos.grupal[ladoKey].length < fila) _archivos.grupal[ladoKey].push(null);
+      _archivos.grupal[ladoKey][fila] = imgObj;
     } else if (slotKey === 'ssc_carnet_anv') {
       _archivos.ssc.carnetAnverso = imgObj;
     } else if (slotKey === 'ssc_carnet_rev') {
@@ -3432,6 +3491,8 @@ if (typeof window !== 'undefined') {
   window.setModoCedulasSppat = setModoCedulasSppat;
   window.setFilasCedulasSppat = setFilasCedulasSppat;
   window.seleccionarFotoCedulaSppatIndiv = seleccionarFotoCedulaSppatIndiv;
+  window.seleccionarFotoCedulaSppatAuto = seleccionarFotoCedulaSppatAuto;
+  window.quitarTarjetaCedulaAuto = quitarTarjetaCedulaAuto;
   window.seleccionarFotoCedulaSppatGrupal = seleccionarFotoCedulaSppatGrupal;
   window.editarRecorteCedulaSppatIndiv = editarRecorteCedulaSppatIndiv;
   window.editarRecorteCedulaSppatGrupal = editarRecorteCedulaSppatGrupal;

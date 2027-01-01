@@ -2701,60 +2701,40 @@
                     </button>
                   </div>
 
-                  <div class="d-flex flex-wrap align-items-center gap-3 mb-3">
-                    <label class="d-inline-flex align-items-center gap-2 mb-0 small fw-semibold" style="cursor: pointer;">
-                      <input type="checkbox" class="drv-mini-check save-state" id="sppat_incluir_cedulas" checked>
-                      <span>Incluir hoja de cédulas en el PDF SPPAT</span>
-                    </label>
-                    <label class="d-inline-flex align-items-center gap-2 mb-0 small" style="cursor: pointer;">
-                      <input type="checkbox" class="drv-mini-check save-state" id="sppat_etiquetas_cedulas">
-                      <span>Mostrar etiquetas (Paciente / Familiar)</span>
-                    </label>
-                  </div>
-
-                  <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
-                    <div class="drv-segmented" role="tablist">
-                      <button type="button" id="btnSppatCedIndiv" class="drv-seg-btn active" onclick="window.setModoCedulasSppat('individual')">Individual (1×1)</button>
-                      <button type="button" id="btnSppatCedGrupal" class="drv-seg-btn" onclick="window.setModoCedulasSppat('grupal')">Grupal (2–3 juntas)</button>
-                    </div>
-                    <div id="sppatCedFilasSelector" class="d-flex align-items-center gap-2">
-                      <span class="small text-muted">Filas:</span>
-                      <div class="drv-segmented">
-                        <button type="button" id="btnSppatCedFilas1" class="drv-seg-btn active" onclick="window.setFilasCedulasSppat(1)">1</button>
-                        <button type="button" id="btnSppatCedFilas2" class="drv-seg-btn" onclick="window.setFilasCedulasSppat(2)">2</button>
-                        <button type="button" id="btnSppatCedFilas3" class="drv-seg-btn" onclick="window.setFilasCedulasSppat(3)">3</button>
-                      </div>
+                  <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3">
+                    <div class="d-flex flex-wrap align-items-center gap-3">
+                      <label class="d-inline-flex align-items-center gap-2 mb-0 small fw-semibold" style="cursor: pointer;">
+                        <input type="checkbox" class="drv-mini-check save-state" id="sppat_incluir_cedulas" checked>
+                        <span>Incluir hoja de cédulas en el PDF SPPAT</span>
+                      </label>
+                      <label class="d-inline-flex align-items-center gap-2 mb-0 small" style="cursor: pointer;">
+                        <input type="checkbox" class="drv-mini-check save-state" id="sppat_etiquetas_cedulas">
+                        <span>Mostrar etiquetas (Paciente / Familiar)</span>
+                      </label>
                     </div>
                   </div>
 
-                  <!-- Panel individual -->
-                  <div id="sppatPanelCedIndiv">
-                    <div id="sppatCedulasIndivGrid"></div>
-                  </div>
-
-                  <!-- Panel grupal -->
-                  <div id="sppatPanelCedGrupal" style="display: none;">
-                    <div class="row g-2 mb-3">
-                      <div class="col-12 col-md-6">
-                        <label class="drv-dropzone drv-dropzone-sm w-100 h-100 text-center">
-                          <input type="file" accept="image/*,.png,.jpg,.jpeg,.webp,.heic,.bmp,.PNG,.JPG,.JPEG" class="d-none" onchange="window.seleccionarFotoCedulaSppatGrupal('anversos', this.files?.[0]); this.value='';">
-                          <div class="fw-bold small">Foto con ANVERSOS juntos</div>
-                          <small class="text-muted">Detecta hasta 3 cédulas en la misma foto</small>
-                        </label>
-                      </div>
-                      <div class="col-12 col-md-6">
-                        <label class="drv-dropzone drv-dropzone-sm w-100 h-100 text-center">
-                          <input type="file" accept="image/*,.png,.jpg,.jpeg,.webp,.heic,.bmp,.PNG,.JPG,.JPEG" class="d-none" onchange="window.seleccionarFotoCedulaSppatGrupal('reversos', this.files?.[0]); this.value='';">
-                          <div class="fw-bold small">Foto con REVERSOS juntos</div>
-                          <small class="text-muted">Empareja cada anverso con su reverso</small>
-                        </label>
-                      </div>
+                  <!-- Flujo único automático (detecta si hay 1, 2 o 3 cédulas en la foto) -->
+                  <div class="row g-2 mb-3">
+                    <div class="col-12 col-md-6">
+                      <label class="drv-dropzone drv-dropzone-sm w-100 h-100 text-center">
+                        <input type="file" accept="image/*,.png,.jpg,.jpeg,.webp,.heic,.bmp,.PNG,.JPG,.JPEG" class="d-none" onchange="window.seleccionarFotoCedulaSppatAuto('anversos', this.files?.[0], false); this.value='';">
+                        <div class="fw-bold small">1. Subir ANVERSO(S)</div>
+                        <small class="text-muted">1 cédula o 2–3 juntas — detecta cuántas hay automáticamente</small>
+                      </label>
                     </div>
-                    <div class="d-flex justify-content-end mb-2">
-                      <button type="button" class="drv-btn-subtle py-1 px-3" style="font-size:0.76rem;" onclick="window.invertirOrdenReversosSppat()">Invertir orden de reversos</button>
+                    <div class="col-12 col-md-6">
+                      <label class="drv-dropzone drv-dropzone-sm w-100 h-100 text-center">
+                        <input type="file" accept="image/*,.png,.jpg,.jpeg,.webp,.heic,.bmp,.PNG,.JPG,.JPEG" class="d-none" onchange="window.seleccionarFotoCedulaSppatAuto('reversos', this.files?.[0], false); this.value='';">
+                        <div class="fw-bold small">2. Subir REVERSO(S)</div>
+                        <small class="text-muted">1 cédula o 2–3 juntas — empareja automáticamente</small>
+                      </label>
                     </div>
-                    <div id="sppatCedulasGrupalPreview"></div>
                   </div>
+                  <div id="sppatCedGrupalToolbar" class="d-flex justify-content-end mb-2" style="display: none;">
+                    <button type="button" class="drv-btn-subtle py-1 px-3" style="font-size:0.76rem;" onclick="window.invertirOrdenReversosSppat()">⇄ Invertir orden de reversos</button>
+                  </div>
+                  <div id="sppatCedulasGrupalPreview"></div>
                 </div>
               </div>
             </div>
@@ -3829,12 +3809,12 @@
         </div>
         <div class="flex-grow-1">
           <h5 class="fw-bold mb-0 drv-title" id="drvPaso3Titulo">Paso 3 · Fotos de Cédulas</h5>
-          <small class="text-muted">Recorte y mejora 100% real en tu dispositivo (sin IA generativa). Rostros, firmas y números intactos.</small>
+          <small class="text-muted">Sube 1 cédula o 2–3 juntas en una sola foto: la app detecta cuántas hay y las recorta automáticamente (sin IA generativa).</small>
         </div>
-        <div class="drv-segmented" id="drvCedModoSwitch" role="group" style="display: none;">
-          <button type="button" id="btnDrvModoIndiv" class="drv-seg-btn active" onclick="window.cambiarModoSubidaCedulas('individual')">1 por 1</button>
-          <button type="button" id="btnDrvModoGrupal" class="drv-seg-btn" onclick="window.cambiarModoSubidaCedulas('grupal')">Grupal (2–3 juntas)</button>
-        </div>
+        <label for="drv_etiquetas_cedulas" class="d-inline-flex align-items-center gap-2 mb-0 px-1 small fw-semibold" style="cursor: pointer;">
+          <input class="drv-mini-check" type="checkbox" id="drv_etiquetas_cedulas">
+          <span>Mostrar etiquetas en A4</span>
+        </label>
       </div>
 
       <!-- Banner destacado QR Derivación -->
@@ -3854,49 +3834,28 @@
         </button>
       </div>
 
-      <!-- MODO INDIVIDUAL -->
-      <div id="drvPanelCedulasIndiv">
-        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3 p-2 rounded-3" style="background: var(--apple-subcard-bg); border: 1px solid var(--apple-border);">
-          <div class="d-flex flex-wrap align-items-center gap-2">
-            <span class="drv-field-lbl mb-0 px-1">Personas en la hoja A4</span>
-            <div class="drv-segmented" role="group" aria-label="Personas en la hoja A4">
-              <button type="button" id="btnDrvFilas1" class="drv-seg-btn active" onclick="window.setFilasCedulasCount(1)">Adulto (1)</button>
-              <button type="button" id="btnDrvFilas2" class="drv-seg-btn" onclick="window.setFilasCedulasCount(2)">Hijo + Afiliado (2)</button>
-              <button type="button" id="btnDrvFilas3" class="drv-seg-btn" onclick="window.setFilasCedulasCount(3)">Padres + Hijo (3)</button>
-            </div>
+      <!-- FLUJO ÚNICO AUTOMÁTICO (detecta 1, 2 o 3 cédulas en la misma foto o agrega fotos separadas) -->
+      <div class="drv-subcard mb-3">
+        <div class="row g-2 mb-3">
+          <div class="col-12 col-md-6">
+            <label class="drv-dropzone drv-dropzone-sm w-100 h-100 text-center">
+              <input type="file" accept="image/*,.png,.jpg,.jpeg,.webp,.heic,.bmp,.PNG,.JPG,.JPEG" class="d-none" onchange="window.seleccionarFotoCedulaGrupal('anversos', this.files?.[0], false); this.value='';">
+              <div class="fw-bold" style="font-size: 0.92rem;">1. Subir ANVERSO(S)</div>
+              <small class="text-muted">1 cédula o 2–3 juntas — detecta cuántas hay automáticamente</small>
+            </label>
           </div>
-          <label for="drv_etiquetas_cedulas" class="d-inline-flex align-items-center gap-2 mb-0 px-1 small fw-semibold" style="cursor: pointer;">
-            <input class="drv-mini-check" type="checkbox" id="drv_etiquetas_cedulas">
-            <span>Mostrar etiquetas en hoja A4</span>
-          </label>
+          <div class="col-12 col-md-6">
+            <label class="drv-dropzone drv-dropzone-sm w-100 h-100 text-center">
+              <input type="file" accept="image/*,.png,.jpg,.jpeg,.webp,.heic,.bmp,.PNG,.JPG,.JPEG" class="d-none" onchange="window.seleccionarFotoCedulaGrupal('reversos', this.files?.[0], false); this.value='';">
+              <div class="fw-bold" style="font-size: 0.92rem;">2. Subir REVERSO(S)</div>
+              <small class="text-muted">1 cédula o 2–3 juntas — empareja automáticamente</small>
+            </label>
+          </div>
         </div>
-        <div id="drvCedulasIndivGrid"></div>
-      </div>
-
-      <!-- MODO GRUPAL -->
-      <div id="drvPanelCedulasGrupal" style="display: none;">
-        <div class="drv-subcard mb-3">
-          <div class="row g-2 mb-3">
-            <div class="col-12 col-md-6">
-              <label class="drv-dropzone drv-dropzone-sm w-100">
-                <input type="file" accept="image/*,.png,.jpg,.jpeg,.webp,.heic,.bmp,.PNG,.JPG,.JPEG" class="d-none" onchange="window.seleccionarFotoCedulaGrupal('anversos', this.files?.[0]); this.value='';">
-                <div class="fw-semibold" style="font-size: 0.88rem;">1. Foto de ANVERSOS (2–3 cédulas)</div>
-                <small class="text-muted">Detecta y separa cada frente automáticamente</small>
-              </label>
-            </div>
-            <div class="col-12 col-md-6">
-              <label class="drv-dropzone drv-dropzone-sm w-100">
-                <input type="file" accept="image/*,.png,.jpg,.jpeg,.webp,.heic,.bmp,.PNG,.JPG,.JPEG" class="d-none" onchange="window.seleccionarFotoCedulaGrupal('reversos', this.files?.[0]); this.value='';">
-                <div class="fw-semibold" style="font-size: 0.88rem;">2. Foto de REVERSOS (2–3 cédulas)</div>
-                <small class="text-muted">Detecta y empareja cada reverso automáticamente</small>
-              </label>
-            </div>
-          </div>
-          <div class="d-flex justify-content-end mb-2">
-            <button type="button" class="drv-btn-subtle py-1 px-3" onclick="window.invertirOrdenReversosGrupales()">⇄ Invertir orden de reversos</button>
-          </div>
-          <div id="drvCedulasGrupalPreview"></div>
+        <div id="drvCedGrupalToolbar" class="d-flex justify-content-end mb-2" style="display: none;">
+          <button type="button" class="drv-btn-subtle py-1 px-3" onclick="window.invertirOrdenReversosGrupales()">⇄ Invertir orden de reversos</button>
         </div>
+        <div id="drvCedulasGrupalPreview"></div>
       </div>
 
       <!-- BLOQUE SSC (SEGURO SOCIAL CAMPESINO — oculto si no es SSC) -->
