@@ -763,3 +763,46 @@ await test('buscarMejorMedicoAs400: orden invertido, nombre/cédula truncados y 
   const r3 = buscarMejorMedicoAs400(lista, { medicoNombre: 'GUERRERO PIN CARLOS ENRIQU', medicoCedula: '13072318' });
   assert.equal(r3.matchValido?.cedula, '1307231801');
 });
+
+await test('Motor híbrido pro: visionEngine (lazy + caché), separador de tarjetas pegadas y contratos editor', () => {
+  const ve = fs.readFileSync('js/visionEngine.js', 'utf8');
+  const scanner = fs.readFileSync('js/derivacionScanner.js', 'utf8');
+  const html = fs.readFileSync('index.html', 'utf8');
+  const sw = fs.readFileSync('sw.js', 'utf8');
+
+  // Carga diferida + Cache API + NO precache pesado en sw.js
+  assert.ok(ve.includes('fichas-epi-cv-models-v1') && ve.includes('asegurarOpenCV') && ve.includes('asegurarDocAligner'));
+  const veCodeOnly = ve.replace(/\/\/.*$/gm, '');
+  assert.ok(!veCodeOnly.includes('cv.then('), 'Nunca llamar cv.then() por bug Emscripten Module.then');
+  assert.ok(ve.includes('lcnet100_h_e_bifpn_256_fp32.onnx') && ve.includes('opencv.js'));
+  assert.ok(sw.includes('./js/visionEngine.js'));
+  assert.ok(!sw.includes('opencv.js') && !sw.includes('lcnet100'), 'OpenCV y ONNX NO deben bloquear el precache inicial');
+
+  // OpenCV multi-pasada + liberación WASM + DocAligner + valley split
+  assert.ok(scanner.includes('adaptiveThreshold') && scanner.includes('CLAHE') && scanner.includes('dividirSiSonDosTarjetas'));
+  assert.ok(scanner.includes('mats[i]?.delete?.()') && scanner.includes('detectarConDocAligner'));
+
+  // Editor con badge de motor y botones de redetección
+  assert.ok(html.includes('id="drvEditorMotorBadge"') && html.includes("redetectarConMotorEditor('opencv')") && html.includes("redetectarConMotorEditor('ia')"));
+
+  // Prueba real del separador de tarjetas pegadas (2 carnets lado a lado simulados)
+  const w = 240; const h = 180;
+  const rgba = new Uint8ClampedArray(w * h * 4);
+  for (let i = 0; i < w * h * 4; i += 4) { rgba[i] = 245; rgba[i + 1] = 245; rgba[i + 2] = 245; rgba[i + 3] = 255; }
+  const drawCard = (x0, y0, x1, y1) => {
+    for (let y = y0; y <= y1; y++) {
+      for (let x = x0; x <= x1; x++) {
+        const i = (y * w + x) * 4;
+        const borde = (x <= x0 + 2 || x >= x1 - 2 || y <= y0 + 2 || y >= y1 - 2);
+        const texto = (y > y0 + 20 && y < y1 - 20 && x > x0 + 14 && x < x1 - 14 && (y % 8 < 2));
+        const v = borde ? 120 : (texto ? 90 : 225);
+        rgba[i] = v; rgba[i + 1] = v; rgba[i + 2] = v;
+      }
+    }
+  };
+  // Separación muy estrecha (4 px) que fusiona ambos carnets en una sola máscara
+  drawCard(20, 20, 114, 155);
+  drawCard(118, 20, 212, 155);
+  const splitRes = detectarTarjetasDesdeRGBA(rgba, w, h, { modo: 'grupal', maxTarjetas: 3, tipo: 'carnet' });
+  assert.equal(splitRes.length, 2, `Esperaba 2 carnets separados, obtuvo ${splitRes.length}`);
+});

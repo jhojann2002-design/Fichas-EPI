@@ -4411,7 +4411,10 @@
   <div class="modal-dialog modal-lg modal-dialog-centered modal-fullscreen-sm-down">
     <div class="modal-content border-0 shadow-lg" style="background: var(--apple-card); color: var(--apple-text); border-radius: 18px;">
       <div class="modal-header border-bottom" style="border-color: var(--apple-border) !important;">
-        <h6 class="modal-title fw-bold" id="drvEditorTitulo">Ajustar Recorte</h6>
+        <div class="d-flex flex-wrap align-items-center gap-2">
+          <h6 class="modal-title fw-bold mb-0" id="drvEditorTitulo">Ajustar Recorte</h6>
+          <span id="drvEditorMotorBadge" class="badge rounded-pill" style="background: rgba(8, 145, 178, 0.16); color: #0891b2; border: 1px solid rgba(8, 145, 178, 0.35); font-size: 0.7rem;">Auto</span>
+        </div>
         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
       </div>
       <div class="modal-body p-3">
@@ -4442,6 +4445,10 @@
               <input type="checkbox" class="drv-mini-check" id="drvEditorIman" checked>
               <span>Imán a bordes</span>
             </label>
+            <div class="btn-group btn-group-sm" role="group" aria-label="Reintentar detección">
+              <button type="button" class="btn btn-outline-info" onclick="window.redetectarConMotorEditor('opencv')" title="Reintentar con OpenCV.js multi-pasada">↻ OpenCV</button>
+              <button type="button" class="btn btn-outline-info" id="btnDrvRedetectarIA" onclick="window.redetectarConMotorEditor('ia')" title="Reintentar con DocAligner IA local">↻ IA</button>
+            </div>
           </div>
           <div class="btn-group btn-group-sm" role="group">
             <button type="button" id="btnDrvFiltro_color" class="btn btn-outline-primary active" onclick="window.setFiltroEditor('color')">Color mejorado</button>

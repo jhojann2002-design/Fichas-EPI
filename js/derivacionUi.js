@@ -27,8 +27,11 @@ import {
   ordenarEsquinas,
   detectarTarjetasEnCanvas,
   ajustarEsquinaABorde,
-  recortarYProcesarTarjeta
+  recortarYProcesarTarjeta,
+  obtenerUltimoMotorDeteccion,
+  etiquetaMotorDeteccion
 } from './derivacionScanner.js';
+import { precalentarMotoresVision } from './visionEngine.js';
 import { compilarPdfDerivacion } from './derivacionPdf.js';
 import { asegurarPdfLib, recopilarDatosEpicrisis, generarEpicrisisPdfDoc } from './epicrisis.js';
 import { mostrarLoader, ocultarLoader, abrirVisorPdf, debeUsarVisorPdf } from './ui.js';
@@ -404,7 +407,10 @@ export function irAPasoDerivacion(paso) {
         : String(i);
     }
   }
-  if (n === 3) renderizarSlotsPaso3();
+  if (n === 3) {
+    precalentarMotoresVision();
+    renderizarSlotsPaso3();
+  }
   if (n === 4) {
     renderizarResumenAdjuntosPaso4();
     actualizarVistaPreviaCorreo();
@@ -1283,6 +1289,10 @@ export function abrirEditorRecorte({ destino, canvas, tarjetas, titulo, indiceIn
 
   const tituloEl = document.getElementById('drvEditorTitulo');
   if (tituloEl) tituloEl.textContent = titulo || 'Ajustar Recorte';
+  const motorBadge = document.getElementById('drvEditorMotorBadge');
+  if (motorBadge) motorBadge.textContent = etiquetaMotorDeteccion(obtenerUltimoMotorDeteccion());
+  const btnIA = document.getElementById('btnDrvRedetectarIA');
+  if (btnIA) btnIA.style.display = destino.tipo === 'grupal' ? 'none' : 'inline-block';
   const grpControls = document.getElementById('drvEditorGrupalControls');
   if (grpControls) grpControls.style.display = destino.tipo === 'grupal' ? 'flex' : 'none';
   renderizarChipsTarjetasEditor();
@@ -1331,6 +1341,39 @@ function renderizarChipsTarjetasEditor() {
     return `<button type="button" class="btn btn-sm rounded-pill px-3 fw-bold ${activo ? 'text-white' : ''}" style="${activo ? `background:${col.pill};border-color:${col.pill};box-shadow:0 0 0 3px ${col.fill};` : `color:${col.pill};border-color:${col.stroke};background:var(--apple-card);`}" onclick="window.seleccionarTarjetaEditor(${i})">Cédula ${i + 1}</button>`;
   }).join('');
   actualizarBotonAplicarEditor();
+}
+
+export async function redetectarConMotorEditor(motor = 'opencv') {
+  if (!_editor.canvas || !_editor.destino) return;
+  const esGrupal = _editor.destino.tipo === 'grupal';
+  const tipo = _editor.destino.tipo === 'ssc' ? 'carnet' : (_editor.destino.tipo === 'adjunto' ? 'libre' : 'cedula');
+  mostrarLoader(motor === 'ia' ? 'Detectando con IA...' : 'Detectando con OpenCV...', 'Analizando bordes en tu navegador.');
+  try {
+    const nuevas = await detectarTarjetasEnCanvas(_editor.canvas, {
+      modo: esGrupal ? 'grupal' : 'individual',
+      maxTarjetas: esGrupal ? 3 : 1,
+      tipo,
+      motorForzado: motor,
+      onStatus: (msg) => {
+        const sub = document.querySelector('#loader .loader-subtext, #loadingOverlay small');
+        if (sub) sub.textContent = msg;
+      }
+    });
+    if (Array.isArray(nuevas) && nuevas.length > 0) {
+      _editor.tarjetas = nuevas.map(ordenarEsquinas);
+      _editor.indiceActivo = 0;
+      const motorBadge = document.getElementById('drvEditorMotorBadge');
+      if (motorBadge) motorBadge.textContent = etiquetaMotorDeteccion(obtenerUltimoMotorDeteccion());
+      renderizarChipsTarjetasEditor();
+      dibujarEditorCanvas();
+      toast('success', `Detectado con ${etiquetaMotorDeteccion(obtenerUltimoMotorDeteccion())}`, `${nuevas.length} recuadro(s)`);
+    }
+  } catch (err) {
+    console.error('[redetectar]', err);
+    toast('error', 'No se pudo redetectar', err?.message || '');
+  } finally {
+    ocultarLoader();
+  }
 }
 
 export function seleccionarTarjetaEditor(idx) {
@@ -2809,6 +2852,7 @@ export async function inicializarCedulasSppat() {
       }
     } catch (_) {}
     enlazarEventosCanvasEditor();
+    precalentarMotoresVision();
     renderizarSlotsCedulasSppat();
   })().finally(() => { _sppatCedInitPromise = null; });
   return _sppatCedInitPromise;
@@ -3358,6 +3402,7 @@ if (typeof window !== 'undefined') {
   window.moverGrupalReverso = moverGrupalReverso;
   window.invertirOrdenReversosGrupales = invertirOrdenReversosGrupales;
   window.seleccionarTarjetaEditor = seleccionarTarjetaEditor;
+  window.redetectarConMotorEditor = redetectarConMotorEditor;
   window.agregarTarjetaEditor = agregarTarjetaEditor;
   window.eliminarTarjetaActivaEditor = eliminarTarjetaActivaEditor;
   window.rotarEditorCanvas = rotarEditorCanvas;

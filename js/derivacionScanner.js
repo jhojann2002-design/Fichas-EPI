@@ -1,5 +1,14 @@
-// js/derivacionScanner.js - Lectura PDF.js (lazy, ordenada Y/X) y escáner real de fotos en Canvas 2D puro
-// 100% client-side, CERO OpenCV WASM pesado (sin congelamientos ni crashes en PC/móvil), CERO IA generativa.
+// js/derivacionScanner.js - Lectura PDF.js (lazy, ordenada Y/X) y motor híbrido pro de escaneo:
+// DocAligner IA ONNX (individuales difíciles) + OpenCV.js multi-pasada (grupales 2–6 cédulas + SSC) + fallback JS puro offline.
+import {
+  asegurarOpenCV,
+  asegurarDocAligner,
+  setUltimoMotorDeteccion,
+  obtenerUltimoMotorDeteccion,
+  etiquetaMotorDeteccion
+} from './visionEngine.js';
+
+export { obtenerUltimoMotorDeteccion, etiquetaMotorDeteccion };
 
 const PDFJS_VERSION = '3.11.174';
 const PDFJS_SCRIPT_URL = `https://cdnjs.cloudflare.com/ajax/libs/pdf.js/${PDFJS_VERSION}/pdf.min.js`;
@@ -681,9 +690,139 @@ function maskInteriorDesdeBordes(grad, w, h, thrGrad) {
 }
 
 /**
+ * Detecta si un candidato rectangular agrupa en realidad 2 tarjetas pegadas (lado a lado o apiladas)
+ * buscando un valle claro de gradiente/tinta en la banda central [36%..64%] (fondo entre bordes).
+ * Si encuentra un valle fuerte y ambas mitades tienen proporción de tarjeta/carnet válida, lo divide en 2.
+ */
+function dividirSiSonDosTarjetas(cand, grad, w, h, tipo = 'cedula') {
+  const b = cand.bbox;
+  const x0 = Math.max(0, Math.floor(b.minX));
+  const y0 = Math.max(0, Math.floor(b.minY));
+  const x1 = Math.min(w - 1, Math.ceil(b.maxX));
+  const y1 = Math.min(h - 1, Math.ceil(b.maxY));
+  const bw = x1 - x0 + 1;
+  const bh = y1 - y0 + 1;
+  if (bw < 36 || bh < 36) return [cand];
+
+  const totalArea = w * h;
+  const probarEje = (eje) => {
+    const largo = eje === 'vertical' ? bw : bh;
+    const perp = eje === 'vertical' ? bh : bw;
+    // Evitar partir una sola tarjeta muy alargada
+    const mitadAr = Math.max((largo * 0.48) / perp, perp / (largo * 0.48));
+    if (mitadAr > 2.35) return null;
+
+    const prof = new Float32Array(largo);
+    const padPerp = Math.floor(perp * 0.08);
+    const pStart = padPerp;
+    const pEnd = perp - padPerp;
+    const pCnt = Math.max(1, pEnd - pStart);
+    for (let i = 0; i < largo; i++) {
+      let s = 0;
+      if (eje === 'vertical') {
+        const x = x0 + i;
+        for (let py = pStart; py < pEnd; py++) s += grad[(y0 + py) * w + x];
+      } else {
+        const y = y0 + i;
+        const row = y * w;
+        for (let px = pStart; px < pEnd; px++) s += grad[row + x0 + px];
+      }
+      prof[i] = s / pCnt;
+    }
+
+    // Buscar el mínimo suavizado dentro de [36%..64%]
+    const sMin = Math.floor(largo * 0.36);
+    const sMax = Math.ceil(largo * 0.64);
+    let bestPos = -1;
+    let bestVal = Infinity;
+    for (let i = sMin; i <= sMax; i++) {
+      const v = (prof[Math.max(0, i - 1)] + prof[i] + prof[Math.min(largo - 1, i + 1)]) / 3;
+      if (v < bestVal) { bestVal = v; bestPos = i; }
+    }
+    if (bestPos < 0) return null;
+
+    // Medir energía promedio de ambas mitades (sin márgenes extremos)
+    let sumL = 0; let cntL = 0;
+    for (let i = Math.floor(largo * 0.08); i < bestPos - 3; i++) { sumL += prof[i]; cntL++; }
+    let sumR = 0; let cntR = 0;
+    for (let i = bestPos + 4; i < Math.ceil(largo * 0.92); i++) { sumR += prof[i]; cntR++; }
+    const avgL = cntL > 0 ? sumL / cntL : 0;
+    const avgR = cntR > 0 ? sumR / cntR : 0;
+    const avgRef = Math.min(avgL, avgR);
+    if (avgRef < 6) return null;
+
+    // Valle significativo: energía en el centro <= 45% de la mitad más suave
+    const valleyRatio = bestVal / avgRef;
+    if (valleyRatio > 0.45) return null;
+
+    // Ajustar ligeramente los bordes internos evitando incluir el espacio vacío
+    const splitA = Math.max(bestPos - 2, Math.floor(largo * 0.30));
+    const splitB = Math.min(bestPos + 2, Math.ceil(largo * 0.70));
+    const mkSub = (a0, a1) => {
+      const subBox = eje === 'vertical'
+        ? { minX: x0 + a0, minY: y0, maxX: x0 + a1, maxY: y1 }
+        : { minX: x0, minY: y0 + a0, maxX: x1, maxY: y0 + a1 };
+      const sw = subBox.maxX - subBox.minX + 1;
+      const sh = subBox.maxY - subBox.minY + 1;
+      const area = sw * sh;
+      if (area < totalArea * 0.018) return null;
+      const q = [
+        { x: subBox.minX, y: subBox.minY },
+        { x: subBox.maxX, y: subBox.minY },
+        { x: subBox.maxX, y: subBox.maxY },
+        { x: subBox.minX, y: subBox.maxY }
+      ];
+      return {
+        area,
+        score: puntuarCuadrilatero(q, area * 0.92, totalArea, tipo) * 1.15,
+        bbox: subBox,
+        cx: (subBox.minX + subBox.maxX) * 0.5,
+        cy: (subBox.minY + subBox.maxY) * 0.5,
+        corners: q
+      };
+    };
+
+    const c1 = mkSub(0, splitA);
+    const c2 = mkSub(splitB, largo - 1);
+    if (!c1 || !c2 || c1.score <= 0 || c2.score <= 0) return null;
+    return { valleyRatio, parts: [c1, c2] };
+  };
+
+  // En SSC/carnets o tarjetas juntas casi cuadradas, probar ambos ejes y elegir el corte más limpio
+  const vSplit = probarEje('vertical');
+  const hSplit = probarEje('horizontal');
+  if (vSplit && hSplit) return vSplit.valleyRatio <= hSplit.valleyRatio ? vSplit.parts : hSplit.parts;
+  if (vSplit) return vSplit.parts;
+  if (hSplit) return hSplit.parts;
+  return [cand];
+}
+
+function refinarCandidatosConSplit(todos, grad, w, h, modo, tipo) {
+  if (modo !== 'grupal') return todos;
+  const expanded = [];
+  for (const c of todos) {
+    const ar = Math.max(
+      (c.bbox.maxX - c.bbox.minX) / Math.max(1, c.bbox.maxY - c.bbox.minY),
+      (c.bbox.maxY - c.bbox.minY) / Math.max(1, c.bbox.maxX - c.bbox.minX)
+    );
+    // Solo intentar dividir candidatos anchos/altos/cuadrados sospechosos de ser 2 tarjetas juntas
+    if (ar < 1.52 || ar > 2.4 || tipo === 'carnet') {
+      const partes = dividirSiSonDosTarjetas(c, grad, w, h, tipo);
+      if (partes.length === 2) {
+        expanded.push(...partes);
+        continue;
+      }
+    }
+    expanded.push(c);
+  }
+  return expanded;
+}
+
+/**
  * Núcleo puro de detección de tarjetas a partir de un buffer RGBA (compatible con Node.js y navegador).
- * Combina: (A) distancia cromática robusta al perímetro + cierre morfológico y
- *          (B) interior cerrado por gradiente Sobel (para tarjetas claras sobre mesa clara).
+ * Combina: (A) distancia cromática robusta al perímetro + cierre morfológico,
+ *          (B) interior cerrado por gradiente Sobel y
+ *          (C) separador de tarjetas fusionadas por valle de proyección en modo grupal.
  */
 export function detectarTarjetasDesdeRGBA(rgba, w, h, { modo = 'individual', maxTarjetas = 3, tipo = 'cedula' } = {}) {
   const n = w * h;
@@ -730,7 +869,7 @@ export function detectarTarjetasDesdeRGBA(rgba, w, h, { modo = 'individual', max
   for (let p = 0; p < n; p++) {
     if (dists[p] > thrColor) maskColorRaw[p] = 1;
   }
-  const maskColor = morphClose(maskColorRaw, w, h, 2);
+  const maskColor = morphClose(maskColorRaw, w, h, modo === 'grupal' ? 1 : 2);
 
   // 4. Máscara B: interior delimitado por bordes Sobel (umbral adaptativo por percentil de gradiente)
   const histG = new Uint32Array(256);
@@ -743,11 +882,11 @@ export function detectarTarjetasDesdeRGBA(rgba, w, h, { modo = 'individual', max
   }
   const maskEdges = maskInteriorDesdeBordes(grad, w, h, thrGrad);
 
-  const minAreaFrac = modo === 'grupal' ? 0.025 : 0.09;
-  const maxAreaFrac = modo === 'grupal' ? 0.60 : 0.92;
+  const minAreaFrac = modo === 'grupal' ? 0.022 : 0.09;
+  const maxAreaFrac = modo === 'grupal' ? 0.65 : 0.92;
   const candColor = extraerCandidatosDeMascara(maskColor, w, h, { modo, tipo, minAreaFrac, maxAreaFrac });
   const candEdges = extraerCandidatosDeMascara(maskEdges, w, h, { modo, tipo, minAreaFrac, maxAreaFrac });
-  const todos = candColor.concat(candEdges);
+  const todos = refinarCandidatosConSplit(candColor.concat(candEdges), grad, w, h, modo, tipo);
 
   if (todos.length === 0) {
     return modo === 'grupal' ? defaultTarjetasGrupales(w, h, 2) : [esquinasPorDefecto(w, h)];
@@ -758,7 +897,7 @@ export function detectarTarjetasDesdeRGBA(rgba, w, h, { modo = 'individual', max
   const limite = modo === 'grupal' ? maxTarjetas : 1;
   const elegidas = [];
   for (const c of todos) {
-    const solapa = elegidas.some(e => iouBbox(e.bbox, c.bbox) > 0.25);
+    const solapa = elegidas.some(e => iouBbox(e.bbox, c.bbox) > 0.22);
     if (!solapa) {
       elegidas.push(c);
       if (elegidas.length >= limite) break;
@@ -773,11 +912,334 @@ export function detectarTarjetasDesdeRGBA(rgba, w, h, { modo = 'individual', max
   return elegidas.map(e => e.corners.map(p => ({ x: Math.max(0, Math.min(w - 1, p.x)), y: Math.max(0, Math.min(h - 1, p.y)) })));
 }
 
+// ---------- Motor 1: OpenCV.js 4.x multi-pasada (lazy-loaded, excelente para grupales 2–6 cédulas) ----------
+
+function extraerQuadsDesdeCvMask(cv, binMat, w, h, { minArea, maxArea, tipo }) {
+  const contours = new cv.MatVector();
+  const hierarchy = new cv.Mat();
+  const out = [];
+  try {
+    cv.findContours(binMat, contours, hierarchy, cv.RETR_LIST, cv.CHAIN_APPROX_SIMPLE);
+    const totalArea = w * h;
+    for (let i = 0; i < contours.size(); i++) {
+      const cnt = contours.get(i);
+      try {
+        const area = cv.contourArea(cnt);
+        if (area < minArea || area > maxArea) continue;
+        const hull = new cv.Mat();
+        try {
+          cv.convexHull(cnt, hull, false, true);
+          const hullArea = Math.max(1, cv.contourArea(hull));
+          if (area / hullArea < 0.62) continue;
+
+          const peri = cv.arcLength(hull, true);
+          let quad = null;
+          for (const epsF of [0.02, 0.032, 0.045, 0.06]) {
+            const approx = new cv.Mat();
+            try {
+              cv.approxPolyDP(hull, approx, epsF * peri, true);
+              if (approx.rows === 4 && cv.isContourConvex(approx)) {
+                const d = approx.data32S;
+                const pts = [
+                  { x: d[0], y: d[1] },
+                  { x: d[2], y: d[3] },
+                  { x: d[4], y: d[5] },
+                  { x: d[6], y: d[7] }
+                ];
+                const qa = areaPoligono(pts);
+                if (qa >= hullArea * 0.78 && qa <= hullArea * 1.18) {
+                  quad = pts;
+                  break;
+                }
+              }
+            } finally {
+              approx.delete();
+            }
+          }
+          if (!quad) {
+            const rr = cv.minAreaRect(hull);
+            const rPts = cv.RotatedRect.points(rr);
+            quad = rPts.map(p => ({ x: p.x, y: p.y }));
+          }
+          const score = puntuarCuadrilatero(quad, area, totalArea, tipo);
+          if (score <= 0) continue;
+          const ord = ordenarEsquinas(quad);
+          const box = bboxQuad(ord);
+          out.push({
+            area,
+            score,
+            bbox: box,
+            cx: ord.reduce((a, p) => a + p.x, 0) / 4,
+            cy: ord.reduce((a, p) => a + p.y, 0) / 4,
+            corners: ord
+          });
+        } finally {
+          hull.delete();
+        }
+      } finally {
+        cnt.delete();
+      }
+    }
+  } finally {
+    contours.delete();
+    hierarchy.delete();
+  }
+  return out;
+}
+
+async function detectarConOpenCV(canvas, { modo = 'individual', maxTarjetas = 3, tipo = 'cedula', onStatus = null } = {}) {
+  const { cv } = await asegurarOpenCV(onStatus);
+  const maxWork = 560;
+  const scale = Math.min(1, maxWork / Math.max(canvas.width, canvas.height, 1));
+  const w = Math.max(24, Math.round(canvas.width * scale));
+  const h = Math.max(24, Math.round(canvas.height * scale));
+  const inv = 1 / scale;
+
+  const work = document.createElement('canvas');
+  work.width = w;
+  work.height = h;
+  const ctx = work.getContext('2d', { willReadFrequently: true });
+  ctx.drawImage(canvas, 0, 0, w, h);
+  const imgData = ctx.getImageData(0, 0, w, h);
+
+  // Calcular mapa de gradiente para el separador de tarjetas pegadas
+  const grayArr = new Uint8Array(w * h);
+  for (let p = 0, i = 0; p < w * h; p++, i += 4) {
+    grayArr[p] = Math.round(0.299 * imgData.data[i] + 0.587 * imgData.data[i + 1] + 0.114 * imgData.data[i + 2]);
+  }
+  const gradMap = sobelMagnitude(blurGray3x3(grayArr, w, h), w, h);
+
+  const mats = [];
+  const track = (m) => { mats.push(m); return m; };
+  try {
+    const src = track(cv.matFromImageData(imgData));
+    const gray = track(new cv.Mat());
+    const eq = track(new cv.Mat());
+    const blur = track(new cv.Mat());
+    cv.cvtColor(src, gray, cv.COLOR_RGBA2GRAY);
+
+    // CLAHE mejora contraste local en fotos hospitalarias con sombras/sábanas blancas
+    const claheFn = typeof cv.createCLAHE === 'function' ? () => cv.createCLAHE(2.2, new cv.Size(8, 8)) : () => new cv.CLAHE(2.2, new cv.Size(8, 8));
+    try {
+      const clahe = track(claheFn());
+      clahe.apply(gray, eq);
+    } catch (_) {
+      gray.copyTo(eq);
+    }
+    cv.GaussianBlur(eq, blur, new cv.Size(5, 5), 0);
+
+    const k3 = track(cv.getStructuringElement(cv.MORPH_RECT, new cv.Size(3, 3)));
+    const k5 = track(cv.getStructuringElement(cv.MORPH_RECT, new cv.Size(5, 5)));
+    const minArea = w * h * (modo === 'grupal' ? 0.022 : 0.08);
+    const maxArea = w * h * (modo === 'grupal' ? 0.65 : 0.94);
+    const optsQ = { minArea, maxArea, tipo };
+
+    const todos = [];
+
+    // Pasada 1: Canny fino + cierre mínimo (mantiene separadas tarjetas muy cercanas)
+    const e1 = track(new cv.Mat());
+    const c1 = track(new cv.Mat());
+    cv.Canny(blur, e1, 35, 110);
+    cv.morphologyEx(e1, c1, cv.MORPH_CLOSE, k3);
+    todos.push(...extraerQuadsDesdeCvMask(cv, c1, w, h, optsQ));
+
+    // Pasada 2: Canny fuerte + cierre medio (supera brillos y reflejos del plástico)
+    const e2 = track(new cv.Mat());
+    const c2 = track(new cv.Mat());
+    cv.Canny(blur, e2, 58, 165);
+    cv.morphologyEx(e2, c2, cv.MORPH_CLOSE, k5);
+    todos.push(...extraerQuadsDesdeCvMask(cv, c2, w, h, optsQ));
+
+    // Pasada 3: Umbral adaptativo Gaussiano (ideal para tarjetas claras sobre sábana blanca / sombras)
+    const adapt = track(new cv.Mat());
+    const aClose = track(new cv.Mat());
+    cv.adaptiveThreshold(blur, adapt, 255, cv.ADAPTIVE_THRESH_GAUSSIAN_C, cv.THRESH_BINARY_INV, 31, 9);
+    cv.morphologyEx(adapt, aClose, cv.MORPH_CLOSE, k3);
+    todos.push(...extraerQuadsDesdeCvMask(cv, aClose, w, h, optsQ));
+
+    // Pasada 4: Saturación HSV + Otsu (destaca cédula a color sobre escritorio blanco/gris/madera)
+    const rgb = track(new cv.Mat());
+    const hsv = track(new cv.Mat());
+    const chs = track(new cv.MatVector());
+    cv.cvtColor(src, rgb, cv.COLOR_RGBA2RGB);
+    cv.cvtColor(rgb, hsv, cv.COLOR_RGB2HSV);
+    cv.split(hsv, chs);
+    const sat = track(chs.get(1));
+    const satBin = track(new cv.Mat());
+    const satClose = track(new cv.Mat());
+    cv.GaussianBlur(sat, sat, new cv.Size(5, 5), 0);
+    cv.threshold(sat, satBin, 0, 255, cv.THRESH_BINARY + cv.THRESH_OTSU);
+    cv.morphologyEx(satBin, satClose, cv.MORPH_CLOSE, k3);
+    todos.push(...extraerQuadsDesdeCvMask(cv, satClose, w, h, optsQ));
+
+    if (todos.length === 0) return null;
+
+    // Separar automáticamente si algún candidato fusionó 2 tarjetas pegadas
+    const refinados = refinarCandidatosConSplit(todos, gradMap, w, h, modo, tipo);
+    refinados.sort((a, b) => b.score - a.score);
+
+    const limite = modo === 'grupal' ? maxTarjetas : 1;
+    const elegidas = [];
+    for (const c of refinados) {
+      const solapa = elegidas.some(e => iouBbox(e.bbox, c.bbox) > 0.22);
+      if (!solapa) {
+        elegidas.push(c);
+        if (elegidas.length >= limite) break;
+      }
+    }
+    if (elegidas.length === 0) return null;
+    if (modo === 'individual' && elegidas[0].area > w * h * 0.90) return null;
+
+    elegidas.sort((a, b) => (Math.abs(a.cy - b.cy) > h * 0.12 ? a.cy - b.cy : a.cx - b.cx));
+    return elegidas.map(e => e.corners.map(p => ({
+      x: Math.max(0, Math.min(canvas.width - 1, p.x * inv)),
+      y: Math.max(0, Math.min(canvas.height - 1, p.y * inv))
+    })));
+  } finally {
+    // Liberar estrictamente toda la memoria WASM de OpenCV para evitar leaks/crashes
+    for (let i = mats.length - 1; i >= 0; i--) {
+      try { mats[i]?.delete?.(); } catch (_) {}
+    }
+  }
+}
+
+// ---------- Motor 2: DocAligner IA ONNX (lcnet100 · ~4.8 MB lazy, excelente en mano/sábana/sombras) ----------
+
+function decodificarSalidaDocAligner(tensor, origW, origH) {
+  if (!tensor || !tensor.data || !tensor.dims) return null;
+  const dims = tensor.dims;
+  const data = tensor.data;
+
+  // Caso A: Heatmap [1, 4, H, W]
+  if (dims.length === 4 && dims[1] === 4) {
+    const hmH = dims[2];
+    const hmW = dims[3];
+    const stride = hmH * hmW;
+    const pts = [];
+    for (let c = 0; c < 4; c++) {
+      const off = c * stride;
+      let maxV = -Infinity;
+      let maxI = 0;
+      for (let i = 0; i < stride; i++) {
+        const v = data[off + i];
+        if (v > maxV) { maxV = v; maxI = i; }
+      }
+      if (maxV < 0.20) return null; // Confianza insuficiente -> caer a OpenCV
+      const py = (maxI / hmW) | 0;
+      const px = maxI % hmW;
+      // Centroide sub-píxel en ventana 5x5 alrededor del pico
+      let sx = 0; let sy = 0; let sw = 0;
+      for (let y = Math.max(0, py - 2); y <= Math.min(hmH - 1, py + 2); y++) {
+        for (let x = Math.max(0, px - 2); x <= Math.min(hmW - 1, px + 2); x++) {
+          const wv = Math.max(0, data[off + y * hmW + x] - maxV * 0.3);
+          sx += x * wv;
+          sy += y * wv;
+          sw += wv;
+        }
+      }
+      const fx = sw > 0 ? sx / sw : px;
+      const fy = sw > 0 ? sy / sw : py;
+      pts.push({
+        x: Math.max(0, Math.min(origW - 1, (fx / Math.max(1, hmW - 1)) * origW)),
+        y: Math.max(0, Math.min(origH - 1, (fy / Math.max(1, hmH - 1)) * origH))
+      });
+    }
+    return ordenarEsquinas(pts);
+  }
+
+  // Caso B: Regresión directa [1, 8] o [1, 4, 2]
+  if (data.length === 8) {
+    const pts = [];
+    for (let i = 0; i < 4; i++) {
+      let x = data[i * 2];
+      let y = data[i * 2 + 1];
+      if (x <= 1.2 && y <= 1.2) { x *= origW; y *= origH; }
+      pts.push({ x: Math.max(0, Math.min(origW - 1, x)), y: Math.max(0, Math.min(origH - 1, y)) });
+    }
+    return ordenarEsquinas(pts);
+  }
+
+  return null;
+}
+
+async function detectarConDocAligner(canvas, { tipo = 'cedula', onStatus = null } = {}) {
+  const { ort, session } = await asegurarDocAligner(onStatus);
+  const size = 256;
+  const work = document.createElement('canvas');
+  work.width = size;
+  work.height = size;
+  const ctx = work.getContext('2d', { willReadFrequently: true });
+  ctx.drawImage(canvas, 0, 0, size, size);
+  const rgba = ctx.getImageData(0, 0, size, size).data;
+
+  // Normalizar CHW RGB float32 [0..1]
+  const plane = size * size;
+  const chw = new Float32Array(3 * plane);
+  for (let i = 0; i < plane; i++) {
+    const p = i * 4;
+    chw[i] = rgba[p] / 255;
+    chw[plane + i] = rgba[p + 1] / 255;
+    chw[2 * plane + i] = rgba[p + 2] / 255;
+  }
+
+  const inputName = session.inputNames?.[0] || 'img';
+  const tensor = new ort.Tensor('float32', chw, [1, 3, size, size]);
+  const results = await session.run({ [inputName]: tensor });
+  const outName = session.outputNames?.[0];
+  const outTensor = results[outName] || Object.values(results)[0];
+  const pts = decodificarSalidaDocAligner(outTensor, canvas.width, canvas.height);
+  if (!pts || pts.length !== 4) return null;
+
+  const qArea = areaPoligono(pts);
+  const totalArea = canvas.width * canvas.height;
+  if (qArea < totalArea * 0.06 || qArea > totalArea * 0.98) return null;
+  if (puntuarCuadrilatero(pts, qArea, totalArea, tipo) <= 0) return null;
+  return [pts];
+}
+
 /**
- * Detector mejorado de bordes de tarjetas en Canvas 2D puro (Sobel + color + cierre + convex hull + RDP).
- * < 45 ms en móvil, CERO OpenCV WASM pesado, 100% offline.
+ * Motor híbrido pro de detección de bordes de tarjetas:
+ *  - motorForzado: 'auto' | 'opencv' | 'ia' | 'basico'
+ *  - Modo 'individual' / 'carnet' (auto): intenta DocAligner IA ONNX -> OpenCV.js multi-pasada -> JS puro.
+ *  - Modo 'grupal' (auto): usa OpenCV.js multi-pasada + separador de tarjetas pegadas -> JS puro.
  */
-export async function detectarTarjetasEnCanvas(canvas, { modo = 'individual', maxTarjetas = 3, tipo = 'cedula' } = {}) {
+export async function detectarTarjetasEnCanvas(
+  canvas,
+  { modo = 'individual', maxTarjetas = 3, tipo = 'cedula', motorForzado = 'auto', onStatus = null } = {}
+) {
+  const esOnline = typeof navigator === 'undefined' ? false : navigator.onLine;
+  const hayCache = typeof caches !== 'undefined';
+
+  // 1. Si se pide IA o es modo individual/carnet en 'auto'
+  const intentarIA = motorForzado === 'ia' || (motorForzado === 'auto' && modo !== 'grupal' && (esOnline || hayCache));
+  if (intentarIA && modo !== 'grupal') {
+    try {
+      const iaRes = await detectarConDocAligner(canvas, { tipo, onStatus });
+      if (iaRes && iaRes.length > 0) {
+        setUltimoMotorDeteccion('docaligner');
+        return iaRes;
+      }
+    } catch (err) {
+      console.warn('[scanner] DocAligner fallback -> OpenCV:', err?.message || err);
+    }
+  }
+
+  // 2. OpenCV.js multi-pasada (motor principal para grupales y respaldo pro para individuales)
+  const intentarCv = motorForzado === 'opencv' || motorForzado === 'auto' || motorForzado === 'ia';
+  if (intentarCv && (esOnline || hayCache)) {
+    try {
+      const cvRes = await detectarConOpenCV(canvas, { modo, maxTarjetas, tipo, onStatus });
+      if (cvRes && cvRes.length > 0) {
+        setUltimoMotorDeteccion('opencv');
+        return cvRes;
+      }
+    } catch (err) {
+      console.warn('[scanner] OpenCV fallback -> JS básico:', err?.message || err);
+    }
+  }
+
+  // 3. Respaldo puro JS offline (Sobel + color + cierre + convex hull + valley split)
+  setUltimoMotorDeteccion('basico');
   try {
     const maxWork = 420;
     const scale = Math.min(1, maxWork / Math.max(canvas.width, canvas.height, 1));
