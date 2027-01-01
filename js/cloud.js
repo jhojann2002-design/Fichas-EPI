@@ -1,7 +1,7 @@
 // js/cloud.js
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.5.0/firebase-app.js";
 import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, onAuthStateChanged, signOut, updateProfile } from "https://www.gstatic.com/firebasejs/10.5.0/firebase-auth.js";
-import { getFirestore, doc, setDoc, getDoc, collection, getDocs, deleteDoc } from "https://www.gstatic.com/firebasejs/10.5.0/firebase-firestore.js";
+import { getFirestore, doc, setDoc, getDoc, collection, getDocs, deleteDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.5.0/firebase-firestore.js";
 import { getStorage, ref, uploadBytes, getDownloadURL, deleteObject } from "https://www.gstatic.com/firebasejs/10.5.0/firebase-storage.js";
 import { mostrarLoader, ocultarLoader } from "./ui.js";
 import { loadFormData, saveFormData, guardarBorradorLocal, obtenerClaveStorage } from "./storage.js";
@@ -24,6 +24,29 @@ const db = getFirestore(app);
 const storage = getStorage(app);
 
 let currentUser = null;
+let _authInicialResuelto = false;
+const _authWaiters = [];
+
+function notificarAuthResuelto() {
+  _authInicialResuelto = true;
+  while (_authWaiters.length) {
+    const fn = _authWaiters.shift();
+    try { fn(currentUser); } catch (_) {}
+  }
+  try {
+    window.dispatchEvent(new CustomEvent('cloud-auth-changed', { detail: { user: currentUser } }));
+  } catch (_) {}
+}
+
+export function esperarAuthInicialCloud(timeoutMs = 2500) {
+  if (_authInicialResuelto) return Promise.resolve(currentUser);
+  return new Promise((resolve) => {
+    let done = false;
+    const finish = (u) => { if (!done) { done = true; resolve(u); } };
+    _authWaiters.push(finish);
+    setTimeout(() => finish(currentUser), timeoutMs);
+  });
+}
 
 export function obtenerCedulaSesionActual() {
   if (!currentUser) return '';
@@ -66,6 +89,7 @@ export function initCloudAuth() {
       if(btnLoad) btnLoad.style.display = 'none';
       if(menuDivider) menuDivider.style.display = 'none';
     }
+    notificarAuthResuelto();
   });
 }
 
@@ -489,6 +513,7 @@ export async function buscarPacientePorCedulaCache(cedula) {
 
 const FIRESTORE_CHUNK_CHARS = 550000; // ~550 KB por documento (límite Firestore: 1 MB)
 const DERIV_SHARED_COLLECTION = 'derivaciones_compartidas';
+const CAPTURAS_SESION_COLLECTION = 'capturas_sesion';
 
 function bytesToBase64Cloud(bytes) {
   let binary = '';
@@ -516,11 +541,11 @@ function dataUrlToBase64Cloud(dataUrl) {
   return idx >= 0 ? s.slice(idx + 1) : s;
 }
 
-async function subirArchivosDerivacionNube(cedula, items = []) {
+async function subirArchivosChunkedCol(colPathParts, items = []) {
   const archivosCloud = {};
   const errores = [];
   const nuevosIds = new Set();
-  const colRef = collection(db, DERIV_SHARED_COLLECTION, cedula, 'archivos');
+  const colRef = collection(db, ...colPathParts);
 
   // Limpiar después cualquier fragmento huérfano que ya no exista en este expediente
   let idsPrevios = [];
@@ -540,7 +565,7 @@ async function subirArchivosDerivacionNube(cedula, items = []) {
       for (let i = 0; i < totalChunks; i++) {
         const chunkId = `${item.key}_c${i}`;
         const chunkData = b64.slice(i * FIRESTORE_CHUNK_CHARS, (i + 1) * FIRESTORE_CHUNK_CHARS);
-        await setDoc(doc(db, DERIV_SHARED_COLLECTION, cedula, 'archivos', chunkId), {
+        await setDoc(doc(db, ...colPathParts, chunkId), {
           data: chunkData,
           idx: i,
           total: totalChunks,
@@ -554,7 +579,7 @@ async function subirArchivosDerivacionNube(cedula, items = []) {
         backend: 'firestore',
         tipo: item.tipo,
         mime: item.contentType || (item.tipo === 'pdf' ? 'application/pdf' : 'image/jpeg'),
-        name: item.name || item.pathSuffix,
+        name: item.name || item.pathSuffix || `${item.key}.${item.tipo === 'pdf' ? 'pdf' : 'jpg'}`,
         width: item.width || null,
         height: item.height || null,
         pageCount: item.pageCount || null,
@@ -565,17 +590,17 @@ async function subirArchivosDerivacionNube(cedula, items = []) {
     }
   }
 
-  // Borrar fragmentos antiguos que ya no forman parte de la derivación actual
+  // Borrar fragmentos antiguos que ya no forman parte del registro actual
   await Promise.all(
     idsPrevios
       .filter(id => !nuevosIds.has(id))
-      .map(id => deleteDoc(doc(db, DERIV_SHARED_COLLECTION, cedula, 'archivos', id)).catch(() => {}))
+      .map(id => deleteDoc(doc(db, ...colPathParts, id)).catch(() => {}))
   );
 
   return { archivosCloud, errores };
 }
 
-async function descargarArchivosDerivacionNube(cedula, archivosCloud = {}) {
+async function descargarArchivosChunkedCol(colPathParts, archivosCloud = {}) {
   const out = {};
   const entries = Object.entries(archivosCloud || {});
   await Promise.all(entries.map(async ([key, meta]) => {
@@ -585,7 +610,7 @@ async function descargarArchivosDerivacionNube(cedula, archivosCloud = {}) {
         const total = Math.max(1, Number(meta.chunks) || 1);
         const snaps = await Promise.all(
           Array.from({ length: total }, (_, i) =>
-            getDoc(doc(db, DERIV_SHARED_COLLECTION, cedula, 'archivos', `${key}_c${i}`))
+            getDoc(doc(db, ...colPathParts, `${key}_c${i}`))
           )
         );
         if (snaps.some(s => !s.exists())) return;
@@ -624,6 +649,129 @@ async function descargarArchivosDerivacionNube(cedula, archivosCloud = {}) {
     } catch (_) {}
   }));
   return out;
+}
+
+async function limpiarArchivosChunkedCol(colPathParts) {
+  try {
+    const snap = await getDocs(collection(db, ...colPathParts));
+    const dels = [];
+    snap.forEach(d => dels.push(deleteDoc(doc(db, ...colPathParts, d.id)).catch(() => {})));
+    await Promise.all(dels);
+  } catch (_) {}
+}
+
+async function subirArchivosDerivacionNube(cedula, items = []) {
+  return subirArchivosChunkedCol([DERIV_SHARED_COLLECTION, cedula, 'archivos'], items);
+}
+
+async function descargarArchivosDerivacionNube(cedula, archivosCloud = {}) {
+  return descargarArchivosChunkedCol([DERIV_SHARED_COLLECTION, cedula, 'archivos'], archivosCloud);
+}
+
+// ---------- Salas temporales QR PC <-> Celular en vivo (onSnapshot) ----------
+
+function generarTokenCaptura() {
+  const bytes = new Uint8Array(10);
+  if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+    crypto.getRandomValues(bytes);
+  } else {
+    for (let i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256);
+  }
+  return Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
+}
+
+export function usuarioCloudAutenticado() {
+  return Boolean(currentUser);
+}
+
+export async function crearSesionCapturaMovil({ modulo = 'derivacion', cedula = '', slotsMeta = [] } = {}) {
+  if (!currentUser) {
+    throw new Error('Debes iniciar sesión con tu cédula para usar la subida por QR.');
+  }
+  if (typeof navigator !== 'undefined' && !navigator.onLine) {
+    throw new Error('Necesitas conexión a internet para sincronizar fotos desde el celular.');
+  }
+  const token = generarTokenCaptura();
+  const ahora = Date.now();
+  const payload = {
+    modulo: modulo === 'sppat' ? 'sppat' : 'derivacion',
+    cedula: String(cedula || '').trim(),
+    slotsMeta: Array.isArray(slotsMeta) ? slotsMeta : [],
+    uid: currentUser.uid,
+    creadoPor: currentUser.displayName || obtenerCedulaSesionActual(),
+    creadoEn: new Date(ahora).toISOString(),
+    expiraEn: new Date(ahora + 2 * 60 * 60 * 1000).toISOString(),
+    activa: true
+  };
+  await setDoc(doc(db, CAPTURAS_SESION_COLLECTION, token), payload);
+  const baseUrl = `${window.location.origin}${window.location.pathname}`;
+  const url = `${baseUrl}?captura=${encodeURIComponent(token)}`;
+  return { token, url };
+}
+
+export function escucharSesionCapturaMovil(token, onItemRecibido) {
+  if (!token) return () => {};
+  const colRef = collection(db, CAPTURAS_SESION_COLLECTION, String(token), 'items');
+  return onSnapshot(colRef, (snapshot) => {
+    snapshot.docChanges().forEach((change) => {
+      if (change.type === 'added' || change.type === 'modified') {
+        if (typeof onItemRecibido === 'function') {
+          onItemRecibido(change.doc.id, change.doc.data());
+        }
+      }
+    });
+  }, (err) => {
+    console.warn('[cloud] onSnapshot captura:', err?.code || err?.message || err);
+  });
+}
+
+export async function obtenerSesionCapturaMovil(token) {
+  const t = String(token || '').trim();
+  if (!t) return null;
+  const docSnap = await getDoc(doc(db, CAPTURAS_SESION_COLLECTION, t));
+  if (!docSnap.exists()) return null;
+  const meta = docSnap.data();
+  if (meta.expiraEn && new Date(meta.expiraEn).getTime() < Date.now()) {
+    return { expirada: true, meta, items: {} };
+  }
+  const items = {};
+  try {
+    const itemsSnap = await getDocs(collection(db, CAPTURAS_SESION_COLLECTION, t, 'items'));
+    itemsSnap.forEach(d => { items[d.id] = d.data(); });
+  } catch (_) {}
+  return { expirada: false, meta, items };
+}
+
+export async function subirItemCapturaMovil(token, slotKey, payload = {}) {
+  if (!currentUser) throw new Error('Inicia sesión con tu cédula primero.');
+  const t = String(token || '').trim();
+  const key = String(slotKey || '').trim();
+  if (!t || !key) throw new Error('Token o slot inválido.');
+  const dataUrl = String(payload.dataUrl || '');
+  if (!dataUrl) throw new Error('Imagen vacía.');
+  if (dataUrl.length > 900000) {
+    throw new Error('La imagen pesa demasiado para enviarla en 1 mensaje. Intenta con menor resolución.');
+  }
+  await setDoc(doc(db, CAPTURAS_SESION_COLLECTION, t, 'items', key), {
+    dataUrl,
+    width: payload.width || null,
+    height: payload.height || null,
+    filtro: payload.filtro || 'color',
+    label: payload.label || key,
+    meta: payload.meta || null,
+    subidoPor: currentUser.displayName || obtenerCedulaSesionActual(),
+    actualizadoEn: new Date().toISOString()
+  });
+  return true;
+}
+
+export async function cerrarYLimpiarSesionCapturaMovil(token) {
+  const t = String(token || '').trim();
+  if (!t) return;
+  try {
+    await limpiarArchivosChunkedCol([CAPTURAS_SESION_COLLECTION, t, 'items']);
+    await deleteDoc(doc(db, CAPTURAS_SESION_COLLECTION, t)).catch(() => {});
+  } catch (_) {}
 }
 
 export async function obtenerResumenDerivacionCompartida(cedula) {
@@ -799,12 +947,38 @@ export async function guardarFichaNube() {
     
     // Almacenar con clave compuesta por modo (${modo}_${cedula}) para no sobrescribir entre EPI, SPPAT y Epicrisis
     const docId = `${modo}_${cedula}`;
+    let sppatErrores = [];
+    if (modo === 'sppat' && typeof window.obtenerSnapshotCedulasSppatParaNube === 'function') {
+      if (typeof window.inicializarCedulasSppat === 'function') {
+        await window.inicializarCedulasSppat();
+      }
+      const sppatSnap = window.obtenerSnapshotCedulasSppatParaNube();
+      if (sppatSnap && Array.isArray(sppatSnap.items)) {
+        const { archivosCloud, errores } = await subirArchivosChunkedCol(
+          ['usuarios', currentUser.uid, 'fichas', docId, 'archivos'],
+          sppatSnap.items
+        );
+        datosObj.sppatCedulasMeta = sppatSnap.meta || null;
+        datosObj.sppatCedulasCloud = archivosCloud;
+        sppatErrores = errores;
+      }
+    }
     const docRef = doc(db, `usuarios/${currentUser.uid}/fichas/${docId}`);
     await setDoc(docRef, datosObj);
     guardarPacienteEnCache().catch(() => {});
 
     ocultarLoader();
-    Swal.fire('¡Guardado!', `Los datos de la ficha se guardaron al instante.`, 'success');
+    if (sppatErrores.length > 0) {
+      Swal.fire({
+        icon: 'warning',
+        title: 'Guardado (cédulas parciales)',
+        html: `Los datos del SPPAT se guardaron, pero ${sppatErrores.length} foto(s) de cédula no se pudieron subir.<br><small class="text-muted">${escapeHtml(sppatErrores[0])}</small>`
+      });
+    } else {
+      const nCeds = datosObj.sppatCedulasCloud ? Object.keys(datosObj.sppatCedulasCloud).length : 0;
+      const msgExtra = modo === 'sppat' && nCeds > 0 ? ` (incluye ${nCeds} foto(s) de cédula)` : '';
+      Swal.fire('¡Guardado!', `Los datos de la ficha se guardaron al instante${msgExtra}.`, 'success');
+    }
   } catch (error) {
     ocultarLoader();
     Swal.fire('Error', 'No se pudo guardar la ficha: ' + error.message, 'error');
@@ -1017,6 +1191,14 @@ export async function cargarYDescargarPDF(docId) {
       loadFormData(modoDestino);
     }
 
+    if (modoDestino === 'sppat' && (data.sppatCedulasCloud || data.sppatCedulasMeta) && typeof window.aplicarSnapshotCedulasSppatDesdeNube === 'function') {
+      const sppatMap = await descargarArchivosChunkedCol(
+        ['usuarios', currentUser.uid, 'fichas', docId, 'archivos'],
+        data.sppatCedulasCloud || {}
+      );
+      await window.aplicarSnapshotCedulasSppatDesdeNube(data.sppatCedulasMeta || {}, sppatMap);
+    }
+
     // Ocultar el spinner antes de ejecutar la validación/descarga para no bloquear posibles alertas Swal
     await new Promise(resolve => setTimeout(resolve, 400));
     ocultarLoader();
@@ -1068,8 +1250,18 @@ export async function cargarFichaEspecifica(docId) {
     } else {
       loadFormData(modoDestino);
     }
+    let extraSppat = '';
+    if (modoDestino === 'sppat' && (data.sppatCedulasCloud || data.sppatCedulasMeta) && typeof window.aplicarSnapshotCedulasSppatDesdeNube === 'function') {
+      const sppatMap = await descargarArchivosChunkedCol(
+        ['usuarios', currentUser.uid, 'fichas', docId, 'archivos'],
+        data.sppatCedulasCloud || {}
+      );
+      await window.aplicarSnapshotCedulasSppatDesdeNube(data.sppatCedulasMeta || {}, sppatMap);
+      const n = Object.keys(sppatMap).length;
+      if (n > 0) extraSppat = ` y ${n} foto(s) de cédula`;
+    }
     ocultarLoader();
-    Swal.fire('¡Cargado!', `Ficha web de ${cedVisible} restaurada correctamente.`, 'success');
+    Swal.fire('¡Cargado!', `Ficha web de ${cedVisible}${extraSppat} restaurada correctamente.`, 'success');
   } catch (error) {
     ocultarLoader();
     Swal.fire('Error', 'No se pudo descargar la ficha: ' + error.message, 'error');
@@ -1099,6 +1291,8 @@ export async function eliminarFichaNube(docId) {
           const ac = snap.exists() ? (snap.data()?.archivosCloud || {}) : {};
           await Promise.all(Object.values(ac).map(m => m?.storagePath ? deleteObject(ref(storage, m.storagePath)).catch(() => {}) : null));
         } catch (_) {}
+      } else if (String(docId).startsWith('sppat_')) {
+        await limpiarArchivosChunkedCol(['usuarios', currentUser.uid, 'fichas', docId, 'archivos']);
       }
       await deleteDoc(docRef);
 
@@ -1138,3 +1332,10 @@ window.guardarPacienteEnCache = guardarPacienteEnCache;
 window.buscarPacientePorCedulaCache = buscarPacientePorCedulaCache;
 window.obtenerResumenDerivacionCompartida = obtenerResumenDerivacionCompartida;
 window.cargarDerivacionCompartida = cargarDerivacionCompartida;
+window.usuarioCloudAutenticado = usuarioCloudAutenticado;
+window.esperarAuthInicialCloud = esperarAuthInicialCloud;
+window.crearSesionCapturaMovil = crearSesionCapturaMovil;
+window.escucharSesionCapturaMovil = escucharSesionCapturaMovil;
+window.obtenerSesionCapturaMovil = obtenerSesionCapturaMovil;
+window.subirItemCapturaMovil = subirItemCapturaMovil;
+window.cerrarYLimpiarSesionCapturaMovil = cerrarYLimpiarSesionCapturaMovil;

@@ -1,5 +1,5 @@
 // Service Worker para Fichas EPI - Capacidad Offline y PWA
-const CACHE_NAME = 'fichas-epi-cache-v154';
+const CACHE_NAME = 'fichas-epi-cache-v159';
 
 const APP_SHELL_ASSETS = [
   './',
@@ -33,6 +33,8 @@ const APP_SHELL_ASSETS = [
   './js/derivacionScanner.js',
   './js/derivacionPdf.js',
   './js/derivacionUi.js',
+  './js/capturaMovil.js',
+  './vendor/qrcode.min.js',
   './js/form008Excel.js',
   './js/epicrisis.js',
   './js/counter.js',
@@ -74,7 +76,7 @@ const EXTERNAL_ASSETS = [
 function esActivoCacheFirstLocal(pathname) {
   return /\.(?:pdf|xlsx|png|svg|jpg|jpeg|webp)$/i.test(pathname)
     || /\/(?:catalogos|cie10|catalogo_imagen_iess)\.json$/i.test(pathname)
-    || /\/vendor\/pdf-lib\.min\.js$/i.test(pathname);
+    || /\/vendor\/(?:pdf-lib|qrcode)\.min\.js$/i.test(pathname);
 }
 
 self.addEventListener('install', (event) => {

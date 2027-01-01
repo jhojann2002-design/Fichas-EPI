@@ -1001,11 +1001,15 @@ export function configurarAutocompletadoMedicos(inputId, opciones = {}) {
   input.dataset.medicoAcBound = '1';
 
   input.addEventListener('focus', () => {
-    if (suppressFocusOnce) return;
+    if (suppressFocusOnce || input.dataset.suppressMedAc === '1') return;
     renderLista(filtrarMedicos(input.value));
   });
 
   input.addEventListener('input', () => {
+    if (input.dataset.suppressMedAc === '1') {
+      cerrarMenu();
+      return;
+    }
     renderLista(filtrarMedicos(input.value));
   });
 
@@ -1061,6 +1065,105 @@ function escapeHtml(str = '') {
  * - Filtrado por establecimiento activo (con opción de ver otros hospitales).
  * - Botón Guardar inline sin cerrar la ventana + Favoritos + Usar en formulario + Reportar/Ocultar.
  */
+/**
+ * Busca el mejor médico guardado para un bloque AS400.
+ * Tolera:
+ *  - Cédula truncada a 8 dígitos (o con cero inicial omitido).
+ *  - Orden invertido de nombres ("APELLIDOS NOMBRES" vs "NOMBRES APELLIDOS").
+ *  - Último nombre/apellido truncado por el AS400 (ej: "CARLOS ENRIQU" -> "CARLOS ENRIQUE").
+ * Prioriza siempre registros con cédula ecuatoriana válida (10 dígitos) y especialidad.
+ */
+export function buscarMejorMedicoAs400(listaMeds = [], { medicoNombre = '', medicoCedula = '' } = {}) {
+  if (!Array.isArray(listaMeds) || listaMeds.length === 0) return { match: null, matchValido: null };
+  const normTokens = (s) => normalizarTextoSinTildes(s)
+    .replace(/[^A-Z0-9\s]/g, ' ')
+    .split(/\s+/)
+    .filter(t => t && t !== 'DR' && t !== 'DRA' && t !== 'MD' && t !== 'MED');
+
+  const cedRaw = String(medicoCedula || '').replace(/\D/g, '');
+  const cedNoZero = cedRaw.replace(/^0+/, '');
+  const qTokens = normTokens(medicoNombre);
+
+  const evaluar = (m) => {
+    if (!m || m.eliminado) return 0;
+    const mCed = String(m.cedula || m.registroMsp || '').replace(/\D/g, '');
+    const mCedNoZero = mCed.replace(/^0+/, '');
+    const esCedValida = validarCedulaEcuatoriana(mCed);
+    const tieneEsp = Boolean(String(m.especialidad || m.cargo || '').trim());
+
+    let cedScore = 0;
+    if (cedRaw && mCed) {
+      if (mCed === cedRaw) cedScore = 100;
+      else if (cedRaw.length >= 6 && (mCed.startsWith(cedRaw) || mCed.endsWith(cedRaw) || cedRaw.endsWith(mCed))) cedScore = 88;
+      else if (cedNoZero.length >= 6 && mCedNoZero && (mCedNoZero.startsWith(cedNoZero) || mCedNoZero.endsWith(cedNoZero))) cedScore = 82;
+    }
+
+    let nomScore = 0;
+    const mFull = m.nombreCompleto || [m.primerNombre, m.segundoNombre, m.primerApellido, m.segundoApellido].filter(Boolean).join(' ');
+    const mTokens = normTokens(mFull);
+    if (qTokens.length > 0 && mTokens.length > 0) {
+      // Emparejar tokens sin importar el orden; permitir prefijo >= 4 chars para nombres truncados por AS400
+      const usados = new Set();
+      let exactos = 0;
+      let prefijos = 0;
+      for (let qi = 0; qi < qTokens.length; qi++) {
+        const qt = qTokens[qi];
+        const esUltimo = qi === qTokens.length - 1;
+        let idx = mTokens.findIndex((mt, mi) => !usados.has(mi) && mt === qt);
+        if (idx >= 0) {
+          usados.add(idx);
+          exactos++;
+          continue;
+        }
+        if ((esUltimo && qt.length >= 4) || qt.length >= 5) {
+          idx = mTokens.findIndex((mt, mi) => !usados.has(mi) && (mt.startsWith(qt) || (qt.startsWith(mt) && mt.length >= 4)));
+          if (idx >= 0) {
+            usados.add(idx);
+            prefijos++;
+          }
+        }
+      }
+      const matched = exactos + prefijos;
+      const ratio = matched / qTokens.length;
+      if (matched === qTokens.length && qTokens.length >= 2) {
+        nomScore = exactos === qTokens.length ? 90 : 80;
+      } else if (qTokens.length >= 3 && matched >= qTokens.length - 1 && exactos >= 2) {
+        nomScore = 62;
+      } else if (qTokens.length === 1 && exactos === 1 && qTokens[0].length >= 10) {
+        nomScore = 50;
+      } else if (ratio >= 0.75 && exactos >= 2) {
+        nomScore = 55;
+      }
+    }
+
+    const base = Math.max(cedScore, nomScore);
+    if (base <= 0) return 0;
+    const bonusCompleto = (esCedValida ? 200 : 0) + (tieneEsp ? 40 : 0) + (cedScore > 0 && nomScore > 0 ? 20 : 0);
+    return bonusCompleto + base;
+  };
+
+  let best = null;
+  let bestScore = 0;
+  let bestValido = null;
+  let bestValidoScore = 0;
+
+  for (const m of listaMeds) {
+    const score = evaluar(m);
+    if (score <= 0) continue;
+    if (score > bestScore) {
+      bestScore = score;
+      best = m;
+    }
+    const mCed = String(m.cedula || m.registroMsp || '').replace(/\D/g, '');
+    if (validarCedulaEcuatoriana(mCed) && score > bestValidoScore) {
+      bestValidoScore = score;
+      bestValido = m;
+    }
+  }
+
+  return { match: best, matchValido: bestValido };
+}
+
 export function abrirGestionMedicos(opciones = {}) {
   if (typeof Swal === 'undefined' || typeof document === 'undefined') return;
 

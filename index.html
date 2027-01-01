@@ -156,9 +156,9 @@
       <span class="d-none d-lg-inline">Mi Nube</span>
     </button>
     
-    <!-- Limpiar (Solo icono en móvil, texto completo en PC) -->
-    <button type="button" class="btn-apple-danger d-none d-md-inline-flex align-items-center gap-2" onclick="limpiarFormulario()">Limpiar Ficha</button>
-    <button type="button" class="btn-apple-danger d-md-none p-2 d-flex align-items-center justify-content-center" onclick="limpiarFormulario()" title="Limpiar Ficha" style="width: 40px; height: 40px; border-radius: 50%;">
+    <!-- Limpiar (Solo icono en móvil, texto completo en PC; en Derivación dice "Nueva derivación") -->
+    <button type="button" id="btnLimpiarHeader" class="btn-apple-danger d-none d-md-inline-flex align-items-center gap-2" onclick="limpiarFormulario()">Limpiar Ficha</button>
+    <button type="button" id="btnLimpiarHeaderMobile" class="btn-apple-danger d-md-none p-2 d-flex align-items-center justify-content-center" onclick="limpiarFormulario()" title="Limpiar Ficha" style="width: 40px; height: 40px; border-radius: 50%;">
       <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
     </button>
     
@@ -267,6 +267,9 @@
 
   </div>
 </div>
+
+<!-- VISTA RÁPIDA MÓVIL (ACTIVADA SOLO CON ?captura=<token> AL ESCANEAR QR) -->
+<div id="vistaCapturaMovil" style="display: none;"></div>
 
 <div class="container-fluid app-container py-2">
   <!-- Selector de Formulario en Móvil (Apple Navigation Pill con Dropdown Desplegable) -->
@@ -2681,6 +2684,23 @@
                     <button type="button" class="drv-btn-danger-ghost py-1 px-3" onclick="window.limpiarCedulasSppat()">Limpiar cédulas</button>
                   </div>
 
+                  <!-- Banner destacado QR SPPAT -->
+                  <div class="drv-qr-callout mb-3">
+                    <div class="d-flex align-items-center gap-3 flex-grow-1" style="min-width: 0;">
+                      <div class="drv-qr-callout-icon" aria-hidden="true">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect><path d="M14 14h3v3h-3z"></path><path d="M20 14v.01"></path><path d="M20 20h.01"></path><path d="M14 20h3"></path></svg>
+                      </div>
+                      <div style="min-width: 0;">
+                        <div class="fw-bold" style="font-size: 0.92rem;">¿Tomaste las fotos en tu celular?</div>
+                        <small class="text-muted d-block">Envíalas directo a esta PC en vivo sin guardar ni recargar.</small>
+                      </div>
+                    </div>
+                    <button type="button" class="drv-btn-qr-hero flex-shrink-0" onclick="window.abrirQrCapturaMovil('sppat')">
+                      <svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect><path d="M14 14h3v3h-3z"></path><path d="M20 14v.01"></path><path d="M20 20h.01"></path><path d="M14 20h3"></path></svg>
+                      Subir desde celular (QR)
+                    </button>
+                  </div>
+
                   <div class="d-flex flex-wrap align-items-center gap-3 mb-3">
                     <label class="d-inline-flex align-items-center gap-2 mb-0 small fw-semibold" style="cursor: pointer;">
                       <input type="checkbox" class="drv-mini-check save-state" id="sppat_incluir_cedulas" checked>
@@ -3704,11 +3724,6 @@
             <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
             Buscar en nube
           </button>
-          <button type="button" class="drv-btn-accent py-2 px-3" onclick="window.guardarFichaNube()">
-            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M19 16.9A5 5 0 0 0 18 7h-1.26a8 8 0 1 0-11.62 9"></path><polyline points="16 12 12 8 8 12"></polyline><line x1="12" y1="8" x2="12" y2="21"></line></svg>
-            Guardar en nube
-          </button>
-          <button type="button" class="btn btn-sm btn-outline-danger rounded-pill px-3" onclick="window.limpiarTodoDerivacion()">Nueva derivación</button>
           <button type="button" class="btn-apple drv-btn-next py-2" onclick="window.irAPasoDerivacion(2)">
             Continuar al Paso 2
             <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
@@ -3753,12 +3768,17 @@
         <!-- 2B: Calificación IESS -->
         <div class="col-12 col-lg-7">
           <div class="drv-subcard h-100">
-            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
-              <div class="drv-section-title mb-0">B. Calificación de Atención IESS</div>
-              <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3" onclick="window.abrirPortalIessConCedula()">
-                Abrir portal IESS (copia C.I.)
-              </button>
-            </div>
+            <div class="drv-section-title mb-2">B. Calificación de Atención IESS</div>
+            <button type="button" class="drv-btn-iess-hero w-100 mb-2" onclick="window.abrirPortalIessConCedula()">
+              <div class="drv-btn-iess-icon" aria-hidden="true">
+                <svg xmlns="http://www.w3.org/2000/svg" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>
+              </div>
+              <div class="text-start flex-grow-1" style="min-width: 0;">
+                <div class="fw-bold" style="font-size: 0.92rem; line-height: 1.2;">Abrir portal IESS · Copia la cédula automáticamente</div>
+                <div style="font-size: 0.74rem; opacity: 0.9;">Solo pega (Ctrl+V) en el portal del IESS y sube o pega el certificado aquí abajo</div>
+              </div>
+              <span class="drv-iess-pill-copy flex-shrink-0">COPIA C.I.</span>
+            </button>
             <label class="drv-dropzone drv-dropzone-sm w-100 mb-2" data-drv-drop="iess">
               <input type="file" accept="application/pdf,.pdf,image/*,.png,.jpg,.jpeg,.webp,.heic,.bmp,.PNG,.JPG,.JPEG" class="d-none" onchange="window.manejarSubidaCalificacionIess(this.files?.[0]); this.value='';">
               <div class="d-flex align-items-center justify-content-center gap-2">
@@ -3815,6 +3835,23 @@
           <button type="button" id="btnDrvModoIndiv" class="drv-seg-btn active" onclick="window.cambiarModoSubidaCedulas('individual')">1 por 1</button>
           <button type="button" id="btnDrvModoGrupal" class="drv-seg-btn" onclick="window.cambiarModoSubidaCedulas('grupal')">Grupal (2–3 juntas)</button>
         </div>
+      </div>
+
+      <!-- Banner destacado QR Derivación -->
+      <div class="drv-qr-callout mb-3">
+        <div class="d-flex align-items-center gap-3 flex-grow-1" style="min-width: 0;">
+          <div class="drv-qr-callout-icon" aria-hidden="true">
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect><path d="M14 14h3v3h-3z"></path><path d="M20 14v.01"></path><path d="M20 20h.01"></path><path d="M14 20h3"></path></svg>
+          </div>
+          <div style="min-width: 0;">
+            <div class="fw-bold" style="font-size: 0.94rem;">¿Tienes las fotos en tu celular?</div>
+            <small class="text-muted d-block">Escanea el QR con tu celular: cada foto recortada aparece aquí en vivo (sin guardar ni recargar).</small>
+          </div>
+        </div>
+        <button type="button" class="drv-btn-qr-hero flex-shrink-0" onclick="window.abrirQrCapturaMovil('derivacion')">
+          <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect><path d="M14 14h3v3h-3z"></path><path d="M20 14v.01"></path><path d="M20 20h.01"></path><path d="M14 20h3"></path></svg>
+          Subir desde celular (QR)
+        </button>
       </div>
 
       <!-- MODO INDIVIDUAL -->
@@ -3901,9 +3938,8 @@
         </div>
         <div class="flex-grow-1">
           <h5 class="fw-bold mb-0 drv-title">Paso 4 · Firmados, Membrete, PDF y Correo</h5>
-          <small class="text-muted">Adjunta los escaneados con firmas, membreta cada hoja y copia el correo listo para enviar.</small>
+          <small class="text-muted">Elige si vas a imprimir sin escanear o si ya tienes tus hojas firmadas, y genera tu PDF en 1 clic.</small>
         </div>
-        <button type="button" class="btn btn-sm btn-outline-danger rounded-pill px-3" onclick="window.limpiarTodoDerivacion()">Limpiar</button>
       </div>
 
       <!-- 4A: Adjuntos firmados, switch PDF/Fotos, vista previa en orden exacto -->
@@ -3919,14 +3955,55 @@
           </label>
         </div>
 
-        <!-- Switch limpio: 1 PDF junto vs Fotos/Separados -->
-        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-          <div class="drv-segmented" role="tablist" aria-label="Modo de subida de 053 y Epicrisis">
-            <button type="button" id="btnDrvFirmadoPdfUnico" class="drv-seg-btn active" onclick="window.setModoSubidaFirmados('pdf_unico')">1 PDF junto (053 + Epicrisis)</button>
-            <button type="button" id="btnDrvFirmadoFotos" class="drv-seg-btn" onclick="window.setModoSubidaFirmados('separado')">Por separado / Fotos</button>
-          </div>
-          <span id="drvEstadoPdfUnico" class="drv-status-pill"></span>
+        <!-- 2 TARJETAS GRANDES PRINCIPALES: Para imprimir vs Ya firmados -->
+        <div class="drv-mode-cards-grid mb-3" role="tablist" aria-label="¿Cómo vas a generar el PDF?">
+          <button type="button" id="drvModeCardImprimir" class="drv-mode-card is-print" onclick="window.setModoSubidaFirmados('imprimir')" role="tab" aria-selected="false">
+            <div class="drv-mode-card-icon">
+              <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>
+            </div>
+            <div class="flex-grow-1 text-start">
+              <div class="d-flex align-items-center justify-content-between gap-2">
+                <span class="drv-mode-card-title">Para imprimir (sin escanear)</span>
+                <span class="drv-mode-card-check" aria-hidden="true">✓</span>
+              </div>
+              <div class="drv-mode-card-sub">Une automático <strong>053 digital + Epicrisis 006 (Paso 1)</strong> + Cédulas + SSC + IESS en 1 PDF listo para firmar.</div>
+            </div>
+          </button>
+
+          <button type="button" id="drvModeCardFirmados" class="drv-mode-card is-signed active" onclick="window.seleccionarModoFirmadosTarjeta()" role="tab" aria-selected="true">
+            <div class="drv-mode-card-icon">
+              <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><path d="m9 15 2 2 4-4"></path></svg>
+            </div>
+            <div class="flex-grow-1 text-start">
+              <div class="d-flex align-items-center justify-content-between gap-2">
+                <span class="drv-mode-card-title">Ya firmados y escaneados</span>
+                <span class="drv-mode-card-check" aria-hidden="true">✓</span>
+              </div>
+              <div class="drv-mode-card-sub">Sube tus hojas ya firmadas en <strong>1 solo PDF</strong> o por separado (PDF / fotos recortables).</div>
+            </div>
+          </button>
         </div>
+
+        <!-- MODO 0: Para imprimir en físico (sin escanear) -->
+        <div id="drvFirmadoPanelImprimir" class="mb-3" style="display: none;">
+          <div class="drv-print-ready-card flex-wrap">
+            <div>
+              <div class="fw-bold" style="font-size: 0.93rem;">Todo listo en 1 solo PDF para imprimir y firmar</div>
+              <small class="text-muted">Usa la <strong>053 digital</strong> (Paso 2) y genera la <strong>Epicrisis Form. 006</strong> automáticamente desde el Paso 1.</small>
+            </div>
+            <span id="drvEstadoModoImprimir" class="drv-status-pill is-ok">Automático</span>
+          </div>
+        </div>
+
+        <!-- Contenedor de modos firmados (con sub-switch compacto: 1 PDF junto vs Por separado / Fotos) -->
+        <div id="drvFirmadoPanelContainer">
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <div class="drv-segmented" role="tablist" aria-label="Formato de archivos firmados">
+              <button type="button" id="btnDrvFirmadoPdfUnico" class="drv-seg-btn active" onclick="window.setModoSubidaFirmados('pdf_unico')">1 PDF junto (053 + Epicrisis)</button>
+              <button type="button" id="btnDrvFirmadoFotos" class="drv-seg-btn" onclick="window.setModoSubidaFirmados('separado')">Por separado / Fotos</button>
+            </div>
+            <span id="drvEstadoPdfUnico" class="drv-status-pill"></span>
+          </div>
 
         <!-- MODO 1: 1 solo PDF escaneado -->
         <div id="drvFirmadoPanelPdfUnico" class="mb-3">
@@ -3996,6 +4073,7 @@
             </div>
           </div>
         </div>
+        </div> <!-- FIN drvFirmadoPanelContainer -->
 
         <!-- Vista previa visual de los 5 documentos en el ORDEN EXACTO del PDF -->
         <div class="drv-group-lbl mb-2">Vista previa y qué incluir en el PDF final (toca una miniatura para ampliar)</div>
@@ -4234,16 +4312,20 @@
           <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 16.9A5 5 0 0 0 18 7h-1.26a8 8 0 1 0-11.62 9"></path><polyline points="16 12 12 8 8 12"></polyline><line x1="12" y1="8" x2="12" y2="21"></line></svg>
           Guardar en Nube
         </button>
-        <button type="button" class="btn-apple action-btn" onclick="window.exportarPdfDerivacion('COMBINADO')">
+        <button type="button" id="btnDrvExportarPdf" class="btn-apple action-btn" onclick="window.exportarPdfDerivacion('COMBINADO')">
           <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
-          Generar PDF
+          Generar PDF firmado
         </button>
       </div>
     </div>
   </div> <!-- FIN contenedorDerivacion -->
 
   <!-- Barra de acciones al final de la Epicrisis embebida en Derivación Paso 1 -->
-  <div id="drvPaso1Footer" class="d-flex flex-column flex-md-row justify-content-center align-items-center gap-3 mt-3 mb-4" style="display: none;">
+  <div id="drvPaso1Footer" class="d-flex flex-column flex-md-row justify-content-center align-items-center flex-wrap gap-3 mt-3 mb-4" style="display: none;">
+    <button type="button" class="drv-btn-accent action-btn" style="padding: 13px 22px; font-size: 0.95rem;" onclick="window.guardarFichaNube()">
+      <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M19 16.9A5 5 0 0 0 18 7h-1.26a8 8 0 1 0-11.62 9"></path><polyline points="16 12 12 8 8 12"></polyline><line x1="12" y1="8" x2="12" y2="21"></line></svg>
+      Guardar en nube
+    </button>
     <button type="button" class="btn-apple-excel action-btn" onclick="window.descargarEpicrisisSegura('excel')">
       <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="8" y1="13" x2="16" y2="17"></line><line x1="16" y1="13" x2="8" y2="17"></line></svg>
       Generar Excel (006)
@@ -4351,9 +4433,15 @@
 
         <small class="text-muted d-block mt-2">Arrastra las 4 esquinas: se abrirá una <strong>lupa con zoom</strong> para ajustar con precisión. Toca cualquier recuadro para cambiar de cédula.</small>
         <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3">
-          <div class="btn-group btn-group-sm" role="group">
-            <button type="button" class="btn btn-outline-secondary" onclick="window.rotarEditorCanvas(-1)">⟲ 90°</button>
-            <button type="button" class="btn btn-outline-secondary" onclick="window.rotarEditorCanvas(1)">⟳ 90°</button>
+          <div class="d-flex flex-wrap align-items-center gap-2">
+            <div class="btn-group btn-group-sm" role="group">
+              <button type="button" class="btn btn-outline-secondary" onclick="window.rotarEditorCanvas(-1)">⟲ 90°</button>
+              <button type="button" class="btn btn-outline-secondary" onclick="window.rotarEditorCanvas(1)">⟳ 90°</button>
+            </div>
+            <label class="drv-snap-chip" for="drvEditorIman">
+              <input type="checkbox" class="drv-mini-check" id="drvEditorIman" checked>
+              <span>Imán a bordes</span>
+            </label>
           </div>
           <div class="btn-group btn-group-sm" role="group">
             <button type="button" id="btnDrvFiltro_color" class="btn btn-outline-primary active" onclick="window.setFiltroEditor('color')">Color mejorado</button>
@@ -4365,6 +4453,37 @@
       <div class="modal-footer border-top" style="border-color: var(--apple-border) !important;">
         <button type="button" class="btn btn-outline-secondary rounded-pill px-3" data-bs-dismiss="modal">Cancelar</button>
         <button type="button" id="btnDrvAplicarRecorte" class="btn-apple px-4 py-2" onclick="window.aplicarRecorteEditor()">Aplicar recorte</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL QR SUBIDA RÁPIDA DESDE CELULAR (EN VIVO VIA ONSNAPSHOT) -->
+<!-- Hijo directo de <body> para no quedar bloqueado tras .modal-backdrop -->
+<div class="modal fade" id="modalCapturaQr" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content border-0 shadow-lg" style="background: var(--apple-card); color: var(--apple-text); border-radius: 20px;">
+      <div class="modal-header border-bottom" style="border-color: var(--apple-border) !important;">
+        <div>
+          <h6 class="modal-title fw-bold mb-0" id="qrModalTitulo">Subir fotos desde tu celular</h6>
+          <small class="text-muted" id="qrModalSubtitulo">Sincronización instantánea en vivo</small>
+        </div>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+      </div>
+      <div class="modal-body text-center p-4">
+        <div id="qrCanvasContainer" class="qr-card-white mb-3"></div>
+        <div class="d-flex align-items-center justify-content-center gap-2 mb-2">
+          <span class="qr-live-dot"></span>
+          <span id="qrModalEstado" class="fw-semibold small">Esperando conexión del celular...</span>
+        </div>
+        <div id="qrModalListaRecibidos" class="small text-muted mb-3"></div>
+        <p class="small text-muted mb-3">
+          Escanea el QR con la cámara de tu celular (inicia sesión con tu cédula si lo pide). Cada foto que recortes aparecerá aquí al instante.
+        </p>
+        <div class="d-flex justify-content-center gap-2 flex-wrap">
+          <button type="button" id="btnQrCopiarEnlace" class="drv-btn-subtle py-2 px-3" onclick="window.copiarEnlaceQrCaptura()">Copiar enlace</button>
+          <button type="button" class="btn-apple px-4 py-2" data-bs-dismiss="modal">Listo / Cerrar</button>
+        </div>
       </div>
     </div>
   </div>
@@ -4400,8 +4519,10 @@
 <script src="https://cdn.jsdelivr.net/npm/tom-select@2.2.2/dist/js/tom-select.complete.min.js" defer></script>
 <!-- pdf-lib local para 100% offline -->
 <script src="./vendor/pdf-lib.min.js" defer></script>
+<!-- qrcode-generator local (MIT) para QR PC <-> Celular 100% offline -->
+<script src="./vendor/qrcode.min.js" defer></script>
 <!-- Tu lógica separada -->
-<script type="module" src="./js/main.js?v=7.2"></script>
+<script type="module" src="./js/main.js?v=7.3"></script>
 <!-- NAVIDAD DICIEMBRE: QUITAR ESTA LÍNEA EN ENERO -->
 <script type="module" src="./navidad/navidad.js?v=1.1"></script>
 </body>

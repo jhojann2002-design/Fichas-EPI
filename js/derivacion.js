@@ -287,14 +287,35 @@ export function parsearTexto053(textoRaw) {
     }
   }
 
-  // Teléfono (formato con etiqueta en misma línea o en línea siguiente oficial del 053)
-  const mTel = raw.match(/(?:TEL[ÉE]FONO(?:\s*\([^)]*\))?|CELULAR|CONTACTO|TELF\.?)\s*[:.]?\s*\n?\s*(0?\d{8,10})\b/i);
-  if (mTel) res.telefono = mTel[1];
+  // Teléfono (formato oficial: "No. TELÉFONO (CELULAR O CONVENCIONAL)\n963743265")
+  // Captura también valores basura/cortos (0, 9999, 0999999999, S/N) sin salirse de la línea siguiente ni tomar "LUGAR DE RESIDENCIA".
+  const idxTelLbl = lineas.findIndex(l => /TEL[ÉE]FONO(?:\s*\([^)]*\))?|CELULAR|TELF\.?/i.test(l));
+  if (idxTelLbl >= 0) {
+    const mismaLinea = lineas[idxTelLbl].match(/(?:TEL[ÉE]FONO(?:\s*\([^)]*\))?|CELULAR|TELF\.?)\s*[:.]?\s*(0?\d{1,12}|S\/?N|S\/?D|N\/?A|NO\s+TIENE|SIN\s+TELEFONO)\s*$/i);
+    if (mismaLinea) {
+      res.telefono = up(mismaLinea[1]);
+    } else if (lineas[idxTelLbl + 1]) {
+      const sig = lineas[idxTelLbl + 1];
+      if (!/LUGAR\s+DE\s+RESIDENCIA|PROVINCIA|REFERENCIA|DERIVACI|MOTIVO/i.test(sig)) {
+        res.telefono = up(sig);
+      }
+    }
+  }
 
-  // Residencia: formato "MANABI/PORTOVIEJO/..." o fila debajo de "PROVINCIA CANTÓN PARROQUIA"
+  // Residencia: fila(s) debajo de "PROVINCIA CANTÓN PARROQUIA" hasta "REFERENCIA / DERIVACIÓN / MOTIVO"
+  // (evita tomar "REFERENCIA DERIVACIÓN X" como dirección cuando el paciente no tiene dirección registrada!)
   const idxResLbl = lineas.findIndex(l => /PROVINCIA\s+CANT[ÓO]N\s+PARROQUIA/i.test(l));
-  if (idxResLbl >= 0 && lineas[idxResLbl + 1]) {
-    res.residencia = up(lineas[idxResLbl + 1]);
+  if (idxResLbl >= 0) {
+    const partesDir = [];
+    for (let k = idxResLbl + 1; k < Math.min(lineas.length, idxResLbl + 4); k++) {
+      const lnDir = lineas[k];
+      if (/^(?:REFERENCIA|DERIVACI[ÓO]N|MOTIVO|B\.\s*DATOS)\b|^[1-9]\.\s*/i.test(lnDir)) break;
+      if (/\bREFERENCIA\b.*\bDERIVACI[ÓO]N\b/i.test(lnDir)) break;
+      partesDir.push(lnDir);
+    }
+    if (partesDir.length > 0) {
+      res.residencia = up(partesDir.join(' '));
+    }
   } else {
     const mRes = flat.match(/\b([A-ZÁÉÍÓÚÑ\s]{3,20}\/[A-ZÁÉÍÓÚÑ\s]{3,25}\/[A-ZÁÉÍÓÚÑ0-9\s]{2,30})\b/);
     if (mRes && !/^\d/.test(mRes[1])) res.residencia = up(mRes[1]);
@@ -470,7 +491,44 @@ export function parsearTexto053(textoRaw) {
     }
   }
 
+  res.alertaAdmision = evaluarActualizacionDatosAdmision053(res);
   return res;
+}
+
+/**
+ * Detecta si la Form. 053 carece de dirección/teléfono o tiene valores basura/repetidos
+ * (ej. 0000000000, 0999999999, 1234567890, S/N, SIN DATO) que exigen actualizar datos en Admisión.
+ */
+export function evaluarActualizacionDatosAdmision053(parsed053 = {}) {
+  const motivos = [];
+  const dirRaw = up(parsed053?.residencia || '');
+  const telRaw = up(parsed053?.telefono || '');
+
+  // 1. Evaluar dirección / residencia
+  const dirPlaceholder = /^(?:|[-_.*\/]+|0+|S\/?D|S\/?N|N\/?A|SIN\s+DATO[S]?|SIN\s+DIRECCI[ÓO]N|NO\s+REGISTRA|NO\s+REFIERE|NO\s+TIENE|DESCONOCID[OA]|NINGUN[OA]|X)$/;
+  const dirClean = sinAcentos(dirRaw).replace(/\s+/g, ' ').trim();
+  const dirLetras = (dirClean.match(/[A-Z]/g) || []).length;
+  if (!dirClean || dirPlaceholder.test(dirClean) || dirLetras < 4 || /\bREFERENCIA\b.*\bDERIVACION\b/.test(dirClean)) {
+    motivos.push(dirRaw && !/\bREFERENCIA\b.*\bDERIVACION\b/.test(dirClean) ? `Dirección inválida o incompleta (${dirRaw})` : 'Dirección faltante en la 053');
+  }
+
+  // 2. Evaluar teléfono
+  const telPlaceholder = /^(?:|[-_.*\/]+|S\/?N|S\/?D|N\/?A|NO\s+TIENE|SIN\s+TELEFONO|NO\s+REGISTRA|NINGUN[OA])$/;
+  const digits = telRaw.replace(/\D/g, '');
+  if (!telRaw || telPlaceholder.test(sinAcentos(telRaw))) {
+    motivos.push('Teléfono faltante en la 053');
+  } else if (digits.length < 7) {
+    motivos.push(`Teléfono incompleto (${telRaw})`);
+  } else if (/^(\d)\1+$/.test(digits) || /(\d)\1{5,}/.test(digits)) {
+    motivos.push(`Teléfono con dígitos repetidos (${telRaw})`);
+  } else if (/(?:0123456|1234567|2345678|3456789|9876543|8765432|7654321)/.test(digits)) {
+    motivos.push(`Teléfono secuencial de relleno (${telRaw})`);
+  }
+
+  return {
+    requiereActualizacion: motivos.length > 0,
+    motivos
+  };
 }
 
 /**

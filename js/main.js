@@ -27,6 +27,7 @@ import {
   obtenerEstablecimientoActivo,
   obtenerInstitucionActiva,
   obtenerMedicos,
+  buscarMejorMedicoAs400,
   validarCedulaEcuatoriana,
   validarFormatoCedulaPaciente
 } from './medicos.js';
@@ -60,6 +61,7 @@ import {
 } from './epicrisis.js';
 import { inicializarContador, registrarFichaGenerada, mostrarModalEstadisticas } from './counter.js';
 import { inicializarModuloDerivacion, inicializarCedulasSppat, obtenerFilasCedulasSppatParaPdf } from './derivacionUi.js';
+import { iniciarVistaCapturaMovil } from './capturaMovil.js';
 
 // Inicializar configuración base
 initTheme();
@@ -509,75 +511,85 @@ async function aplicarDatosPacienteAutocompletado(datos, origen = 'AS400') {
       setIfVal('sppat_hora_atencion', hFmt);
     }
 
-    // Médico desde línea "Médico...:" (autocompleta especialidad si coincide en Médicos Frecuentes)
+    // Médico desde línea "Médico...:" (autocompleta especialidad si coincide en Médicos Frecuentes / nube)
     if (datos.medicoNombre || datos.medicoCedula) {
-      const normKey = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9\s]/g, '').replace(/\s+/g, ' ').trim();
-      const cedDigits = String(datos.medicoCedula || '').replace(/\D/g, '');
-      const nomKey = normKey(datos.medicoNombre);
-      let medMatch = null;
-      try {
-        const listaMeds = obtenerMedicos(obtenerEstablecimientoActivo(), { incluirTodos: true }) || [];
-        medMatch = listaMeds.find(m => {
-          const mCed = String(m.cedula || m.registroMsp || '').replace(/\D/g, '');
-          if (cedDigits && mCed && (
-            mCed === cedDigits ||
-            mCed.endsWith(cedDigits) ||
-            cedDigits.endsWith(mCed) ||
-            (cedDigits.length >= 6 && mCed.startsWith(cedDigits))
-          )) return true;
-          const mNom = normKey(m.nombreCompleto || [m.primerApellido, m.segundoApellido, m.primerNombre, m.segundoNombre].filter(Boolean).join(' '));
-          if (nomKey && mNom) {
-            if (mNom === nomKey) return true;
-            if (nomKey.length >= 10 && mNom.startsWith(nomKey)) return true;
-          }
-          return false;
-        }) || null;
-      } catch (_) {}
+      const estabActual = obtenerEstablecimientoActivo();
+      let listaMeds = [];
+      try { listaMeds = obtenerMedicos(estabActual, { incluirTodos: true }) || []; } catch (_) {}
+      let { match: medMatch, matchValido: medMatchValido } = buscarMejorMedicoAs400(listaMeds, {
+        medicoNombre: datos.medicoNombre,
+        medicoCedula: datos.medicoCedula
+      });
+
+      // Si no está completo en caché local y hay conexión, sincronizar con la nube antes de avisar
+      if (!medMatchValido && (typeof navigator === 'undefined' || navigator.onLine)) {
+        try {
+          await sincronizarMedicosNube(estabActual, obtenerInstitucionActiva());
+          listaMeds = obtenerMedicos(estabActual, { incluirTodos: true }) || [];
+          const retry = buscarMejorMedicoAs400(listaMeds, {
+            medicoNombre: datos.medicoNombre,
+            medicoCedula: datos.medicoCedula
+          });
+          medMatch = retry.match;
+          medMatchValido = retry.matchValido;
+        } catch (_) {}
+      }
 
       // Priorizar los datos completos guardados en la nube (el AS400 suele recortar cédula a 8 dígitos y nombres largos)
-      const medMatchValido = (medMatch && validarCedulaEcuatoriana(String(medMatch.cedula || '').replace(/\D/g, ''))) ? medMatch : null;
-      const medFull = (medMatchValido?.nombreCompleto || medMatch?.nombreCompleto || datos.medicoNombre || '').trim().toUpperCase();
-      const medDoc = (medMatchValido?.cedula || medMatchValido?.registroMsp || medMatch?.cedula || datos.medicoCedula || '').trim();
-      const medEsp = (medMatchValido?.especialidad || medMatchValido?.cargo || medMatch?.especialidad || medMatch?.cargo || '').trim().toUpperCase();
-      const pNom = (medMatchValido?.primerNombre || medMatch?.primerNombre || datos.medicoPrimerNombre || '').trim().toUpperCase();
-      const sNom = (medMatchValido?.segundoNombre || medMatch?.segundoNombre || datos.medicoSegundoNombre || '').trim().toUpperCase();
-      const pApe = (medMatchValido?.primerApellido || medMatch?.primerApellido || datos.medicoPrimerApellido || '').trim().toUpperCase();
-      const sApe = (medMatchValido?.segundoApellido || medMatch?.segundoApellido || datos.medicoSegundoApellido || '').trim().toUpperCase();
+      const elegido = medMatchValido || medMatch;
+      const medFull = (elegido?.nombreCompleto || datos.medicoNombre || '').trim().toUpperCase();
+      const medDoc = (elegido?.cedula || elegido?.registroMsp || datos.medicoCedula || '').trim();
+      const medEsp = (elegido?.especialidad || elegido?.cargo || '').trim().toUpperCase();
+      const pNom = (elegido?.primerNombre || datos.medicoPrimerNombre || '').trim().toUpperCase();
+      const sNom = (elegido?.segundoNombre || datos.medicoSegundoNombre || '').trim().toUpperCase();
+      const pApe = (elegido?.primerApellido || datos.medicoPrimerApellido || '').trim().toUpperCase();
+      const sApe = (elegido?.segundoApellido || datos.medicoSegundoApellido || '').trim().toUpperCase();
 
       const medDocDigits = medDoc.replace(/\D/g, '');
-      if (!medMatchValido || !validarCedulaEcuatoriana(medDocDigits) || !medEsp) {
+      const medicoConfirmadoEnNube = Boolean(medMatchValido && validarCedulaEcuatoriana(medDocDigits) && medEsp);
+      if (!medicoConfirmadoEnNube) {
         medicoAs400NoGuardado = medFull || medDoc || (datos.medicoNombre || datos.medicoCedula || '').trim().toUpperCase();
       }
 
+      // Suprimir popup de autocompletado mientras llenamos campos del médico programáticamente
+      const setMedSilent = (id, val, forceEmpty = false) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        if (!val && !forceEmpty) return;
+        el.dataset.suppressMedAc = '1';
+        try {
+          el.value = val;
+          el.dispatchEvent(new Event('change', { bubbles: true }));
+        } finally {
+          setTimeout(() => { delete el.dataset.suppressMedAc; }, 80);
+        }
+      };
+
+      const cerrarMenusMed = () => {
+        document.querySelectorAll('.medicos-autocomplete-menu, .cie10-autocomplete-menu, .medicos-autocomplete-dropdown, .medico-dropdown, .autocomplete-medicos').forEach(dd => {
+          dd.style.display = 'none';
+          if (dd.classList.contains('medicos-autocomplete-menu')) dd.innerHTML = '';
+        });
+      };
+
       if (modoAppActual === 'epicrisis' || modoAppActual === 'derivacion') {
-        if (pNom) setIfVal('epicrisis_med1_primer_nombre', pNom);
-        if (document.getElementById('epicrisis_med1_segundo_nombre')) {
-          document.getElementById('epicrisis_med1_segundo_nombre').value = sNom;
-        }
-        if (pApe) setIfVal('epicrisis_med1_primer_ape', pApe);
-        if (document.getElementById('epicrisis_med1_segundo_ape')) {
-          document.getElementById('epicrisis_med1_segundo_ape').value = sApe;
-        }
-        if (medFull) setIfVal('epicrisis_med1_nombre', medFull);
-        if (medDoc) setIfVal('epicrisis_med1_doc', medDoc);
-        if (medEsp) setIfVal('epicrisis_med1_esp', medEsp);
+        if (pNom) setMedSilent('epicrisis_med1_primer_nombre', pNom);
+        setMedSilent('epicrisis_med1_segundo_nombre', sNom, true);
+        if (pApe) setMedSilent('epicrisis_med1_primer_ape', pApe);
+        setMedSilent('epicrisis_med1_segundo_ape', sApe, true);
+        if (medFull) setMedSilent('epicrisis_med1_nombre', medFull);
+        if (medDoc) setMedSilent('epicrisis_med1_doc', medDoc);
+        if (medEsp) setMedSilent('epicrisis_med1_esp', medEsp);
       } else if (modoAppActual === 'f008') {
         _sincronizandoMedPrefix.f008 = true;
         try {
-          const elNom = document.getElementById('f008_medico_nombre');
-          const elDoc = document.getElementById('f008_medico_cedula');
-          const elEsp = document.getElementById('f008_medico_esp');
-          const elPN = document.getElementById('f008_med_primer_nombre');
-          const elSN = document.getElementById('f008_med_segundo_nombre');
-          const elPA = document.getElementById('f008_med_primer_ape');
-          const elSA = document.getElementById('f008_med_segundo_ape');
-          if (elPN && pNom) elPN.value = pNom;
-          if (elSN) elSN.value = sNom;
-          if (elPA && pApe) elPA.value = pApe;
-          if (elSA) elSA.value = sApe;
-          if (elNom && medFull) elNom.value = medFull;
-          if (elDoc && medDoc) elDoc.value = medDoc;
-          if (elEsp && medEsp) elEsp.value = medEsp;
+          if (pNom) setMedSilent('f008_med_primer_nombre', pNom);
+          setMedSilent('f008_med_segundo_nombre', sNom, true);
+          if (pApe) setMedSilent('f008_med_primer_ape', pApe);
+          setMedSilent('f008_med_segundo_ape', sApe, true);
+          if (medFull) setMedSilent('f008_medico_nombre', medFull);
+          if (medDoc) setMedSilent('f008_medico_cedula', medDoc);
+          if (medEsp) setMedSilent('f008_medico_esp', medEsp);
         } finally {
           _sincronizandoMedPrefix.f008 = false;
         }
@@ -585,31 +597,28 @@ async function aplicarDatosPacienteAutocompletado(datos, origen = 'AS400') {
         _sincronizandoMedPrefix.sppat = true;
         _sincronizandoMedicoSppat = true;
         try {
-          const elNom = document.getElementById('sppat_medico_nombre');
-          const elDoc = document.getElementById('sppat_medico_cedula');
-          const elEsp = document.getElementById('sppat_medico_esp');
-          const elPN = document.getElementById('sppat_med_primer_nombre');
-          const elSN = document.getElementById('sppat_med_segundo_nombre');
-          const elPA = document.getElementById('sppat_med_primer_ape');
-          const elSA = document.getElementById('sppat_med_segundo_ape');
-          if (elPN && pNom) elPN.value = pNom;
-          if (elSN) elSN.value = sNom;
-          if (elPA && pApe) elPA.value = pApe;
-          if (elSA) elSA.value = sApe;
-          if (elNom && medFull) elNom.value = medFull;
-          if (elDoc && medDoc) elDoc.value = medDoc;
-          if (elEsp && medEsp) elEsp.value = medEsp;
+          if (pNom) setMedSilent('sppat_med_primer_nombre', pNom);
+          setMedSilent('sppat_med_segundo_nombre', sNom, true);
+          if (pApe) setMedSilent('sppat_med_primer_ape', pApe);
+          setMedSilent('sppat_med_segundo_ape', sApe, true);
+          if (medFull) setMedSilent('sppat_medico_nombre', medFull);
+          if (medDoc) setMedSilent('sppat_medico_cedula', medDoc);
+          if (medEsp) setMedSilent('sppat_medico_esp', medEsp);
         } finally {
           _sincronizandoMedPrefix.sppat = false;
           _sincronizandoMedicoSppat = false;
         }
       } else {
-        if (medFull) setIfVal('medico_tratante', medFull);
-        if (medEsp) setIfVal('medico_cargo', medEsp);
+        if (medFull) setMedSilent('medico_tratante', medFull);
+        if (medEsp) setMedSilent('medico_cargo', medEsp);
       }
-      document.querySelectorAll('.medicos-autocomplete-dropdown, .medico-dropdown, .autocomplete-medicos').forEach(dd => {
-        dd.style.display = 'none';
-      });
+
+      cerrarMenusMed();
+      setTimeout(cerrarMenusMed, 0);
+      if (medicoConfirmadoEnNube && document.activeElement && /med|medico_tratante/i.test(document.activeElement.id || '')) {
+        try { document.activeElement.blur(); } catch (_) {}
+      }
+      window._ultimoMedicoConfirmadoAs400 = medicoConfirmadoEnNube ? medFull : '';
     }
   }
   actualizarBadgeEdad();
@@ -638,14 +647,17 @@ async function aplicarDatosPacienteAutocompletado(datos, origen = 'AS400') {
         });
       }, 180);
     } else {
+      const confMed = window._ultimoMedicoConfirmadoAs400;
       setTimeout(() => {
         Swal.fire({
           toast: true,
           position: 'top-end',
           icon: 'success',
-          title: origen === 'AS400' ? 'Datos importados desde AS400' : 'Paciente autocompletado',
+          title: origen === 'AS400'
+            ? (confMed ? `Datos AS400 listos · Médico confirmado (${confMed})` : 'Datos importados desde AS400')
+            : 'Paciente autocompletado',
           showConfirmButton: false,
-          timer: 1900
+          timer: confMed ? 2600 : 1900
         });
       }, 120);
     }
@@ -686,6 +698,15 @@ export async function abrirModalPegarAs400Paciente() {
 // LISTENERS PRINCIPALES DE CARGA (DOMContentLoaded)
 // ==========================================
 document.addEventListener('DOMContentLoaded', () => {
+  // Si la URL trae ?captura=<token>, abrir vista mínima móvil para enviar fotos a la PC en vivo
+  try {
+    const params = new URLSearchParams(window.location.search || '');
+    const tokenCaptura = (params.get('captura') || '').trim();
+    if (tokenCaptura) {
+      iniciarVistaCapturaMovil(tokenCaptura);
+      return;
+    }
+  } catch (_) {}
 
   // Iniciamos Validación de Cédula
   setupValidacionCedula();
@@ -1496,6 +1517,16 @@ export function cambiarModoApp(modo, esCargaInicial = false) {
 
   if (contDerivacion) contDerivacion.style.display = modo === 'derivacion' ? 'block' : 'none';
 
+  // Adaptar botón Limpiar / Nueva derivación en el header
+  const btnLimpiarHdr = document.getElementById('btnLimpiarHeader');
+  const btnLimpiarHdrMob = document.getElementById('btnLimpiarHeaderMobile');
+  if (btnLimpiarHdr) {
+    btnLimpiarHdr.textContent = modo === 'derivacion' ? 'Nueva derivación' : 'Limpiar Ficha';
+  }
+  if (btnLimpiarHdrMob) {
+    btnLimpiarHdrMob.setAttribute('title', modo === 'derivacion' ? 'Nueva derivación' : 'Limpiar Ficha');
+  }
+
   if (modo === 'derivacion') {
     if (headerTitulo) headerTitulo.innerText = 'Derivación';
     if (headerBadge) {
@@ -1544,6 +1575,7 @@ export function cambiarModoApp(modo, esCargaInicial = false) {
     if (btnGenEpicrisisPdfBottom) btnGenEpicrisisPdfBottom.style.display = 'none';
 
     inicializarModuloDerivacion();
+    window.actualizarEtiquetaBotonPdfDerivacion?.();
   } else if (modo === 'sppat') {
     // Switcher Superior Izquierdo
     if (headerTitulo) headerTitulo.innerText = 'Expediente SPPAT';

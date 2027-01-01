@@ -21,6 +21,10 @@ import {
   compilarPdfDerivacion,
   agregarPdfNormalizadoAPdf
 } from '../js/derivacionPdf.js';
+import {
+  detectarTarjetasDesdeRGBA,
+  ajustarEsquinaDesdeRGBA
+} from '../js/derivacionScanner.js';
 
 const require = createRequire(import.meta.url);
 const PDFLib = require(path.resolve('vendor/pdf-lib.min.js'));
@@ -372,6 +376,42 @@ PACIENTE ACUDIO A EMERGENCIA HACE 3 DIAS. PADRE CEDULA 1309998887.
   `);
   assert.equal(p053Guard.medicoCedula, '', 'No debe robar la cédula de un tercero en el relato');
   assert.equal(p053Guard.servicioSolicita, '', 'No debe inferir EMERGENCIAS desde el relato clínico');
+  assert.equal(p053Guard.alertaAdmision.requiereActualizacion, true, 'Debe alertar si faltan dirección y teléfono');
+  assert.ok(p053Guard.alertaAdmision.motivos.length === 2);
+
+  // Teléfonos repetidos o secuenciales en 053 deben disparar alerta de Admisión
+  const p053TelRep = parsearTexto053('PROVINCIA CANTÓN PARROQUIA\nMANABI PORTOVIEJO COLON\nTELEFONO: 0999999999');
+  assert.equal(p053TelRep.alertaAdmision.requiereActualizacion, true);
+  assert.ok(p053TelRep.alertaAdmision.motivos[0].includes('repetidos'));
+
+  const p053Ok = parsearTexto053('PROVINCIA CANTÓN PARROQUIA\nMANABI PORTOVIEJO COLON\nTELEFONO: 0987451236');
+  assert.equal(p053Ok.alertaAdmision.requiereActualizacion, false);
+
+  // Dirección en blanco seguida de "REFERENCIA DERIVACIÓN X" NO debe tomarse como dirección válida
+  const p053VacioReal = parsearTexto053(`
+No. TELÉFONO (CELULAR O CONVENCIONAL)
+LUGAR DE RESIDENCIA ACTUAL
+PROVINCIA CANTÓN PARROQUIA
+REFERENCIA DERIVACIÓN X
+  `);
+  assert.equal(p053VacioReal.telefono, '');
+  assert.equal(p053VacioReal.residencia, '');
+  assert.equal(p053VacioReal.alertaAdmision.requiereActualizacion, true);
+  assert.equal(p053VacioReal.alertaAdmision.motivos.length, 2);
+
+  // Parroquia multilínea real ("FRANCISCO\nPACHECO")
+  const p053Multi = parsearTexto053(`
+No. TELÉFONO (CELULAR O CONVENCIONAL)
+963743265
+LUGAR DE RESIDENCIA ACTUAL
+PROVINCIA CANTÓN PARROQUIA
+MANABI PORTOVIEJO FRANCISCO
+PACHECO
+REFERENCIA DERIVACIÓN X
+  `);
+  assert.equal(p053Multi.telefono, '963743265');
+  assert.equal(p053Multi.residencia, 'MANABI PORTOVIEJO FRANCISCO PACHECO');
+  assert.equal(p053Multi.alertaAdmision.requiereActualizacion, false);
 
   // Con conflicto real de CIE-10
   const conConf = fusionarDatosDerivacion({
@@ -557,4 +597,169 @@ await test('Contratos HTML, CSS, Storage, Cloud, Main y Service Worker para Deri
   assert.ok(sw.includes('./js/derivacion.js') && sw.includes('./js/derivacionUi.js'));
   assert.ok(sw.includes('./js/derivacionStore.js') && sw.includes('./js/derivacionPdf.js'));
   assert.ok(!sw.includes('opencv.js') && !sw.includes('pdf.min.js'), 'OpenCV.js y PDF.js deben mantenerse fuera del precache inicial');
+});
+
+await test('Detector Sobel / convex hull / RDP (claro sobre claro, grupal 2–3, inclinada, ruido e imán)', () => {
+  function mkBuf(w, h, bg, noise = 0) {
+    const d = new Uint8ClampedArray(w * h * 4);
+    let seed = 42;
+    const rand = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return (seed / 0xffffffff) - 0.5; };
+    for (let i = 0; i < w * h * 4; i += 4) {
+      const n = noise ? rand() * noise : 0;
+      d[i] = Math.max(0, Math.min(255, Math.round(bg[0] + n)));
+      d[i + 1] = Math.max(0, Math.min(255, Math.round(bg[1] + n)));
+      d[i + 2] = Math.max(0, Math.min(255, Math.round(bg[2] + n)));
+      d[i + 3] = 255;
+    }
+    return d;
+  }
+  function fillRect(d, w, h, x0, y0, x1, y1, col, border) {
+    for (let y = y0; y <= y1; y++) {
+      for (let x = x0; x <= x1; x++) {
+        if (x < 0 || x >= w || y < 0 || y >= h) continue;
+        const isB = border && (x <= x0 + 1 || x >= x1 - 1 || y <= y0 + 1 || y >= y1 - 1);
+        const c = isB ? border : col;
+        const i = (y * w + x) * 4;
+        d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2];
+      }
+    }
+  }
+  function fillRotRect(d, w, h, cx, cy, rw, rh, angRad, col, border) {
+    const cs = Math.cos(angRad); const sn = Math.sin(angRad);
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const lx = (x - cx) * cs + (y - cy) * sn;
+        const ly = -(x - cx) * sn + (y - cy) * cs;
+        if (Math.abs(lx) <= rw / 2 && Math.abs(ly) <= rh / 2) {
+          const isB = border && (Math.abs(lx) >= rw / 2 - 2 || Math.abs(ly) >= rh / 2 - 2);
+          const c = isB ? border : col;
+          const i = (y * w + x) * 4;
+          d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2];
+        }
+      }
+    }
+  }
+
+  // 1. Tarjeta clara sobre fondo claro con borde sutil y algo de ruido
+  const bLight = mkBuf(320, 240, [226, 222, 215], 10);
+  fillRect(bLight, 320, 240, 60, 55, 250, 175, [238, 240, 243], [125, 125, 130]);
+  const rLight = detectarTarjetasDesdeRGBA(bLight, 320, 240, { modo: 'individual', tipo: 'cedula' });
+  assert.equal(rLight.length, 1);
+  assert.ok(Math.abs(rLight[0][0].x - 60) <= 10 && Math.abs(rLight[0][0].y - 55) <= 10, `TL claro: ${JSON.stringify(rLight[0][0])}`);
+  assert.ok(Math.abs(rLight[0][2].x - 250) <= 10 && Math.abs(rLight[0][2].y - 175) <= 10, `BR claro: ${JSON.stringify(rLight[0][2])}`);
+
+  // 2. Tarjeta inclinada (~12°)
+  const bTilt = mkBuf(320, 240, [50, 60, 75], 6);
+  fillRotRect(bTilt, 320, 240, 160, 120, 190, 118, 0.21, [230, 234, 240], [160, 165, 170]);
+  const rTilt = detectarTarjetasDesdeRGBA(bTilt, 320, 240, { modo: 'individual', tipo: 'cedula' });
+  assert.equal(rTilt.length, 1);
+  const wTilt = Math.hypot(rTilt[0][1].x - rTilt[0][0].x, rTilt[0][1].y - rTilt[0][0].y);
+  const hTilt = Math.hypot(rTilt[0][3].x - rTilt[0][0].x, rTilt[0][3].y - rTilt[0][0].y);
+  assert.ok(wTilt > 165 && wTilt < 215 && hTilt > 98 && hTilt < 140, `Tilt dims ${wTilt.toFixed(1)}x${hTilt.toFixed(1)}`);
+
+  // 3. Modo grupal: 3 cédulas apiladas verticalmente
+  const bGrp3 = mkBuf(320, 380, [42, 54, 68], 4);
+  fillRect(bGrp3, 320, 380, 65, 18, 255, 118, [235, 237, 240], [170, 170, 175]);
+  fillRect(bGrp3, 320, 380, 62, 138, 252, 238, [235, 237, 240], [170, 170, 175]);
+  fillRect(bGrp3, 320, 380, 68, 258, 258, 358, [235, 237, 240], [170, 170, 175]);
+  const rGrp3 = detectarTarjetasDesdeRGBA(bGrp3, 320, 380, { modo: 'grupal', maxTarjetas: 3, tipo: 'cedula' });
+  assert.equal(rGrp3.length, 3, `Esperaba 3 tarjetas en grupal, obtuvo ${rGrp3.length}`);
+
+  // 4. Imán suave a borde
+  const snap = ajustarEsquinaDesdeRGBA(bLight, 320, 240, { x: 66, y: 61 }, 18);
+  assert.ok(Math.abs(snap.y - 55) <= 4, `Esperaba snap cercano a y=55, obtuvo y=${snap.y}`);
+});
+
+await test('Generador QR local offline (vendor/qrcode.min.js) + contratos QR, SPPAT y modo imprimir', () => {
+  const qrSrc = fs.readFileSync('vendor/qrcode.min.js', 'utf8');
+  const fn = new Function(`${qrSrc}\nreturn qrcode;`);
+  const qrcode = fn();
+  const qr = qrcode(0, 'M');
+  qr.addData('https://example.com/app/?captura=0123456789abcdef0123');
+  qr.make();
+  const svg = qr.createSvgTag({ cellSize: 5, margin: 4, scalable: true });
+  assert.ok(svg.includes('<svg') && svg.includes('</svg>'));
+
+  const html = fs.readFileSync('index.html', 'utf8');
+  const cloud = fs.readFileSync('js/cloud.js', 'utf8');
+  const derivUi = fs.readFileSync('js/derivacionUi.js', 'utf8');
+  const main = fs.readFileSync('js/main.js', 'utf8');
+  const sw = fs.readFileSync('sw.js', 'utf8');
+
+  assert.ok(html.includes('id="vistaCapturaMovil"'));
+  assert.ok(html.includes('id="modalCapturaQr"'));
+  assert.ok(html.includes('id="drvEditorIman"'));
+  assert.ok(html.includes('id="btnLimpiarHeader"') && html.includes('id="drvModeCardImprimir"') && html.includes('id="drvModeCardFirmados"'));
+  assert.ok(html.includes('id="btnDrvExportarPdf"') && html.includes('id="drvFirmadoPanelImprimir"') && html.includes('id="drvFirmadoPanelContainer"'));
+  assert.ok(main.includes("'Nueva derivación'") && main.includes('actualizarEtiquetaBotonPdfDerivacion'));
+  assert.ok(main.includes('buscarMejorMedicoAs400') && main.includes('medicos-autocomplete-menu'));
+  assert.ok(html.includes("abrirQrCapturaMovil('derivacion')") && html.includes("abrirQrCapturaMovil('sppat')"));
+  assert.ok(html.includes('./vendor/qrcode.min.js'));
+  assert.ok(html.indexOf('id="modalCapturaQr"') > html.indexOf('id="modalEditorCedula"'));
+
+  assert.ok(cloud.includes('capturas_sesion') && cloud.includes('onSnapshot'));
+  assert.ok(cloud.includes('crearSesionCapturaMovil') && cloud.includes('cerrarYLimpiarSesionCapturaMovil'));
+  assert.ok(cloud.includes('sppatCedulasCloud') && cloud.includes('obtenerSnapshotCedulasSppatParaNube'));
+  assert.ok(derivUi.includes('form053Digital') && derivUi.includes('generarEpicrisisPdfDoc'));
+  assert.ok(derivUi.includes('ajustarEsquinaABorde') && derivUi.includes('abrirQrCapturaMovil'));
+  assert.ok(main.includes('iniciarVistaCapturaMovil'));
+  assert.ok(sw.includes('./js/capturaMovil.js') && sw.includes('./vendor/qrcode.min.js'));
+});
+
+await test('Modo imprimir sin escanear: compila 053 digital + Epicrisis 006 + Cédulas + SSC + IESS en orden', async () => {
+  const mkPdf = async (pages) => {
+    const d = await PDFLib.PDFDocument.create();
+    for (let i = 0; i < pages; i++) {
+      const p = d.addPage([A4_W, A4_H]);
+      p.drawText(`PAG ${i + 1}`, { x: 40, y: 700, size: 18 });
+    }
+    return await d.save();
+  };
+  const b053 = await mkPdf(1);
+  const bEpi = await mkPdf(2);
+  const bIess = await mkPdf(1);
+  const res = await compilarPdfDerivacion(
+    {
+      nombrePaciente: 'MACIAS CEDEÑO MATEO GAEL',
+      fechaActualizacion: '2026-12-28',
+      fechasPorTipo: { REFERENCIA: '2026-12-27', EPICRISIS: '2026-12-28', PRELACION: '2026-12-28' },
+      membretar: true,
+      tipoSalida: 'DERIVACION',
+      secciones: ['referencia053', 'epicrisis', 'cedulas', 'ssc', 'calificacion'],
+      referencia053: { tipo: 'pdf', bytes: b053, mime: 'application/pdf' },
+      epicrisis: { tipo: 'pdf', bytes: bEpi, mime: 'application/pdf' },
+      filasCedulas: [{ etiqueta: 'Paciente', anverso: { dataUrl: TINY_JPEG_DATAURL }, reverso: { dataUrl: TINY_JPEG_DATAURL } }],
+      ssc: { carnetAnverso: { dataUrl: TINY_JPEG_DATAURL }, carnetReverso: { dataUrl: TINY_JPEG_DATAURL }, comprobantePago: { dataUrl: TINY_JPEG_DATAURL } },
+      calificacionIess: { tipo: 'pdf', bytes: bIess, mime: 'application/pdf' }
+    },
+    PDFLib
+  );
+  // 1 (053) + 2 (Epicrisis) + 1 (Cédulas) + 1 (SSC) + 1 (IESS) = 6 páginas
+  assert.equal(res.pageCount, 6);
+  assert.equal(res.fileName, 'MACIAS CEDEÑO MATEO GAEL – DERIVACION – 28-12-2026.pdf');
+});
+
+await test('buscarMejorMedicoAs400: orden invertido, nombre/cédula truncados y prioridad registro válido', async () => {
+  const { buscarMejorMedicoAs400 } = await import('../js/medicos.js');
+  const lista = [
+    // Duplicado incompleto que aparece primero (8 dígitos + sin especialidad)
+    { nombreCompleto: 'CEDEÑO MUÑOZ BRYAN ELIAS', cedula: '13108105', especialidad: '' },
+    // Registro completo válido guardado en la nube en orden "NOMBRES APELLIDOS"
+    { nombreCompleto: 'BRYAN ELIAS CEDEÑO MUÑOZ', cedula: '1310810559', especialidad: 'MEDICO EMERGENCIOLOGO' },
+    // Médico con nombre largo que AS400 corta ("CARLOS ENRIQU")
+    { nombreCompleto: 'CARLOS ENRIQUE GUERRERO PIN', cedula: '1307231801', especialidad: 'PEDIATRA' }
+  ];
+
+  // Caso 1: AS400 da 8 dígitos + "CEDEÑO MUÑOZ BRYAN ELIAS" → debe elegir el de 10 dígitos válido
+  const r1 = buscarMejorMedicoAs400(lista, { medicoNombre: 'CEDEÑO MUÑOZ BRYAN ELIAS', medicoCedula: '13108105' });
+  assert.equal(r1.matchValido?.cedula, '1310810559');
+  assert.equal(r1.matchValido?.especialidad, 'MEDICO EMERGENCIOLOGO');
+
+  // Caso 2: Solo nombre en orden AS400 invertido (sin cédula)
+  const r2 = buscarMejorMedicoAs400(lista, { medicoNombre: 'CEDEÑO MUÑOZ BRYAN ELIAS', medicoCedula: '' });
+  assert.equal(r2.matchValido?.cedula, '1310810559');
+
+  // Caso 3: Nombre truncado por AS400 ("GUERRERO PIN CARLOS ENRIQU")
+  const r3 = buscarMejorMedicoAs400(lista, { medicoNombre: 'GUERRERO PIN CARLOS ENRIQU', medicoCedula: '13072318' });
+  assert.equal(r3.matchValido?.cedula, '1307231801');
 });

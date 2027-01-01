@@ -2,6 +2,7 @@
 import {
   PORTAL_IESS_CALIFICACION_URL,
   parsearTexto053,
+  evaluarActualizacionDatosAdmision053,
   parsearTextoCertificadoIess,
   generarChecklistDocumentos,
   extraerDatosDesdeEpicrisis,
@@ -25,10 +26,11 @@ import {
   esquinasPorDefecto,
   ordenarEsquinas,
   detectarTarjetasEnCanvas,
+  ajustarEsquinaABorde,
   recortarYProcesarTarjeta
 } from './derivacionScanner.js';
 import { compilarPdfDerivacion } from './derivacionPdf.js';
-import { asegurarPdfLib } from './epicrisis.js';
+import { asegurarPdfLib, recopilarDatosEpicrisis, generarEpicrisisPdfDoc } from './epicrisis.js';
 import { mostrarLoader, ocultarLoader, abrirVisorPdf, debeUsarVisorPdf } from './ui.js';
 import { registrarFichaGenerada } from './counter.js';
 import { saveFormData, loadFormData, resetearCamposBaseEnDOM } from './storage.js';
@@ -71,11 +73,13 @@ let _iniciado = false;
 let _initPromise = null;
 
 // Archivos binarios / imágenes procesadas
-let _modoSubidaFirmados = 'pdf_unico'; // 'pdf_unico' | 'separado'
+let _modoSubidaFirmados = 'pdf_unico'; // 'imprimir' | 'pdf_unico' | 'separado'
+let _ultimoSubModoFirmado = 'pdf_unico'; // recuerda 'pdf_unico' | 'separado' al volver a la tarjeta "Ya firmados"
 let _ordenPdfFirmado = '053-epi'; // '053-epi' (default: orden oficial) | 'epi-053'
 let _pdfUnicoFirmado = null; // { bytes, name }
 let _thumbCache = {
   referencia053: { sig: '', thumbs: [] },
+  form053Digital: { sig: '', thumbs: [] },
   epicrisis: { sig: '', thumbs: [] },
   calificacionIess: { sig: '', thumbs: [] }
 };
@@ -101,6 +105,7 @@ let _archivos = {
     comprobantePago: null
   },
   calificacionIess: null, // { tipo: 'pdf'|'img', bytes?, dataUrl?, mime, name }
+  form053Digital: null,   // PDF digital del Paso 2 (para modo "Para imprimir sin escanear" y nube)
   referencia053: null,
   epicrisis: null // PDF, img o { tipo: 'imgs', pages: [p1, p2], name }
 };
@@ -229,8 +234,11 @@ function restaurarCamposTexto() {
     if (saved._modoSubidaCedulas === 'grupal' || saved._modoSubidaCedulas === 'individual') {
       _modoSubidaCedulas = saved._modoSubidaCedulas;
     }
-    if (saved._modoSubidaFirmados === 'separado' || saved._modoSubidaFirmados === 'pdf_unico') {
+    if (saved._modoSubidaFirmados === 'separado' || saved._modoSubidaFirmados === 'pdf_unico' || saved._modoSubidaFirmados === 'imprimir') {
       _modoSubidaFirmados = saved._modoSubidaFirmados;
+      if (_modoSubidaFirmados === 'separado' || _modoSubidaFirmados === 'pdf_unico') {
+        _ultimoSubModoFirmado = _modoSubidaFirmados;
+      }
     }
     if (saved._ordenPdfFirmado === 'epi-053' || saved._ordenPdfFirmado === '053-epi') {
       _ordenPdfFirmado = saved._ordenPdfFirmado;
@@ -259,6 +267,7 @@ async function persistirArchivos() {
       guardarArchivoDerivacion('slot_grupal', _archivos.grupal),
       guardarArchivoDerivacion('slot_ssc', _archivos.ssc),
       guardarArchivoDerivacion('slot_calificacionIess', _archivos.calificacionIess),
+      guardarArchivoDerivacion('slot_form053Digital', _archivos.form053Digital),
       guardarArchivoDerivacion('slot_referencia053', _archivos.referencia053),
       guardarArchivoDerivacion('slot_epicrisis', _archivos.epicrisis)
     ]);
@@ -269,11 +278,12 @@ async function persistirArchivos() {
 
 async function restaurarArchivos() {
   try {
-    const [cedulas, grupal, ssc, calif, ref053, epi, legacy] = await Promise.all([
+    const [cedulas, grupal, ssc, calif, f053Dig, ref053, epi, legacy] = await Promise.all([
       obtenerArchivoDerivacion('slot_cedulas'),
       obtenerArchivoDerivacion('slot_grupal'),
       obtenerArchivoDerivacion('slot_ssc'),
       obtenerArchivoDerivacion('slot_calificacionIess'),
+      obtenerArchivoDerivacion('slot_form053Digital'),
       obtenerArchivoDerivacion('slot_referencia053'),
       obtenerArchivoDerivacion('slot_epicrisis'),
       obtenerArchivoDerivacion('estado_archivos')
@@ -304,6 +314,7 @@ async function restaurarArchivos() {
     }
     const mapa = {
       calificacionIess: calif ?? legacy?.calificacionIess ?? null,
+      form053Digital: f053Dig ?? null,
       referencia053: ref053 ?? legacy?.referencia053 ?? null,
       epicrisis: epi ?? legacy?.epicrisis ?? null
     };
@@ -324,6 +335,16 @@ function renderizarResumen053() {
     return;
   }
   const dxStr = (Array.isArray(p.diagnosticos) ? p.diagnosticos : []).map(d => `${escapeHtml(d.cie)} ${escapeHtml(d.descripcion)}`).join(' | ') || 'No detectado';
+  const alertaAdm = p.alertaAdmision || ((p.nombrePaciente || p.cedula || _form053Nombre) ? evaluarActualizacionDatosAdmision053(p) : { requiereActualizacion: false, motivos: [] });
+  const alertaHtml = alertaAdm.requiereActualizacion
+    ? `
+      <div class="p-2 rounded-3 mt-2" style="background: rgba(245, 158, 11, 0.14); border: 1.5px solid rgba(245, 158, 11, 0.55); font-size: 0.81rem;">
+        <div class="fw-bold mb-1" style="color: #d97706;">⚠ Actualizar datos del paciente en Admisión</div>
+        <div class="mb-1">La Form. 053 presenta contacto faltante o de relleno:</div>
+        <ul class="mb-0 ps-3">${alertaAdm.motivos.map(m => `<li>${escapeHtml(m)}</li>`).join('')}</ul>
+      </div>
+    `
+    : '';
   res053.innerHTML = `
     <div class="p-2 rounded-3 mt-2" style="background: var(--apple-card); border: 1px solid var(--apple-border); font-size: 0.82rem;">
       <div class="fw-bold text-info mb-1">053 guardado: ${escapeHtml(_form053Nombre || 'Form. 053')}</div>
@@ -331,7 +352,9 @@ function renderizarResumen053() {
       <div><strong>Especialidad solicitada:</strong> ${escapeHtml(p.especialidadSolicitada || '—')} · <strong>CPT:</strong> ${p.codigoProcedimiento ? escapeHtml(p.codigoProcedimiento) : '<em>(vacío — edita si aplica)</em>'}</div>
       <div><strong>Diagnósticos:</strong> ${dxStr}</div>
       <div><strong>Médico 053:</strong> ${escapeHtml(p.medicoSolicita || '—')} · <strong>Fecha:</strong> ${escapeHtml(p.fecha053 || '—')} ${escapeHtml(p.hora053 || '')}</div>
+      <div><strong>Contacto 053:</strong> Tel: ${escapeHtml(p.telefono || 'Sin dato')} · Dir: ${escapeHtml(p.residencia || 'Sin dato')}</div>
     </div>
+    ${alertaHtml}
   `;
 }
 
@@ -687,10 +710,22 @@ export async function manejarSubida053Digital(file) {
   mostrarLoader('Leyendo Form. 053 digital...', 'Extrayendo datos con PDF.js local.');
   try {
     const ab = await file.arrayBuffer();
+    const bytesCopy = new Uint8Array(ab.slice(0));
     const texto = await extraerTextoPdfOrdenado(ab);
     const parsed = parsearTexto053(texto);
     _form053Cache = parsed;
     _form053Nombre = file.name;
+    // Conservar PDF digital del Paso 2 para "Para imprimir (sin escanear)" y sincronización en la nube
+    _archivos.form053Digital = {
+      tipo: 'pdf',
+      bytes: bytesCopy,
+      mime: 'application/pdf',
+      name: file.name || 'form053_digital.pdf',
+      pageCount: null
+    };
+    _thumbCache.form053Digital = { sig: '', thumbs: [] };
+    await persistirArchivos();
+    renderizarResumenAdjuntosPaso4();
 
     // Rellenar campos propios del 053 si están presentes
     const forzarSi = (id, v) => { if (v) setVal(id, v); };
@@ -708,7 +743,17 @@ export async function manejarSubida053Digital(file) {
     aplicarFusionEnFormulario();
     renderizarResumen053();
     guardarCamposTexto();
-    toast('success', 'Form. 053 leído correctamente');
+    if (parsed.alertaAdmision?.requiereActualizacion && typeof Swal !== 'undefined') {
+      Swal.fire({
+        icon: 'warning',
+        title: 'Actualizar datos en Admisión',
+        html: `Esta Form. 053 tiene datos de contacto faltantes o repetidos:<br><ul style="text-align:left;margin-top:8px;">${parsed.alertaAdmision.motivos.map(m => `<li>${escapeHtml(m)}</li>`).join('')}</ul><small class="text-muted">Pide al paciente/familiar actualizar dirección y teléfono en Admisión.</small>`,
+        confirmButtonText: 'Entendido',
+        confirmButtonColor: '#d97706'
+      });
+    } else {
+      toast('success', 'Form. 053 leído correctamente');
+    }
   } catch (err) {
     console.error('Error leyendo 053:', err);
     toast('error', 'No se pudo leer el 053', 'Asegúrate de que sea el PDF digital del HCAM (no escaneado).');
@@ -1226,7 +1271,7 @@ export async function editarRecorteSsc(slot) {
 }
 
 // ---------- Editor Modal Canvas (4 esquinas arrastrables + multi-recorte + filtros) ----------
-function abrirEditorRecorte({ destino, canvas, tarjetas, titulo, indiceInicial = 0, filtroInicial = null }) {
+export function abrirEditorRecorte({ destino, canvas, tarjetas, titulo, indiceInicial = 0, filtroInicial = null }) {
   _editor.destino = destino;
   _editor.canvas = canvas;
   _editor.tarjetas = (Array.isArray(tarjetas) && tarjetas.length > 0 ? tarjetas : [esquinasPorDefecto(canvas.width, canvas.height)]).map(ordenarEsquinas);
@@ -1533,6 +1578,15 @@ function enlazarEventosCanvasEditor() {
 
   const onUp = () => {
     if (_editor.dragCorner >= 0) {
+      const idx = _editor.dragCorner;
+      const useIman = document.getElementById('drvEditorIman')?.checked !== false;
+      if (useIman && _editor.canvas && _editor.tarjetas[_editor.indiceActivo]?.[idx]) {
+        const snapped = ajustarEsquinaABorde(_editor.canvas, _editor.tarjetas[_editor.indiceActivo][idx], 18);
+        _editor.tarjetas[_editor.indiceActivo][idx] = {
+          x: Math.max(0, Math.min(_editor.canvas.width, snapped.x)),
+          y: Math.max(0, Math.min(_editor.canvas.height, snapped.y))
+        };
+      }
       _editor.dragCorner = -1;
       dibujarEditorCanvas();
     }
@@ -1546,11 +1600,23 @@ function enlazarEventosCanvasEditor() {
   window.addEventListener('touchend', onUp);
 }
 
+export function enlazarEventosCanvasEditorPublic() {
+  enlazarEventosCanvasEditor();
+}
+
 export async function aplicarRecorteEditor() {
   if (!_editor.canvas || !_editor.destino) return;
   mostrarLoader('Aplicando recorte y filtro...', 'Procesando imagen real en el navegador.');
   try {
     const dest = _editor.destino;
+    if (dest.scope === 'qr' && typeof dest.onApply === 'function') {
+      const tipoQr = dest.tipo === 'carnet' ? 'carnet' : (dest.tipo === 'libre' ? 'libre' : 'cedula');
+      const cornersQr = _editor.tarjetas[0].map(p => ({ x: Math.round(p.x), y: Math.round(p.y) }));
+      const procQr = await recortarYProcesarTarjeta(_editor.canvas, cornersQr, { tipo: tipoQr, filtro: _editor.filtro });
+      await dest.onApply(procQr, _editor.filtro);
+      if (_editor.modalInst) _editor.modalInst.hide();
+      return;
+    }
     const isSppatScope = dest.scope === 'sppat';
     const targetCedulas = isSppatScope ? _sppatCedulas.cedulas : _archivos.cedulas;
     const targetGrupal = isSppatScope ? _sppatCedulas.grupal : _archivos.grupal;
@@ -1696,16 +1762,66 @@ async function dividirPdfFirmadoUnicoSegunOrden(bytes, name) {
   renderizarResumenAdjuntosPaso4();
 }
 
+export function actualizarEtiquetaBotonPdfDerivacion() {
+  const esImprimir = _modoSubidaFirmados === 'imprimir';
+  const texto = esImprimir ? 'Generar PDF para imprimir' : 'Generar PDF firmado';
+  const iconSvg = esImprimir
+    ? `<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>`
+    : `<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>`;
+
+  const btnBottom = document.getElementById('btnDrvExportarPdf');
+  if (btnBottom) {
+    btnBottom.innerHTML = `${iconSvg} ${texto}`;
+    btnBottom.classList.toggle('btn-drv-imprimir', esImprimir);
+    btnBottom.classList.toggle('btn-apple', !esImprimir);
+  }
+  if (typeof window !== 'undefined' && window.modoAppActual === 'derivacion') {
+    const btnHdr = document.getElementById('btnExportarHeader');
+    if (btnHdr) {
+      const hdrTxt = esImprimir ? 'PDF para imprimir' : 'PDF firmado';
+      btnHdr.innerHTML = `${iconSvg} ${hdrTxt}`;
+      btnHdr.setAttribute('title', texto);
+      btnHdr.classList.toggle('btn-drv-imprimir', esImprimir);
+      btnHdr.classList.toggle('btn-apple', !esImprimir);
+    }
+  }
+}
+
+export function seleccionarModoFirmadosTarjeta() {
+  setModoSubidaFirmados(_ultimoSubModoFirmado === 'separado' ? 'separado' : 'pdf_unico');
+}
+
 export function setModoSubidaFirmados(modo) {
-  _modoSubidaFirmados = modo === 'separado' ? 'separado' : 'pdf_unico';
+  _modoSubidaFirmados = (modo === 'separado' || modo === 'imprimir') ? modo : 'pdf_unico';
+  if (_modoSubidaFirmados === 'pdf_unico' || _modoSubidaFirmados === 'separado') {
+    _ultimoSubModoFirmado = _modoSubidaFirmados;
+  }
+  const esImprimir = _modoSubidaFirmados === 'imprimir';
   const esUnico = _modoSubidaFirmados === 'pdf_unico';
+  const esSep = _modoSubidaFirmados === 'separado';
+  const cardImp = document.getElementById('drvModeCardImprimir');
+  const cardFir = document.getElementById('drvModeCardFirmados');
+  if (cardImp) {
+    cardImp.classList.toggle('active', esImprimir);
+    cardImp.setAttribute('aria-selected', esImprimir ? 'true' : 'false');
+  }
+  if (cardFir) {
+    cardFir.classList.toggle('active', !esImprimir);
+    cardFir.setAttribute('aria-selected', !esImprimir ? 'true' : 'false');
+  }
   document.getElementById('btnDrvFirmadoPdfUnico')?.classList.toggle('active', esUnico);
-  document.getElementById('btnDrvFirmadoFotos')?.classList.toggle('active', !esUnico);
+  document.getElementById('btnDrvFirmadoFotos')?.classList.toggle('active', esSep);
+  const pImp = document.getElementById('drvFirmadoPanelImprimir');
+  const pCont = document.getElementById('drvFirmadoPanelContainer');
   const pUnico = document.getElementById('drvFirmadoPanelPdfUnico');
   const pFotos = document.getElementById('drvFirmadoPanelFotos');
+  if (pImp) pImp.style.display = esImprimir ? 'block' : 'none';
+  if (pCont) pCont.style.display = esImprimir ? 'none' : 'block';
   if (pUnico) pUnico.style.display = esUnico ? 'block' : 'none';
-  if (pFotos) pFotos.style.display = esUnico ? 'none' : 'block';
+  if (pFotos) pFotos.style.display = esSep ? 'block' : 'none';
+  actualizarEtiquetaBotonPdfDerivacion();
   guardarCamposTexto();
+  renderizarResumenAdjuntosPaso4();
 }
 
 export async function manejarSubidaFotoEpicrisis(pageIdx, file) {
@@ -1939,31 +2055,62 @@ export function renderizarResumenAdjuntosPaso4() {
     document.getElementById(id)?.classList.toggle('is-ready', Boolean(ok));
   };
 
-  // Sincronizar visuales del switch y orden
+  // Sincronizar visuales de las 2 tarjetas principales, sub-switch y botón PDF
+  const esImprimir = _modoSubidaFirmados === 'imprimir';
   const esUnico = _modoSubidaFirmados === 'pdf_unico';
+  const esSep = _modoSubidaFirmados === 'separado';
+  const cardImp = document.getElementById('drvModeCardImprimir');
+  const cardFir = document.getElementById('drvModeCardFirmados');
+  if (cardImp) {
+    cardImp.classList.toggle('active', esImprimir);
+    cardImp.setAttribute('aria-selected', esImprimir ? 'true' : 'false');
+  }
+  if (cardFir) {
+    cardFir.classList.toggle('active', !esImprimir);
+    cardFir.setAttribute('aria-selected', !esImprimir ? 'true' : 'false');
+  }
   document.getElementById('btnDrvFirmadoPdfUnico')?.classList.toggle('active', esUnico);
-  document.getElementById('btnDrvFirmadoFotos')?.classList.toggle('active', !esUnico);
+  document.getElementById('btnDrvFirmadoFotos')?.classList.toggle('active', esSep);
+  const pImp = document.getElementById('drvFirmadoPanelImprimir');
+  const pCont = document.getElementById('drvFirmadoPanelContainer');
   const pUnico = document.getElementById('drvFirmadoPanelPdfUnico');
   const pFotos = document.getElementById('drvFirmadoPanelFotos');
+  if (pImp) pImp.style.display = esImprimir ? 'block' : 'none';
+  if (pCont) pCont.style.display = esImprimir ? 'none' : 'block';
   if (pUnico) pUnico.style.display = esUnico ? 'block' : 'none';
-  if (pFotos) pFotos.style.display = esUnico ? 'none' : 'block';
+  if (pFotos) pFotos.style.display = esSep ? 'block' : 'none';
+  actualizarEtiquetaBotonPdfDerivacion();
   document.getElementById('btnDrvOrdenEpi053')?.classList.toggle('active', _ordenPdfFirmado === 'epi-053');
   document.getElementById('btnDrvOrden053Epi')?.classList.toggle('active', _ordenPdfFirmado === '053-epi');
 
   // 1. 053
-  const ok053 = Boolean(_archivos.referencia053);
-  const lbl053 = ok053 ? (_archivos.referencia053.tipo === 'pdf' ? 'PDF listo' : 'Foto lista') : 'Vacío';
-  setPill('drvEst_referencia053', ok053 ? lbl053 : 'Sin cargar', ok053);
+  const srcKey053 = esImprimir ? 'form053Digital' : 'referencia053';
+  const doc053Actual = esImprimir ? _archivos.form053Digital : _archivos.referencia053;
+  const ok053 = Boolean(doc053Actual);
+  const lbl053 = ok053
+    ? (esImprimir ? '053 digital lista' : (doc053Actual.tipo === 'pdf' ? 'PDF listo' : 'Foto lista'))
+    : (esImprimir ? 'Falta en Paso 2' : 'Vacío');
+  setPill('drvEst_referencia053', _archivos.referencia053 ? (_archivos.referencia053.tipo === 'pdf' ? 'PDF listo' : 'Foto lista') : 'Sin cargar', Boolean(_archivos.referencia053));
   setPill('drvPrevEst_053', lbl053, ok053);
   setCardReady('drvCardPrev_053', ok053);
 
   // 2. Epicrisis
-  const okEpi = Boolean(_archivos.epicrisis);
+  const epiDatos = esImprimir ? recopilarDatosEpicrisis() : null;
+  const okEpiAuto = Boolean(esImprimir && (epiDatos?.paciente_nombre_completo || epiDatos?.primer_apellido || val('drv_nombre_px')));
+  const okEpi = esImprimir ? okEpiAuto : Boolean(_archivos.epicrisis);
   const epiCount = _archivos.epicrisis?.tipo === 'imgs' ? (_archivos.epicrisis.pages?.filter(Boolean).length || 0) : (_archivos.epicrisis?.pageCount || 1);
-  const lblEpi = okEpi ? (_archivos.epicrisis.tipo === 'pdf' ? `${epiCount} pág PDF` : `${epiCount} foto${epiCount === 1 ? '' : 's'}`) : 'Vacío';
-  setPill('drvEst_epicrisis', okEpi ? lblEpi : 'Sin cargar', okEpi);
+  const lblEpi = esImprimir
+    ? (okEpiAuto ? 'Auto (2 págs)' : 'Llenar Paso 1')
+    : (Boolean(_archivos.epicrisis) ? (_archivos.epicrisis.tipo === 'pdf' ? `${epiCount} pág PDF` : `${epiCount} foto${epiCount === 1 ? '' : 's'}`) : 'Vacío');
+  setPill('drvEst_epicrisis', _archivos.epicrisis ? (_archivos.epicrisis.tipo === 'pdf' ? `${epiCount} pág PDF` : `${epiCount} foto${epiCount === 1 ? '' : 's'}`) : 'Sin cargar', Boolean(_archivos.epicrisis));
   setPill('drvPrevEst_epicrisis', lblEpi, okEpi);
   setCardReady('drvCardPrev_epicrisis', okEpi);
+
+  const estImp = document.getElementById('drvEstadoModoImprimir');
+  if (estImp && esImprimir) {
+    estImp.textContent = (ok053 && okEpiAuto) ? 'Listo para imprimir' : (!ok053 ? 'Sube 053 digital en Paso 2' : 'Completa Paso 1');
+    estImp.classList.toggle('is-ok', Boolean(ok053 && okEpiAuto));
+  }
 
   // 3. Cédulas
   const filasCed = obtenerFilasCedulasParaPdf();
@@ -1999,13 +2146,22 @@ export function renderizarResumenAdjuntosPaso4() {
   // Renderizar miniaturas async de PDFs/imágenes para 053, Epicrisis y Calificación IESS
   (async () => {
     const [t053, tEpi, tCal] = await Promise.all([
-      obtenerMiniaturasAdjunto('referencia053', 1),
-      obtenerMiniaturasAdjunto('epicrisis', 2),
+      obtenerMiniaturasAdjunto(srcKey053, 1),
+      esImprimir ? Promise.resolve([]) : obtenerMiniaturasAdjunto('epicrisis', 2),
       obtenerMiniaturasAdjunto('calificacionIess', 1)
     ]);
     if (token !== _renderPrevToken) return;
-    renderizarCajaMiniaturas(document.getElementById('drvThumb_053'), t053, '053 Firmada');
-    renderizarCajaMiniaturas(document.getElementById('drvThumb_epicrisis'), tEpi, 'Epicrisis Firmada');
+    renderizarCajaMiniaturas(document.getElementById('drvThumb_053'), t053, esImprimir ? '053 Digital (Paso 2)' : '053 Firmada');
+    if (esImprimir) {
+      const boxEpi = document.getElementById('drvThumb_epicrisis');
+      if (boxEpi) {
+        boxEpi.innerHTML = okEpiAuto
+          ? `<div class="drv-doc-empty" style="color: #059669; font-weight: 700;">Generada en vivo<br><span class="text-muted fw-normal">Form. 006 · Paso 1 (2 págs)</span></div>`
+          : `<div class="drv-doc-empty">Completa la Epicrisis en Paso 1</div>`;
+      }
+    } else {
+      renderizarCajaMiniaturas(document.getElementById('drvThumb_epicrisis'), tEpi, 'Epicrisis Firmada');
+    }
     renderizarCajaMiniaturas(document.getElementById('drvThumb_calificacion'), tCal, 'Calificación IESS', !_archivos.calificacionIess ? txtIess : '');
   })();
 
@@ -2047,8 +2203,28 @@ export async function exportarPdfDerivacion() {
   if (document.getElementById('drv_inc_calificacion')?.checked !== false) secciones.push('calificacion');
   const labelArchivo = 'DERIVACION';
 
-  mostrarLoader('Generando PDF...', 'Membretando y uniendo toda la derivación.');
+  mostrarLoader(
+    _modoSubidaFirmados === 'imprimir' ? 'Generando expediente para imprimir...' : 'Generando PDF...',
+    _modoSubidaFirmados === 'imprimir' ? 'Creando Epicrisis 006 y uniendo 053 digital + anexos.' : 'Membretando y uniendo toda la derivación.'
+  );
   try {
+    let ref053Arg = _archivos.referencia053;
+    let epiArg = _archivos.epicrisis;
+    if (_modoSubidaFirmados === 'imprimir') {
+      ref053Arg = secciones.includes('referencia053') ? _archivos.form053Digital : null;
+      if (secciones.includes('referencia053') && !_archivos.form053Digital) {
+        ocultarLoader();
+        toast('warning', 'Falta 053 digital', 'Sube el PDF digital del Form. 053 en el Paso 2 o desmarca la casilla 053.');
+        return;
+      }
+      if (secciones.includes('epicrisis')) {
+        await asegurarPdfLib();
+        const datosEpi = recopilarDatosEpicrisis();
+        const epiDoc = await generarEpicrisisPdfDoc(datosEpi);
+        const epiBytes = await epiDoc.save();
+        epiArg = { tipo: 'pdf', bytes: epiBytes, name: 'epicrisis_006_auto.pdf', pageCount: epiDoc.getPageCount() };
+      }
+    }
     const res = await compilarPdfDerivacion({
       nombrePaciente: nombrePx,
       fechaActualizacion: fechaIso,
@@ -2063,8 +2239,8 @@ export async function exportarPdfDerivacion() {
       ssc: (_archivos.ssc.carnetAnverso || _archivos.ssc.carnetReverso || _archivos.ssc.comprobantePago)
         ? { ..._archivos.ssc }
         : null,
-      referencia053: _archivos.referencia053,
-      epicrisis: _archivos.epicrisis
+      referencia053: ref053Arg,
+      epicrisis: epiArg
     });
     registrarFichaGenerada({
       modo: 'derivacion',
@@ -2253,7 +2429,7 @@ export async function limpiarTodoDerivacion() {
   localStorage.removeItem('epicrisisFormData');
   try { resetearCamposBaseEnDOM('epicrisis'); } catch (_) {}
   await Promise.all([
-    'slot_cedulas', 'slot_grupal', 'slot_ssc', 'slot_calificacionIess',
+    'slot_cedulas', 'slot_grupal', 'slot_ssc', 'slot_calificacionIess', 'slot_form053Digital',
     'slot_referencia053', 'slot_epicrisis', 'slot_rx', 'slot_ekg', 'slot_imagen', 'estado_archivos'
   ].map(k => eliminarArchivoDerivacion(k)));
   _epicrisisCache = {};
@@ -2268,6 +2444,7 @@ export async function limpiarTodoDerivacion() {
   _pdfUnicoFirmado = null;
   _thumbCache = {
     referencia053: { sig: '', thumbs: [] },
+    form053Digital: { sig: '', thumbs: [] },
     epicrisis: { sig: '', thumbs: [] },
     calificacionIess: { sig: '', thumbs: [] }
   };
@@ -2283,7 +2460,7 @@ export async function limpiarTodoDerivacion() {
     filtroReversos: 'color'
   };
   _archivos.ssc = { carnetAnverso: null, carnetReverso: null, comprobantePago: null };
-  ['calificacionIess', 'referencia053', 'epicrisis'].forEach(k => { _archivos[k] = null; });
+  ['calificacionIess', 'form053Digital', 'referencia053', 'epicrisis'].forEach(k => { _archivos[k] = null; });
 
   CAMPOS_TEXTO_DERIV.forEach(id => {
     if (!CAMPOS_FIJOS_SERVICIO.includes(id)) setVal(id, '');
@@ -2466,6 +2643,7 @@ export function obtenerSnapshotDerivacionParaNube() {
   pushImg('ssc_pago', 'ssc_pago.jpg', _archivos.ssc.comprobantePago);
 
   pushAdj('calificacionIess', 'calificacion_iess', _archivos.calificacionIess);
+  pushAdj('form053Digital', 'form053_digital', _archivos.form053Digital);
   pushAdj('referencia053', 'referencia_053', _archivos.referencia053);
   pushAdj('epicrisis', 'epicrisis', _archivos.epicrisis);
 
@@ -2488,6 +2666,7 @@ export async function aplicarSnapshotDerivacionDesdeNube(docData = {}, archivosM
 
   _thumbCache = {
     referencia053: { sig: '', thumbs: [] },
+    form053Digital: { sig: '', thumbs: [] },
     epicrisis: { sig: '', thumbs: [] },
     calificacionIess: { sig: '', thumbs: [] }
   };
@@ -2504,6 +2683,7 @@ export async function aplicarSnapshotDerivacionDesdeNube(docData = {}, archivosM
   };
   _archivos.ssc = { carnetAnverso: null, carnetReverso: null, comprobantePago: null };
   _archivos.calificacionIess = null;
+  _archivos.form053Digital = null;
   _archivos.referencia053 = null;
   _archivos.epicrisis = null;
 
@@ -2520,6 +2700,7 @@ export async function aplicarSnapshotDerivacionDesdeNube(docData = {}, archivosM
   if (archivosMap.ssc_carnet_rev) _archivos.ssc.carnetReverso = archivosMap.ssc_carnet_rev;
   if (archivosMap.ssc_pago) _archivos.ssc.comprobantePago = archivosMap.ssc_pago;
   if (archivosMap.calificacionIess) _archivos.calificacionIess = archivosMap.calificacionIess;
+  if (archivosMap.form053Digital) _archivos.form053Digital = archivosMap.form053Digital;
   if (archivosMap.referencia053) _archivos.referencia053 = archivosMap.referencia053;
   if (archivosMap.epicrisis) {
     _archivos.epicrisis = archivosMap.epicrisis;
@@ -2892,6 +3073,267 @@ export async function limpiarCedulasSppat(silencioso = false) {
   if (!silencioso) toast('success', 'Cédulas de SPPAT limpiadas');
 }
 
+// ---------- Snapshot en la nube para Cédulas de SPPAT ----------
+export function obtenerSnapshotCedulasSppatParaNube() {
+  const items = [];
+  const pushImg = (key, pathSuffix, obj) => {
+    if (!obj?.dataUrl) return;
+    items.push({
+      key,
+      pathSuffix,
+      dataUrl: obj.dataUrl,
+      contentType: obj.mime || 'image/jpeg',
+      tipo: 'img',
+      name: obj.name || pathSuffix,
+      width: obj.width || null,
+      height: obj.height || null
+    });
+  };
+  for (let i = 0; i < 3; i++) {
+    pushImg(`sppat_ced_${i}_anv`, `sppat_ced_${i}_anv.jpg`, _sppatCedulas.cedulas[i]?.anverso);
+    pushImg(`sppat_ced_${i}_rev`, `sppat_ced_${i}_rev.jpg`, _sppatCedulas.cedulas[i]?.reverso);
+  }
+  (_sppatCedulas.grupal.anversos || []).forEach((p, i) => pushImg(`sppat_grp_anv_${i}`, `sppat_grp_anv_${i}.jpg`, p));
+  (_sppatCedulas.grupal.reversos || []).forEach((p, i) => pushImg(`sppat_grp_rev_${i}`, `sppat_grp_rev_${i}.jpg`, p));
+  return {
+    meta: { modo: _sppatCedulas.modo, filasCount: _sppatCedulas.filasCount },
+    items
+  };
+}
+
+export async function aplicarSnapshotCedulasSppatDesdeNube(meta = {}, archivosMap = {}) {
+  await inicializarCedulasSppat();
+  _sppatCedulas.cedulas = [{ anverso: null, reverso: null }, { anverso: null, reverso: null }, { anverso: null, reverso: null }];
+  _sppatCedulas.grupal = {
+    anversos: [],
+    reversos: [],
+    srcAnversos: null,
+    srcReversos: null,
+    tarjetasAnversos: null,
+    tarjetasReversos: null,
+    filtroAnversos: 'color',
+    filtroReversos: 'color'
+  };
+  if (meta.modo === 'grupal' || meta.modo === 'individual') _sppatCedulas.modo = meta.modo;
+  if (meta.filasCount) _sppatCedulas.filasCount = Math.min(3, Math.max(1, Number(meta.filasCount) || 1));
+  for (let i = 0; i < 3; i++) {
+    if (archivosMap[`sppat_ced_${i}_anv`]) _sppatCedulas.cedulas[i].anverso = archivosMap[`sppat_ced_${i}_anv`];
+    if (archivosMap[`sppat_ced_${i}_rev`]) _sppatCedulas.cedulas[i].reverso = archivosMap[`sppat_ced_${i}_rev`];
+  }
+  Object.keys(archivosMap).sort().forEach((k) => {
+    const item = archivosMap[k];
+    if (k.startsWith('sppat_grp_anv_')) _sppatCedulas.grupal.anversos.push(item);
+    else if (k.startsWith('sppat_grp_rev_')) _sppatCedulas.grupal.reversos.push(item);
+  });
+  await persistirCedulasSppat();
+  renderizarSlotsCedulasSppat();
+}
+
+// =====================================================================
+// PUENTE QR PC <-> CELULAR EN VIVO (ONSNAPSHOT)
+// =====================================================================
+let _qrSessionState = {
+  token: '',
+  url: '',
+  scope: 'derivacion',
+  unsub: null,
+  recibidos: new Map()
+};
+
+function construirSlotsQrMeta(scope) {
+  if (scope === 'sppat') {
+    const filas = Math.min(3, Math.max(1, Number(_sppatCedulas.filasCount) || 1));
+    const slots = [];
+    for (let i = 0; i < filas; i++) {
+      const etq = ETIQUETAS_FILAS_SPPAT[i] || `Persona ${i + 1}`;
+      slots.push({ key: `ced_${i}_anv`, group: `Cédula · ${etq}`, label: `${etq} — Anverso`, tipo: 'cedula' });
+      slots.push({ key: `ced_${i}_rev`, group: `Cédula · ${etq}`, label: `${etq} — Reverso`, tipo: 'cedula' });
+    }
+    return slots;
+  }
+  const filas = Math.min(3, Math.max(1, Number(_filasCedulasCount) || 1));
+  const slots = [];
+  for (let i = 0; i < filas; i++) {
+    const etq = ETIQUETAS_FILAS[i] || `Persona ${i + 1}`;
+    slots.push({ key: `ced_${i}_anv`, group: `Cédula · ${etq}`, label: `${etq} — Anverso`, tipo: 'cedula' });
+    slots.push({ key: `ced_${i}_rev`, group: `Cédula · ${etq}`, label: `${etq} — Reverso`, tipo: 'cedula' });
+  }
+  if (document.getElementById('drv_es_campesino')?.checked) {
+    slots.push({ key: 'ssc_carnet_anv', group: 'Seguro Social Campesino', label: 'Carnet SSC — Anverso', tipo: 'carnet' });
+    slots.push({ key: 'ssc_carnet_rev', group: 'Seguro Social Campesino', label: 'Carnet SSC — Reverso', tipo: 'carnet' });
+    slots.push({ key: 'ssc_pago', group: 'Seguro Social Campesino', label: 'Comprobante de último pago', tipo: 'libre' });
+  }
+  return slots;
+}
+
+function renderizarQrSvgEnContenedor(container, url) {
+  if (!container) return;
+  if (typeof window.qrcode === 'function') {
+    const qr = window.qrcode(0, 'M');
+    qr.addData(url);
+    qr.make();
+    container.innerHTML = qr.createSvgTag({ cellSize: 5, margin: 4, scalable: true });
+    return;
+  }
+  container.innerHTML = `<div class="p-3 small text-dark">Recarga la página con internet para cargar el generador QR o usa <b>Copiar enlace</b>.</div>`;
+}
+
+function actualizarEstadoModalQr() {
+  const estEl = document.getElementById('qrModalEstado');
+  const listaEl = document.getElementById('qrModalListaRecibidos');
+  const n = _qrSessionState.recibidos.size;
+  if (estEl) {
+    estEl.textContent = n === 0
+      ? 'Esperando fotos del celular...'
+      : `${n} foto${n === 1 ? '' : 's'} recibida${n === 1 ? '' : 's'} en vivo`;
+  }
+  if (listaEl) {
+    listaEl.innerHTML = n === 0
+      ? ''
+      : Array.from(_qrSessionState.recibidos.values()).map(lbl => `<span class="badge bg-success-subtle text-success border border-success-subtle me-1 mb-1">✓ ${escapeHtml(lbl)}</span>`).join('');
+  }
+}
+
+async function aplicarItemQrRecibido(scope, slotKey, data) {
+  if (!data?.dataUrl) return;
+  const imgObj = {
+    dataUrl: data.dataUrl,
+    width: data.width || 1011,
+    height: data.height || 638,
+    filtro: data.filtro || 'color'
+  };
+  if (scope === 'sppat') {
+    const m = /^ced_(\d)_(anv|rev)$/.exec(slotKey);
+    if (m) {
+      const fila = Number(m[1]);
+      const lado = m[2] === 'anv' ? 'anverso' : 'reverso';
+      if (_sppatCedulas.cedulas[fila]) {
+        _sppatCedulas.modo = 'individual';
+        if (_sppatCedulas.filasCount < fila + 1) _sppatCedulas.filasCount = fila + 1;
+        _sppatCedulas.cedulas[fila][lado] = imgObj;
+        await persistirCedulasSppat();
+        renderizarSlotsCedulasSppat();
+      }
+    }
+  } else {
+    const m = /^ced_(\d)_(anv|rev)$/.exec(slotKey);
+    if (m) {
+      const fila = Number(m[1]);
+      const lado = m[2] === 'anv' ? 'anverso' : 'reverso';
+      if (_archivos.cedulas[fila]) {
+        _modoSubidaCedulas = 'individual';
+        if (_filasCedulasCount < fila + 1) _filasCedulasCount = fila + 1;
+        _archivos.cedulas[fila][lado] = imgObj;
+      }
+    } else if (slotKey === 'ssc_carnet_anv') {
+      _archivos.ssc.carnetAnverso = imgObj;
+    } else if (slotKey === 'ssc_carnet_rev') {
+      _archivos.ssc.carnetReverso = imgObj;
+    } else if (slotKey === 'ssc_pago') {
+      _archivos.ssc.comprobantePago = imgObj;
+    }
+    await persistirArchivos();
+    renderizarSlotsPaso3();
+    renderizarResumenAdjuntosPaso4();
+  }
+  _qrSessionState.recibidos.set(slotKey, data.label || slotKey);
+  actualizarEstadoModalQr();
+  toast('success', 'Foto recibida del celular', data.label || slotKey);
+}
+
+async function cerrarQrSesionActual() {
+  if (typeof _qrSessionState.unsub === 'function') {
+    try { _qrSessionState.unsub(); } catch (_) {}
+  }
+  const tok = _qrSessionState.token;
+  _qrSessionState.unsub = null;
+  _qrSessionState.token = '';
+  _qrSessionState.url = '';
+  _qrSessionState.recibidos.clear();
+  if (tok && typeof window.cerrarYLimpiarSesionCapturaMovil === 'function') {
+    window.cerrarYLimpiarSesionCapturaMovil(tok).catch(() => {});
+  }
+}
+
+export async function abrirQrCapturaMovil(scope = 'derivacion') {
+  const sc = scope === 'sppat' ? 'sppat' : 'derivacion';
+  if (typeof window.usuarioCloudAutenticado === 'function' && !window.usuarioCloudAutenticado()) {
+    if (typeof Swal !== 'undefined') {
+      const r = await Swal.fire({
+        icon: 'info',
+        title: 'Inicia sesión primero',
+        text: 'Para enviar fotos seguras desde tu celular necesitas tener la sesión iniciada con tu cédula.',
+        showCancelButton: true,
+        confirmButtonText: 'Iniciar sesión',
+        cancelButtonText: 'Cancelar'
+      });
+      if (r.isConfirmed && typeof window.toggleLogin === 'function') window.toggleLogin();
+    }
+    return;
+  }
+  if (typeof window.crearSesionCapturaMovil !== 'function') {
+    toast('error', 'Módulo en la nube no listo', 'Recarga la página e intenta nuevamente.');
+    return;
+  }
+  if (sc === 'sppat') await inicializarCedulasSppat();
+  const cedula = sc === 'sppat'
+    ? (document.getElementById('cedula')?.value || '').trim()
+    : val('drv_cedula');
+  const slotsMeta = construirSlotsQrMeta(sc);
+
+  mostrarLoader('Generando código QR...', 'Preparando sala segura en vivo.');
+  try {
+    await cerrarQrSesionActual();
+    const { token, url } = await window.crearSesionCapturaMovil({
+      modulo: sc,
+      cedula,
+      slotsMeta
+    });
+    _qrSessionState.token = token;
+    _qrSessionState.url = url;
+    _qrSessionState.scope = sc;
+    _qrSessionState.recibidos.clear();
+
+    const tituloEl = document.getElementById('qrModalTitulo');
+    const subEl = document.getElementById('qrModalSubtitulo');
+    if (tituloEl) tituloEl.textContent = sc === 'sppat' ? 'Subir cédulas SPPAT desde celular' : 'Subir fotos de Derivación desde celular';
+    if (subEl) subEl.textContent = `${slotsMeta.length} espacio(s) listos${cedula ? ` · C.I. ${cedula}` : ''}`;
+    renderizarQrSvgEnContenedor(document.getElementById('qrCanvasContainer'), url);
+    actualizarEstadoModalQr();
+
+    _qrSessionState.unsub = window.escucharSesionCapturaMovil(token, (slotKey, data) => {
+      aplicarItemQrRecibido(sc, slotKey, data).catch(console.error);
+    });
+
+    const modalEl = document.getElementById('modalCapturaQr');
+    if (modalEl && typeof bootstrap !== 'undefined') {
+      if (modalEl.parentElement !== document.body) {
+        document.body.appendChild(modalEl);
+      }
+      if (modalEl.dataset.qrHideBound !== '1') {
+        modalEl.dataset.qrHideBound = '1';
+        modalEl.addEventListener('hidden.bs.modal', () => {
+          cerrarQrSesionActual();
+        });
+      }
+      bootstrap.Modal.getOrCreateInstance(modalEl).show();
+    }
+  } catch (err) {
+    console.error('[QR]', err);
+    const msg = err?.code === 'permission-denied'
+      ? 'Publica las reglas de Firestore para capturas_sesion/{token} para habilitar el QR en vivo.'
+      : (err?.message || 'No se pudo abrir la sesión QR.');
+    toast('error', 'No se pudo generar el QR', msg);
+  } finally {
+    ocultarLoader();
+  }
+}
+
+export async function copiarEnlaceQrCaptura() {
+  if (!_qrSessionState.url) return;
+  await copiarTextoSimpleDerivacion(_qrSessionState.url, 'Enlace QR copiado');
+}
+
 // Exponer funciones al objeto global window para handlers inline en index.html
 if (typeof window !== 'undefined') {
   window.irAPasoDerivacion = irAPasoDerivacion;
@@ -2922,6 +3364,8 @@ if (typeof window !== 'undefined') {
   window.setFiltroEditor = setFiltroEditor;
   window.aplicarRecorteEditor = aplicarRecorteEditor;
   window.setModoSubidaFirmados = setModoSubidaFirmados;
+  window.seleccionarModoFirmadosTarjeta = seleccionarModoFirmadosTarjeta;
+  window.actualizarEtiquetaBotonPdfDerivacion = actualizarEtiquetaBotonPdfDerivacion;
   window.manejarSubidaFotoEpicrisis = manejarSubidaFotoEpicrisis;
   window.manejarSubidaAdjuntoFirmado = manejarSubidaAdjuntoFirmado;
   window.manejarSubidaPdfFirmadoUnico = manejarSubidaPdfFirmadoUnico;
@@ -2951,4 +3395,8 @@ if (typeof window !== 'undefined') {
   window.invertirOrdenReversosSppat = invertirOrdenReversosSppat;
   window.obtenerFilasCedulasSppatParaPdf = obtenerFilasCedulasSppatParaPdf;
   window.limpiarCedulasSppat = limpiarCedulasSppat;
+  window.obtenerSnapshotCedulasSppatParaNube = obtenerSnapshotCedulasSppatParaNube;
+  window.aplicarSnapshotCedulasSppatDesdeNube = aplicarSnapshotCedulasSppatDesdeNube;
+  window.abrirQrCapturaMovil = abrirQrCapturaMovil;
+  window.copiarEnlaceQrCaptura = copiarEnlaceQrCaptura;
 }
