@@ -1342,9 +1342,9 @@ export function abrirEditorRecorte({ destino, canvas, tarjetas, titulo, indiceIn
   const motorBadge = document.getElementById('drvEditorMotorBadge');
   if (motorBadge) motorBadge.textContent = etiquetaMotorDeteccion(obtenerUltimoMotorDeteccion());
   const btnIA = document.getElementById('btnDrvRedetectarIA');
-  if (btnIA) btnIA.style.display = destino.tipo === 'grupal' ? 'none' : 'inline-block';
+  if (btnIA) btnIA.style.display = (destino.tipo === 'grupal' || destino.tipo === 'auto_cedula') ? 'none' : 'inline-block';
   const grpControls = document.getElementById('drvEditorGrupalControls');
-  if (grpControls) grpControls.style.display = destino.tipo === 'grupal' ? 'flex' : 'none';
+  if (grpControls) grpControls.style.display = (destino.tipo === 'grupal' || destino.tipo === 'auto_cedula') ? 'flex' : 'none';
   renderizarChipsTarjetasEditor();
 
   const modalEl = document.getElementById('modalEditorCedula');
@@ -1395,7 +1395,7 @@ function renderizarChipsTarjetasEditor() {
 
 export async function redetectarConMotorEditor(motor = 'opencv') {
   if (!_editor.canvas || !_editor.destino) return;
-  const esGrupal = _editor.destino.tipo === 'grupal';
+  const esGrupal = _editor.destino.tipo === 'grupal' || _editor.destino.tipo === 'auto_cedula';
   const tipo = _editor.destino.tipo === 'ssc' ? 'carnet' : (_editor.destino.tipo === 'adjunto' ? 'libre' : 'cedula');
   mostrarLoader(motor === 'ia' ? 'Detectando con IA...' : 'Detectando con OpenCV...', 'Analizando bordes en tu navegador.');
   try {
@@ -1703,6 +1703,17 @@ export async function aplicarRecorteEditor() {
   try {
     const dest = _editor.destino;
     if (dest.scope === 'qr' && typeof dest.onApply === 'function') {
+      if (dest.tipo === 'auto_cedula') {
+        const procs = [];
+        for (let i = 0; i < Math.min(3, _editor.tarjetas.length); i++) {
+          const cornersQr = _editor.tarjetas[i].map(p => ({ x: Math.round(p.x), y: Math.round(p.y) }));
+          const p = await recortarYProcesarTarjeta(_editor.canvas, cornersQr, { tipo: 'cedula', filtro: _editor.filtro });
+          procs.push(p);
+        }
+        await dest.onApply(procs, _editor.filtro);
+        if (_editor.modalInst) _editor.modalInst.hide();
+        return;
+      }
       const tipoQr = dest.tipo === 'carnet' ? 'carnet' : (dest.tipo === 'libre' ? 'libre' : 'cedula');
       const cornersQr = _editor.tarjetas[0].map(p => ({ x: Math.round(p.x), y: Math.round(p.y) }));
       const procQr = await recortarYProcesarTarjeta(_editor.canvas, cornersQr, { tipo: tipoQr, filtro: _editor.filtro });
@@ -3248,24 +3259,12 @@ let _qrSessionState = {
 };
 
 function construirSlotsQrMeta(scope) {
-  if (scope === 'sppat') {
-    const filas = Math.min(3, Math.max(1, Number(_sppatCedulas.filasCount) || 1));
-    const slots = [];
-    for (let i = 0; i < filas; i++) {
-      const etq = ETIQUETAS_FILAS_SPPAT[i] || `Persona ${i + 1}`;
-      slots.push({ key: `ced_${i}_anv`, group: `Cédula · ${etq}`, label: `${etq} — Anverso`, tipo: 'cedula' });
-      slots.push({ key: `ced_${i}_rev`, group: `Cédula · ${etq}`, label: `${etq} — Reverso`, tipo: 'cedula' });
-    }
-    return slots;
-  }
-  const filas = Math.min(3, Math.max(1, Number(_filasCedulasCount) || 1));
-  const slots = [];
-  for (let i = 0; i < filas; i++) {
-    const etq = ETIQUETAS_FILAS[i] || `Persona ${i + 1}`;
-    slots.push({ key: `ced_${i}_anv`, group: `Cédula · ${etq}`, label: `${etq} — Anverso`, tipo: 'cedula' });
-    slots.push({ key: `ced_${i}_rev`, group: `Cédula · ${etq}`, label: `${etq} — Reverso`, tipo: 'cedula' });
-  }
-  if (document.getElementById('drv_es_campesino')?.checked) {
+  // Flujo unificado automático en el celular: solo 2 botones para cédulas (detecta 1, 2 o 3 por foto)
+  const slots = [
+    { key: 'auto_anversos', lado: 'anv', group: 'Cédulas (auto 1–3 por foto)', label: '1. Subir ANVERSO(S)', tipo: 'auto_cedula' },
+    { key: 'auto_reversos', lado: 'rev', group: 'Cédulas (auto 1–3 por foto)', label: '2. Subir REVERSO(S)', tipo: 'auto_cedula' }
+  ];
+  if (scope !== 'sppat' && document.getElementById('drv_es_campesino')?.checked) {
     slots.push({ key: 'ssc_carnet_anv', group: 'Seguro Social Campesino', label: 'Carnet SSC — Anverso', tipo: 'carnet' });
     slots.push({ key: 'ssc_carnet_rev', group: 'Seguro Social Campesino', label: 'Carnet SSC — Reverso', tipo: 'carnet' });
     slots.push({ key: 'ssc_pago', group: 'Seguro Social Campesino', label: 'Comprobante de último pago', tipo: 'libre' });
@@ -3400,7 +3399,10 @@ export async function abrirQrCapturaMovil(scope = 'derivacion') {
     const tituloEl = document.getElementById('qrModalTitulo');
     const subEl = document.getElementById('qrModalSubtitulo');
     if (tituloEl) tituloEl.textContent = sc === 'sppat' ? 'Subir cédulas SPPAT desde celular' : 'Subir fotos de Derivación desde celular';
-    if (subEl) subEl.textContent = `${slotsMeta.length} espacio(s) listos${cedula ? ` · C.I. ${cedula}` : ''}`;
+    if (subEl) {
+      const tieneSsc = sc !== 'sppat' && slotsMeta.some(s => String(s.key).startsWith('ssc_'));
+      subEl.textContent = `Envía 1, 2 o 3 cédulas por foto${tieneSsc ? ' + SSC' : ''}${cedula ? ` · C.I. ${cedula}` : ''}`;
+    }
     renderizarQrSvgEnContenedor(document.getElementById('qrCanvasContainer'), url);
     actualizarEstadoModalQr();
 

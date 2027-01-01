@@ -75,57 +75,92 @@ function renderizarSalaNoDisponible(mensaje) {
   `);
 }
 
+function obtenerEnviadosPorLado(lado) {
+  const out = [];
+  for (let i = 0; i < 3; i++) {
+    const k = `ced_${i}_${lado}`;
+    if (_itemsSubidos[k]?.dataUrl) out.push({ idx: i, key: k, ..._itemsSubidos[k] });
+  }
+  return out;
+}
+
 function renderizarSlotsMovil() {
   const meta = _metaSala || {};
-  const slots = Array.isArray(meta.slotsMeta) ? meta.slotsMeta : [];
-  const subidosCount = slots.filter(s => Boolean(_itemsSubidos[s.key]?.dataUrl)).length;
+  const rawSlots = Array.isArray(meta.slotsMeta) ? meta.slotsMeta : [];
+  const sscSlots = rawSlots.filter(s => String(s.key || '').startsWith('ssc_'));
   const moduloLabel = meta.modulo === 'sppat' ? 'SPPAT' : 'DERIVACIÓN';
   const ciTxt = meta.cedula ? `C.I. ${escapeHtml(meta.cedula)}` : 'Paciente actual';
 
-  // Agrupar por sección (group)
-  const grupos = [];
-  const mapa = new Map();
-  for (const s of slots) {
-    const g = s.group || 'Documentos';
-    if (!mapa.has(g)) {
-      const entry = { nombre: g, items: [] };
-      mapa.set(g, entry);
-      grupos.push(entry);
-    }
-    mapa.get(g).items.push(s);
-  }
+  const anvs = obtenerEnviadosPorLado('anv');
+  const revs = obtenerEnviadosPorLado('rev');
+  const totalEnviados = anvs.length + revs.length + sscSlots.filter(s => Boolean(_itemsSubidos[s.key]?.dataUrl)).length;
 
-  const gruposHtml = grupos.map(g => {
-    const cardsHtml = g.items.map(s => {
-      const item = _itemsSubidos[s.key];
-      const ok = Boolean(item?.dataUrl);
-      const safeKey = escapeHtml(String(s.key).replace(/['"\\]/g, ''));
-      return `
-        <div class="qr-movil-slot ${ok ? 'is-ok' : ''}">
-          <div class="d-flex justify-content-between align-items-center gap-2 mb-2">
-            <div class="fw-bold small">${escapeHtml(s.label || s.key)}</div>
-            <span class="drv-status-pill ${ok ? 'is-ok' : ''}">${ok ? '✓ Enviado' : 'Pendiente'}</span>
-          </div>
-          ${ok ? `
-            <div class="qr-movil-thumb-wrap mb-2">
-              <img src="${item.dataUrl}" alt="${escapeHtml(s.label || s.key)}" class="qr-movil-thumb">
+  const renderBloqueLado = (lado, titulo, lista) => {
+    const ok = lista.length > 0;
+    const thumbsHtml = ok
+      ? `<div class="d-flex flex-wrap gap-2 justify-content-center mb-2">
+          ${lista.map((it, i) => `
+            <div style="width: ${lista.length === 1 ? '100%' : '47%'};">
+              <div class="qr-movil-thumb-wrap">
+                <img src="${it.dataUrl}" alt="${escapeHtml(titulo)} ${i + 1}" class="qr-movil-thumb">
+              </div>
+              <div class="small text-muted mt-1 text-center">${lado === 'anv' ? 'Anverso' : 'Reverso'} ${i + 1} ✓</div>
             </div>
-          ` : ''}
+          `).join('')}
+        </div>`
+      : '';
+    const canAdd = ok && lista.length < 3;
+    return `
+      <div class="qr-movil-slot ${ok ? 'is-ok' : ''}">
+        <div class="d-flex justify-content-between align-items-center gap-2 mb-2">
+          <div class="fw-bold">${escapeHtml(titulo)}</div>
+          <span class="drv-status-pill ${ok ? 'is-ok' : ''}">${ok ? `${lista.length} enviada${lista.length === 1 ? '' : 's'} ✓` : 'Pendiente'}</span>
+        </div>
+        ${thumbsHtml}
+        <div class="d-grid gap-2">
           <label class="drv-btn-accent w-100 py-2 mb-0 fw-semibold">
             <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path><circle cx="12" cy="13" r="4"></circle></svg>
-            ${ok ? 'Repetir foto' : 'Tomar / elegir foto'}
-            <input type="file" accept="image/*,.png,.jpg,.jpeg,.webp,.heic,.bmp,.PNG,.JPG,.JPEG" class="d-none" onchange="window.capturarFotoQrMovil('${safeKey}', this.files?.[0]); this.value='';">
+            ${ok ? 'Reemplazar foto(s)' : 'Tomar / elegir foto (1–3 cédulas)'}
+            <input type="file" accept="image/*,.png,.jpg,.jpeg,.webp,.heic,.bmp,.PNG,.JPG,.JPEG" class="d-none" onchange="window.capturarFotoAutoQrMovil('${lado}', this.files?.[0], false); this.value='';">
           </label>
+          ${canAdd ? `
+            <label class="drv-btn-subtle w-100 py-2 mb-0 small fw-semibold">
+              + Agregar otra foto (otra cédula)
+              <input type="file" accept="image/*,.png,.jpg,.jpeg,.webp,.heic,.bmp,.PNG,.JPG,.JPEG" class="d-none" onchange="window.capturarFotoAutoQrMovil('${lado}', this.files?.[0], true); this.value='';">
+            </label>
+          ` : ''}
         </div>
-      `;
-    }).join('');
-    return `
-      <div class="mb-3">
-        <div class="qr-movil-group-lbl mb-2">${escapeHtml(g.nombre)}</div>
-        <div class="qr-movil-grid">${cardsHtml}</div>
       </div>
     `;
-  }).join('');
+  };
+
+  const sscHtml = sscSlots.length > 0
+    ? `
+      <div class="mb-3">
+        <div class="qr-movil-group-lbl mb-2">Seguro Social Campesino</div>
+        <div class="qr-movil-grid">
+          ${sscSlots.map(s => {
+            const item = _itemsSubidos[s.key];
+            const ok = Boolean(item?.dataUrl);
+            const safeKey = escapeHtml(String(s.key).replace(/['"\\]/g, ''));
+            return `
+              <div class="qr-movil-slot ${ok ? 'is-ok' : ''}">
+                <div class="d-flex justify-content-between align-items-center gap-2 mb-2">
+                  <div class="fw-bold small">${escapeHtml(s.label || s.key)}</div>
+                  <span class="drv-status-pill ${ok ? 'is-ok' : ''}">${ok ? '✓ Enviado' : 'Pendiente'}</span>
+                </div>
+                ${ok ? `<div class="qr-movil-thumb-wrap mb-2"><img src="${item.dataUrl}" alt="${escapeHtml(s.label || s.key)}" class="qr-movil-thumb"></div>` : ''}
+                <label class="drv-btn-accent w-100 py-2 mb-0 fw-semibold">
+                  ${ok ? 'Repetir foto' : 'Tomar / elegir foto'}
+                  <input type="file" accept="image/*,.png,.jpg,.jpeg,.webp,.heic,.bmp,.PNG,.JPG,.JPEG" class="d-none" onchange="window.capturarFotoQrMovil('${safeKey}', this.files?.[0]); this.value='';">
+                </label>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      </div>
+    `
+    : '';
 
   renderizarContenedorBase(`
     <div class="qr-movil-shell">
@@ -135,16 +170,24 @@ function renderizarSlotsMovil() {
           <h5 class="fw-bold mb-0 mt-1">Subir fotos a la PC</h5>
         </div>
         <div class="text-end">
-          <div class="fw-bold" style="color: #0891b2; font-size: 1.05rem;">${subidosCount}/${slots.length}</div>
+          <div class="fw-bold" style="color: #0891b2; font-size: 1.05rem;">${totalEnviados}</div>
           <small class="text-muted">enviadas</small>
         </div>
       </div>
 
       <div class="qr-movil-hint mb-3">
-        Cada foto que recortes aparece <strong>al instante en la PC</strong>. No necesitas pulsar Guardar.
+        Sube <strong>1 cédula o 2–3 juntas</strong> en una sola foto: se recortan solas y aparecen <strong>al instante en la PC</strong>.
       </div>
 
-      ${gruposHtml}
+      <div class="mb-3">
+        <div class="qr-movil-group-lbl mb-2">Cédulas (detección automática)</div>
+        <div class="qr-movil-grid">
+          ${renderBloqueLado('anv', '1. ANVERSO(S)', anvs)}
+          ${renderBloqueLado('rev', '2. REVERSO(S)', revs)}
+        </div>
+      </div>
+
+      ${sscHtml}
 
       <div class="d-grid gap-2 mt-4 mb-5">
         <button type="button" class="drv-btn-subtle py-2" onclick="window.salirVistaCapturaMovil()">
@@ -153,6 +196,64 @@ function renderizarSlotsMovil() {
       </div>
     </div>
   `);
+}
+
+export async function capturarFotoAutoQrMovil(lado, file, append = false) {
+  if (!file || !_metaSala) return;
+  const esAnv = lado === 'anv';
+  const lblBase = esAnv ? 'Anverso' : 'Reverso';
+  mostrarLoader('Detectando cédula(s)...', 'Analizando bordes automáticamente.');
+  try {
+    const canvas = await cargarImagenSegura(file, 1600);
+    const tarjetas = await detectarTarjetasEnCanvas(canvas, { modo: 'grupal', maxTarjetas: 3, tipo: 'cedula' });
+    enlazarEventosCanvasEditorPublic();
+    abrirEditorRecorte({
+      destino: {
+        scope: 'qr',
+        tipo: 'auto_cedula',
+        lado,
+        append: Boolean(append),
+        onApply: async (procs, filtro) => {
+          const lista = Array.isArray(procs) ? procs : [procs];
+          const prevCount = append ? obtenerEnviadosPorLado(lado).length : 0;
+          const startIdx = Math.min(2, prevCount);
+          let enviados = 0;
+          for (let i = 0; i < lista.length; i++) {
+            const targetIdx = startIdx + i;
+            if (targetIdx >= 3) break;
+            const proc = lista[i];
+            const slotKey = `ced_${targetIdx}_${lado}`;
+            const label = `${lblBase} ${targetIdx + 1}`;
+            await window.subirItemCapturaMovil(_tokenActivo, slotKey, {
+              dataUrl: proc.dataUrl,
+              width: proc.width,
+              height: proc.height,
+              filtro: filtro || 'color',
+              label
+            });
+            _itemsSubidos[slotKey] = {
+              dataUrl: proc.dataUrl,
+              width: proc.width,
+              height: proc.height,
+              filtro: filtro || 'color',
+              label
+            };
+            enviados++;
+          }
+          renderizarSlotsMovil();
+          toastMovil('success', `${enviados} foto${enviados === 1 ? '' : 's'} enviada${enviados === 1 ? '' : 's'} a la PC`, lblBase);
+        }
+      },
+      canvas,
+      tarjetas,
+      titulo: `Recortar ${esAnv ? 'ANVERSO(S)' : 'REVERSO(S)'} (${tarjetas.length} detectada${tarjetas.length === 1 ? '' : 's'})`
+    });
+  } catch (err) {
+    console.error('[capturaMovil]', err);
+    toastMovil('error', 'No se pudo procesar la foto', err?.message || '');
+  } finally {
+    ocultarLoader();
+  }
 }
 
 export async function capturarFotoQrMovil(slotKey, file) {
@@ -243,7 +344,6 @@ export async function iniciarVistaCapturaMovil(token) {
     salirVistaCaptura();
     return;
   }
-  // Ocultar la app completa y banners festivos
   document.body.classList.add('modo-captura-movil');
   const appEl = document.querySelector('.app-container');
   if (appEl) appEl.style.display = 'none';
@@ -261,6 +361,7 @@ export async function iniciarVistaCapturaMovil(token) {
 }
 
 if (typeof window !== 'undefined') {
+  window.capturarFotoAutoQrMovil = capturarFotoAutoQrMovil;
   window.capturarFotoQrMovil = capturarFotoQrMovil;
   window.salirVistaCapturaMovil = salirVistaCaptura;
 }

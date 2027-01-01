@@ -3768,6 +3768,16 @@ body.modo-captura-movil .app-container {
   }
 }
 
+/* Ocultar el aviso de QR cuando ya estás abriendo la app desde un celular */
+@media (max-width: 767.98px) {
+  .drv-qr-desktop-only {
+    display: none !important;
+  }
+}
+body.es-dispositivo-movil .drv-qr-desktop-only {
+  display: none !important;
+}
+
 .drv-snap-chip {
   display: inline-flex;
   align-items: center;

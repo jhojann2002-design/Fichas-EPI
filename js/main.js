@@ -698,6 +698,13 @@ export async function abrirModalPegarAs400Paciente() {
 // LISTENERS PRINCIPALES DE CARGA (DOMContentLoaded)
 // ==========================================
 document.addEventListener('DOMContentLoaded', () => {
+  // Detectar si se abrió desde un celular/tablet para ocultar avisos de QR "subir desde el celular"
+  try {
+    const esMovil = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '')
+      || (window.matchMedia && window.matchMedia('(pointer: coarse) and (max-width: 900px)').matches);
+    if (esMovil) document.body.classList.add('es-dispositivo-movil');
+  } catch (_) {}
+
   // Si la URL trae ?captura=<token>, abrir vista mínima móvil para enviar fotos a la PC en vivo
   try {
     const params = new URLSearchParams(window.location.search || '');
