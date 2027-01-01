@@ -3775,20 +3775,20 @@
               </div>
               <div class="text-start flex-grow-1" style="min-width: 0;">
                 <div class="fw-bold" style="font-size: 0.92rem; line-height: 1.2;">Abrir portal IESS · Copia la cédula automáticamente</div>
-                <div style="font-size: 0.74rem; opacity: 0.9;">Solo pega (Ctrl+V) en el portal del IESS y sube o pega el certificado aquí abajo</div>
+                <div style="font-size: 0.74rem; opacity: 0.9;">Solo pega (Ctrl+V) en el portal del IESS y sube el PDF o imagen aquí abajo</div>
               </div>
               <span class="drv-iess-pill-copy flex-shrink-0">COPIA C.I.</span>
             </button>
-            <label class="drv-dropzone drv-dropzone-sm w-100 mb-2" data-drv-drop="iess">
+            <label class="drv-dropzone w-100 mb-2" data-drv-drop="iess">
               <input type="file" accept="application/pdf,.pdf,image/*,.png,.jpg,.jpeg,.webp,.heic,.bmp,.PNG,.JPG,.JPEG" class="d-none" onchange="window.manejarSubidaCalificacionIess(this.files?.[0]); this.value='';">
-              <div class="d-flex align-items-center justify-content-center gap-2">
-                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
-                <span class="fw-semibold" style="font-size: 0.85rem;">Subir PDF (Ctrl+P) o captura del IESS</span>
+              <div class="drv-dropzone-icon">
+                <svg xmlns="http://www.w3.org/2000/svg" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
               </div>
+              <div class="fw-semibold" style="font-size: 0.9rem;">Arrastra o selecciona el PDF o imagen de Calificación IESS</div>
+              <small class="text-muted">PDF generado con Ctrl+P o captura de pantalla del certificado</small>
             </label>
-            <textarea id="drv_iess_texto" class="form-control form-control-sm mb-2" rows="2" placeholder="O pega aquí el texto copiado del certificado (CON COBERTURA IESS...)"></textarea>
-            <div class="d-flex flex-wrap align-items-center gap-3">
-              <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3" onclick="window.procesarTextoCertificadoIess(document.getElementById('drv_iess_texto').value, 'Texto pegado')">Analizar texto</button>
+            <input type="hidden" id="drv_iess_texto">
+            <div class="d-flex flex-wrap align-items-center gap-3 mt-1">
               <div class="form-check form-switch mb-0">
                 <input class="form-check-input" type="checkbox" id="drv_es_campesino">
                 <label class="form-check-label small fw-semibold" for="drv_es_campesino">Seguro Campesino (SSC)</label>
