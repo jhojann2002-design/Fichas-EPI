@@ -32,11 +32,12 @@ Si en el futuro agregas otro dominio o Google Apps Script, actualízalo en esos 
 
 ## 2. Cómo instalarla en Google Chrome
 
-1. Abre Chrome y entra en `chrome://extensions/`.
-2. Activa **Modo de desarrollador** (interruptor en la esquina superior derecha).
-3. Pulsa **Cargar descomprimida**.
-4. Selecciona esta carpeta: `extension-iess-calificacion`.
-5. Si luego editas `config.js` o `manifest.json`, vuelve a `chrome://extensions/` y pulsa el botón de **recargar** en la tarjeta de la extensión (y recarga tu página web).
+1. Descomprime el archivo y guarda la carpeta en un lugar seguro (por ejemplo en **Documentos**, no en Descargas, para evitar borrarla por error).
+2. Abre Chrome y entra en `chrome://extensions/`.
+3. Activa **Modo de desarrollador** (interruptor arriba a la derecha).
+4. Pulsa **Cargar extensión sin empaquetar** (arriba a la izquierda).
+5. Selecciona esta carpeta: `extension-iess-calificacion`.
+6. Si luego editas `config.js` o `manifest.json`, vuelve a `chrome://extensions/` y pulsa el botón de **recargar** en la tarjeta de la extensión (y recarga tu página web).
 
 ---
 
