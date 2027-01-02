@@ -1,0 +1,42 @@
+{
+  "manifest_version": 3,
+  "name": "Calificación IESS - Asistente PDF",
+  "version": "0.2.2",
+  "description": "Abre el portal del IESS en una ventana pequeña, prellena cédula y contingencia, y genera el PDF (A4) cuando el usuario completa la verificación.",
+  "permissions": [
+    "debugger",
+    "scripting"
+  ],
+  "host_permissions": [
+    "https://app.iess.gob.ec/gestion-calificacion-derecho-web/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "http://127.0.0.1:8765/*",
+        "https://jhojann2002-design.github.io/Fichas-EPI/*"
+      ],
+      "js": [
+        "config.js",
+        "content-bridge.js"
+      ],
+      "run_at": "document_idle",
+      "all_frames": false
+    },
+    {
+      "matches": [
+        "https://app.iess.gob.ec/gestion-calificacion-derecho-web/*"
+      ],
+      "js": [
+        "config.js",
+        "result-detector.js",
+        "content-iess.js"
+      ],
+      "run_at": "document_idle",
+      "all_frames": false
+    }
+  ]
+}

@@ -3749,13 +3749,59 @@
         <div class="col-12 col-lg-7">
           <div class="drv-subcard h-100">
             <div class="drv-section-title mb-2">B. Calificación de Atención IESS</div>
+            <!-- Opción rápida con extensión de Chrome -->
+            <div class="p-2 p-md-3 rounded-3 mb-2" style="background: var(--apple-bg, #f5f5f7); border: 1px solid var(--apple-border, #e5e5ea);">
+              <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+                <div class="fw-bold" style="font-size: 0.85rem;">Opción rápida (con extensión de Chrome)</div>
+                <span id="drvExtIessBadge" class="badge bg-secondary-subtle text-secondary-emphasis rounded-pill" style="font-size: 0.7rem;">Requiere extensión</span>
+              </div>
+              <div class="row g-2 align-items-end">
+                <div class="col-12 col-sm-5">
+                  <label class="drv-field-lbl mb-1" for="drv_iess_cedula">Cédula</label>
+                  <input type="text" id="drv_iess_cedula" inputmode="numeric" maxlength="10" autocomplete="off" data-lpignore="true" data-1p-ignore="true" data-form-type="other" class="form-control form-control-sm drv-input" placeholder="10 dígitos">
+                </div>
+                <div class="col-7 col-sm-4">
+                  <label class="drv-field-lbl mb-1" for="drv_iess_contingencia">Contingencia</label>
+                  <select id="drv_iess_contingencia" class="form-select form-select-sm drv-input">
+                    <option value="14" selected>Enfermedad</option>
+                    <option value="15">Emergencia</option>
+                    <option value="2">Maternidad</option>
+                  </select>
+                </div>
+                <div class="col-5 col-sm-3">
+                  <button type="button" id="drvBtnCertificadoIess" class="btn-apple w-100 justify-content-center py-2 px-2" style="font-size: 0.84rem;" onclick="window.solicitarCertificadoIessExtension()">
+                    Certificado
+                  </button>
+                </div>
+              </div>
+              <div id="drvIessExtEstado" class="small mt-2" style="display: none;"></div>
+              <details id="drvExtInstallDetails" class="mt-2 pt-2" style="border-top: 1px dashed var(--apple-border, #d2d2d7);">
+                <summary class="small fw-semibold" style="cursor: pointer; color: #0071e3;">¿No tienes la extensión? Descárgala e instálala</summary>
+                <div class="mt-2 small" style="line-height: 1.45;">
+                  <div class="mb-2">
+                    <a href="./extension-iess-calificacion.zip" download="extension-iess-calificacion.zip" class="btn btn-sm btn-outline-primary rounded-pill px-3 fw-semibold">
+                      Descargar extensión (.zip)
+                    </a>
+                  </div>
+                  <ol class="mb-1 ps-3">
+                    <li>Descarga el archivo <code>.zip</code> y descomprímelo en una carpeta fija.</li>
+                    <li>En Google Chrome abre <code>chrome://extensions/</code>.</li>
+                    <li>Activa <strong>Modo de desarrollador</strong> (arriba a la derecha).</li>
+                    <li>Pulsa <strong>Cargar descomprimida</strong>, elige la carpeta <code>extension-iess-calificacion</code> y recarga esta página.</li>
+                  </ol>
+                  <div class="text-muted" style="font-size: 0.74rem;">Si no deseas instalarla, usa directamente la opción manual de abajo.</div>
+                </div>
+              </details>
+            </div>
+
+            <div class="text-muted small fw-semibold mb-1" style="font-size: 0.78rem;">Opción manual (sin extensión): solo abre el sitio y pega la cédula</div>
             <button type="button" class="drv-btn-iess-hero w-100 mb-2" onclick="window.abrirPortalIessConCedula()">
               <div class="drv-btn-iess-icon" aria-hidden="true">
                 <svg xmlns="http://www.w3.org/2000/svg" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>
               </div>
               <div class="text-start flex-grow-1" style="min-width: 0;">
                 <div class="fw-bold" style="font-size: 0.92rem; line-height: 1.2;">Abrir portal IESS · Copia la cédula automáticamente</div>
-                <div style="font-size: 0.74rem; opacity: 0.9;">Solo pega (Ctrl+V) en el portal del IESS y sube el PDF o imagen aquí abajo</div>
+                <div style="font-size: 0.74rem; opacity: 0.9;">Pega (Ctrl+V) la cédula en el portal y sube el PDF o imagen aquí abajo</div>
               </div>
               <span class="drv-iess-pill-copy flex-shrink-0">COPIA C.I.</span>
             </button>
@@ -3779,6 +3825,7 @@
               </div>
             </div>
             <div id="drvResumenIess"></div>
+            <div id="drvPreviewIessBox"></div>
           </div>
         </div>
       </div>

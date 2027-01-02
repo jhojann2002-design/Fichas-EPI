@@ -407,6 +407,10 @@ export function irAPasoDerivacion(paso) {
         : String(i);
     }
   }
+  if (n === 2) {
+    sincronizarCedulaEnPaso2B();
+    renderizarPreviewCalificacionIess();
+  }
   if (n === 3) {
     precalentarMotoresVision();
     renderizarSlotsPaso3();
@@ -577,6 +581,8 @@ export function sincronizarDesdeEpicrisisActual(mostrarToast = false, forzar = f
     renderizarResumen053();
     const rIess = document.getElementById('drvResumenIess');
     if (rIess) rIess.innerHTML = '';
+    const pIess = document.getElementById('drvPreviewIessBox');
+    if (pIess) pIess.innerHTML = '';
   }
 
   if (_epicrisisCache.fechaAtencion && (forzar || cambioCedulaReal || !val('drv_fecha_membrete_epicrisis'))) {
@@ -768,6 +774,276 @@ export async function manejarSubida053Digital(file) {
   }
 }
 
+let _extIessDisponible = false;
+let _extIessListenerBound = false;
+
+function actualizarEstadoExtIess(texto, tipo = 'info') {
+  const el = document.getElementById('drvIessExtEstado');
+  if (!el) return;
+  if (!texto) {
+    el.style.display = 'none';
+    el.textContent = '';
+    return;
+  }
+  el.style.display = 'block';
+  el.textContent = texto;
+  if (tipo === 'error') el.style.color = '#dc2626';
+  else if (tipo === 'success') el.style.color = '#16a34a';
+  else if (tipo === 'warning') el.style.color = '#d97706';
+  else el.style.color = 'var(--apple-muted, #6e6e73)';
+}
+
+function sincronizarCedulaEnPaso2B() {
+  const inpPaso2 = document.getElementById('drv_iess_cedula');
+  if (!inpPaso2) return;
+  const cedActual = String(val('drv_cedula') || document.getElementById('cedula')?.value || '').trim();
+  if (cedActual && inpPaso2.value !== cedActual) {
+    inpPaso2.value = cedActual;
+  }
+}
+
+function base64AFilePdf(base64, filename, mimeType = 'application/pdf') {
+  const bin = atob(base64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i += 1) {
+    bytes[i] = bin.charCodeAt(i);
+  }
+  return new File([bytes], filename, { type: mimeType || 'application/pdf' });
+}
+
+function actualizarIndicadorExtensionIess(instalada) {
+  const badge = document.getElementById('drvExtIessBadge');
+  const details = document.getElementById('drvExtInstallDetails');
+  if (badge) {
+    if (instalada) {
+      badge.className = 'badge bg-success-subtle text-success-emphasis rounded-pill';
+      badge.textContent = 'Extensión lista';
+    } else {
+      badge.className = 'badge bg-secondary-subtle text-secondary-emphasis rounded-pill';
+      badge.textContent = 'Requiere extensión';
+    }
+  }
+  if (details) {
+    details.open = !instalada;
+  }
+}
+
+export async function renderizarPreviewCalificacionIess() {
+  const box = document.getElementById('drvPreviewIessBox');
+  if (!box) return;
+  const adj = _archivos.calificacionIess;
+  if (!adj) {
+    box.innerHTML = '';
+    return;
+  }
+
+  const nombreSeguro = escapeHtml(adj.name || 'Calificación IESS');
+  const esPdf = adj.tipo === 'pdf' || String(adj.mime || '').includes('pdf');
+  const tipoLbl = esPdf ? 'PDF' : 'Imagen';
+
+  let thumbHtml = '<div class="d-flex align-items-center justify-content-center rounded-2 text-muted small" style="width:68px;height:86px;background:var(--apple-bg,#f5f5f7);border:1px solid var(--apple-border,#e5e5ea);">' + tipoLbl + '</div>';
+  try {
+    const thumbs = await obtenerMiniaturasAdjunto('calificacionIess', 1);
+    if (thumbs && thumbs.length > 0 && thumbs[0].url) {
+      thumbHtml = `<button type="button" class="p-0 border-0 bg-transparent flex-shrink-0" style="cursor:pointer;" title="Ampliar vista previa" onclick="window.verVistaPreviaCalificacionIess()"><img src="${thumbs[0].url}" alt="Vista previa Calificación IESS" style="width:68px;height:86px;object-fit:cover;border-radius:8px;border:1px solid var(--apple-border,#d2d2d7);box-shadow:0 2px 8px rgba(0,0,0,0.08);"></button>`;
+    }
+  } catch (_) {}
+
+  // Si se eliminó mientras se generaba la miniatura, no volvemos a pintar
+  if (_archivos.calificacionIess !== adj) return;
+
+  box.innerHTML = `
+    <div class="d-flex align-items-center gap-3 p-2 rounded-3 mt-2" style="background: var(--apple-card, #fff); border: 1px solid var(--apple-border, #e5e5ea);">
+      ${thumbHtml}
+      <div class="flex-grow-1" style="min-width: 0;">
+        <div class="fw-semibold small text-truncate">${nombreSeguro}</div>
+        <div class="text-muted" style="font-size: 0.74rem;">${tipoLbl} adjuntado · Revisa que el certificado esté correcto</div>
+        <div class="d-flex flex-wrap gap-2 mt-2">
+          <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3 py-1" style="font-size: 0.78rem;" onclick="window.verVistaPreviaCalificacionIess()">
+            Vista previa
+          </button>
+          <button type="button" class="btn btn-sm btn-outline-danger rounded-pill px-3 py-1" style="font-size: 0.78rem;" onclick="window.eliminarCalificacionIess()">
+            Eliminar
+          </button>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+export async function verVistaPreviaCalificacionIess() {
+  const adj = _archivos.calificacionIess;
+  if (!adj) {
+    toast('info', 'No hay certificado cargado para previsualizar.');
+    return;
+  }
+  const titulo = `Calificación IESS · ${adj.name || 'Certificado'}`;
+  if (adj.tipo !== 'pdf' && adj.dataUrl) {
+    verImagenDocDerivacion(titulo, adj.dataUrl);
+    return;
+  }
+  if (adj.bytes) {
+    mostrarLoader('Generando vista previa...', 'Renderizando PDF localmente.');
+    try {
+      const urls = await renderizarMiniaturasPdf(adj.bytes, { maxPages: 2, maxWidth: 1100 });
+      ocultarLoader();
+      if (urls && urls.length === 1) {
+        verImagenDocDerivacion(titulo, urls[0]);
+        return;
+      }
+      if (urls && urls.length > 1 && typeof Swal !== 'undefined') {
+        Swal.fire({
+          title: titulo,
+          html: urls.map((u, i) => `<div class="mb-2"><div class="small text-muted mb-1">Página ${i + 1}</div><img src="${u}" alt="Página ${i + 1}" style="max-width:100%;border-radius:8px;border:1px solid #d2d2d7;"></div>`).join(''),
+          width: 'min(94vw, 820px)',
+          showConfirmButton: false,
+          showCloseButton: true,
+          background: 'var(--apple-card)',
+          color: 'var(--apple-text)'
+        });
+        return;
+      }
+    } catch (_) {
+      ocultarLoader();
+    }
+  }
+  toast('warning', 'No se pudo generar la vista previa de este PDF.');
+}
+
+export async function eliminarCalificacionIess() {
+  _archivos.calificacionIess = null;
+  _thumbCache.calificacionIess = { sig: '', thumbs: [] };
+  _certIessCache = null;
+  setVal('drv_iess_texto', '');
+  const rIess = document.getElementById('drvResumenIess');
+  if (rIess) rIess.innerHTML = '';
+  const box = document.getElementById('drvPreviewIessBox');
+  if (box) box.innerHTML = '';
+  actualizarEstadoExtIess('', 'info');
+  await persistirArchivos();
+  guardarCamposTexto();
+  actualizarChecklistUI();
+  renderizarResumenAdjuntosPaso4();
+  actualizarVistaPreviaCorreo();
+  toast('success', 'Certificado IESS eliminado');
+}
+
+function enlazarExtensionIessBridge() {
+  if (typeof window === 'undefined' || _extIessListenerBound) return;
+  _extIessListenerBound = true;
+
+  const inpPaso2 = document.getElementById('drv_iess_cedula');
+  if (inpPaso2 && inpPaso2.dataset.drvIessBound !== '1') {
+    inpPaso2.dataset.drvIessBound = '1';
+    inpPaso2.addEventListener('input', () => {
+      const soloDig = inpPaso2.value.replace(/\D/g, '').slice(0, 10);
+      if (inpPaso2.value !== soloDig) inpPaso2.value = soloDig;
+      setVal('drv_cedula', soloDig);
+      guardarCamposTexto();
+    });
+  }
+
+  window.addEventListener('message', async (event) => {
+    if (event.source !== window || event.origin !== window.location.origin) return;
+    const msg = event.data;
+    if (!msg || typeof msg !== 'object' || msg.source !== 'IESS_CERT_EXT') return;
+
+    if (msg.type === 'IESS_CERT_READY' || msg.type === 'IESS_CERT_PONG') {
+      _extIessDisponible = true;
+      actualizarIndicadorExtensionIess(true);
+      return;
+    }
+
+    if (msg.type === 'IESS_CERT_STATUS') {
+      actualizarEstadoExtIess(msg.message || 'Procesando en el portal IESS...', 'info');
+      return;
+    }
+
+    if (msg.type === 'IESS_CERT_PDF' && msg.ok && msg.pdfBase64) {
+      const nombre = msg.filename || 'calificacion_iess.pdf';
+      try {
+        const pdfFile = base64AFilePdf(msg.pdfBase64, nombre, msg.mimeType || 'application/pdf');
+        actualizarEstadoExtIess(`Certificado recibido y cargado: ${nombre}`, 'success');
+        await manejarSubidaCalificacionIess(pdfFile);
+      } catch (_) {
+        actualizarEstadoExtIess('Se recibió el PDF, pero no se pudo cargar en la ficha.', 'error');
+        toast('error', 'Error cargando certificado IESS');
+      }
+      return;
+    }
+
+    if (msg.type === 'IESS_CERT_ERROR') {
+      const texto = msg.message || 'No se pudo obtener la calificación del IESS.';
+      const nivel = msg.code === 'VENTANA_CERRADA' || msg.code === 'FORMULARIO_VACIO'
+        ? 'warning'
+        : 'error';
+      actualizarEstadoExtIess(texto, nivel);
+      toast(nivel, 'Calificación IESS', texto);
+    }
+  });
+
+  // Ping inicial por si la extensión cargó antes que este módulo
+  window.postMessage(
+    { source: 'IESS_CERT_PAGE', type: 'IESS_CERT_PING' },
+    window.location.origin
+  );
+  // Si tras un breve tiempo no respondió, mostramos el estado "Requiere extensión"
+  // con la guía de descarga e instalación desplegada.
+  setTimeout(() => {
+    if (!_extIessDisponible) actualizarIndicadorExtensionIess(false);
+  }, 500);
+}
+
+export function solicitarCertificadoIessExtension() {
+  if (typeof window === 'undefined') return;
+  enlazarExtensionIessBridge();
+
+  const inpPaso2 = document.getElementById('drv_iess_cedula');
+  const cedulaRaw = String(
+    inpPaso2?.value || val('drv_cedula') || document.getElementById('cedula')?.value || ''
+  ).trim();
+  const contingencia = String(document.getElementById('drv_iess_contingencia')?.value || '14').trim();
+
+  if (inpPaso2 && cedulaRaw && !inpPaso2.value) inpPaso2.value = cedulaRaw;
+  if (/^\d{10}$/.test(cedulaRaw)) {
+    setVal('drv_cedula', cedulaRaw);
+    guardarCamposTexto();
+  }
+
+  if (!_extIessDisponible) {
+    // Reintento rápido de ping antes de avisar que no está instalada
+    window.postMessage(
+      { source: 'IESS_CERT_PAGE', type: 'IESS_CERT_PING' },
+      window.location.origin
+    );
+    setTimeout(() => {
+      if (_extIessDisponible) {
+        actualizarEstadoExtIess('Abriendo portal del IESS...', 'info');
+        window.postMessage(
+          { source: 'IESS_CERT_PAGE', type: 'IESS_CERT_START', cedula: cedulaRaw, contingencia },
+          window.location.origin
+        );
+      } else {
+        const msg = 'Extensión no detectada. Instálala y recarga la página, o usa el botón "Abrir portal IESS" abajo.';
+        actualizarEstadoExtIess(msg, 'warning');
+        toast('warning', 'Extensión IESS no detectada', 'Usa el botón manual de abajo o verifica chrome://extensions/.');
+      }
+    }, 200);
+    return;
+  }
+
+  actualizarEstadoExtIess('Solicitando certificado al portal del IESS...', 'info');
+  window.postMessage(
+    {
+      source: 'IESS_CERT_PAGE',
+      type: 'IESS_CERT_START',
+      cedula: cedulaRaw,
+      contingencia
+    },
+    window.location.origin
+  );
+}
+
 export async function abrirPortalIessConCedula() {
   const cedula = val('drv_cedula');
   if (cedula && navigator.clipboard && navigator.clipboard.writeText) {
@@ -777,7 +1053,7 @@ export async function abrirPortalIessConCedula() {
   toast(
     'info',
     cedula ? `Cédula ${cedula} copiada` : 'Portal IESS abierto',
-    'Completa el Altcha en el portal. Luego pega el texto o sube el PDF (Ctrl + P).'
+    'Completa el Altcha en el portal. Luego sube el PDF (Ctrl + P) o imagen.'
   );
 }
 
@@ -870,6 +1146,7 @@ export async function manejarSubidaCalificacionIess(file) {
       await persistirArchivos();
       toast('success', 'Captura IESS adjuntada', 'Confirma abajo si es Seguro General o Campesino y si es Titular o Dependiente.');
     }
+    renderizarPreviewCalificacionIess();
     renderizarResumenAdjuntosPaso4();
   } catch (err) {
     console.error(err);
@@ -2581,6 +2858,9 @@ export async function limpiarTodoDerivacion() {
   if (r053) r053.innerHTML = '';
   const rIess = document.getElementById('drvResumenIess');
   if (rIess) rIess.innerHTML = '';
+  const pIess = document.getElementById('drvPreviewIessBox');
+  if (pIess) pIess.innerHTML = '';
+  actualizarEstadoExtIess('', 'info');
   const estUnico = document.getElementById('drvEstadoPdfUnico');
   if (estUnico) estUnico.innerHTML = '';
   aplicarVisibilidadSeccionCorreo(false);
@@ -2604,6 +2884,7 @@ async function _inicializarModuloDerivacionInterno() {
     _iniciado = true;
     enlazarEventosCanvasEditor();
     enlazarDropzonesDerivacion();
+    enlazarExtensionIessBridge();
     // Auto-guardar cambios de la Epicrisis embebida en Paso 1
     const epiFormEl = document.getElementById('epiForm');
     if (epiFormEl && epiFormEl.dataset.drvEpiBound !== '1') {
@@ -2633,7 +2914,11 @@ async function _inicializarModuloDerivacionInterno() {
         }
         guardarCamposTexto();
         if (id === 'drv_nombre_px' || id === 'drv_fecha_actualizacion' || id === 'drv_fecha_membrete_053' || id === 'drv_fecha_membrete_epicrisis' || id === 'drv_fecha_053') renderizarResumenAdjuntosPaso4();
-        if (id === 'drv_cedula') programarChequeoDerivacionNube(el.value);
+        if (id === 'drv_cedula') {
+          programarChequeoDerivacionNube(el.value);
+          const inpPaso2 = document.getElementById('drv_iess_cedula');
+          if (inpPaso2 && inpPaso2.value !== el.value) inpPaso2.value = el.value;
+        }
         actualizarVistaPreviaCorreo();
       });
     });
@@ -2692,6 +2977,7 @@ async function _inicializarModuloDerivacionInterno() {
       badgeEl.innerHTML = `<div class="p-2 rounded-3 mt-2" style="background: var(--apple-card); border: 1px solid var(--apple-border); font-size: 0.82rem;"><span class="badge bg-success-subtle text-success-emphasis rounded-pill me-1">Guardado</span> <strong>${escapeHtml(_archivos.calificacionIess.name)}</strong></div>`;
     }
   }
+  renderizarPreviewCalificacionIess();
   actualizarChecklistUI();
   renderizarSlotsPaso3();
   renderizarResumenAdjuntosPaso4();
@@ -3448,6 +3734,9 @@ if (typeof window !== 'undefined') {
   window.resolverConflictoDerivacion = resolverConflictoDerivacion;
   window.manejarSubida053Digital = manejarSubida053Digital;
   window.abrirPortalIessConCedula = abrirPortalIessConCedula;
+  window.solicitarCertificadoIessExtension = solicitarCertificadoIessExtension;
+  window.verVistaPreviaCalificacionIess = verVistaPreviaCalificacionIess;
+  window.eliminarCalificacionIess = eliminarCalificacionIess;
   window.procesarTextoCertificadoIess = procesarTextoCertificadoIess;
   window.manejarSubidaCalificacionIess = manejarSubidaCalificacionIess;
   window.cambiarModoSubidaCedulas = cambiarModoSubidaCedulas;
