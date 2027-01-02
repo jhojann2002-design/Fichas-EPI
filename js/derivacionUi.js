@@ -11,7 +11,9 @@ import {
   construirMembreteDerivacion,
   construirCorreoDerivacion,
   normalizarFechaISO,
-  formatearFechaDMY
+  formatearFechaDMY,
+  formatearEdadTexto,
+  normalizarSexoAfiliado
 } from './derivacion.js';
 import {
   guardarArchivoDerivacion,
@@ -416,6 +418,7 @@ export function irAPasoDerivacion(paso) {
     renderizarSlotsPaso3();
   }
   if (n === 4) {
+    autocompletarAfiliadoSiMismoPaciente({ forzar: false });
     renderizarResumenAdjuntosPaso4();
     actualizarVistaPreviaCorreo();
   }
@@ -1102,6 +1105,25 @@ export async function abrirPortalIessConCedula() {
   );
 }
 
+function autocompletarAfiliadoSiMismoPaciente({ forzar = false } = {}) {
+  const esDep = Boolean(document.getElementById('drv_es_dependiente')?.checked);
+  const cedPx = val('drv_cedula').trim();
+  const cedAfil = val('drv_afil_cedula').trim();
+  const mismoPorCedula = Boolean(cedPx && cedAfil && cedPx === cedAfil);
+  if (esDep && !mismoPorCedula) return;
+
+  const setCampo = (id, nuevoVal) => {
+    if (!nuevoVal) return;
+    if (forzar || !val(id)) setVal(id, nuevoVal);
+  };
+
+  setCampo('drv_afil_cedula', cedPx);
+  setCampo('drv_afil_nombre', val('drv_nombre_px'));
+  setCampo('drv_afil_sexo', normalizarSexoAfiliado(val('drv_sexo')));
+  setCampo('drv_afil_edad', formatearEdadTexto(val('drv_edad'), val('drv_cond_edad') || 'A'));
+  setCampo('drv_afil_relacion', 'EL O ELLA MISMO');
+}
+
 export function procesarTextoCertificadoIess(texto, origen = 'texto', { soloVista = false } = {}) {
   const parsed = parsearTextoCertificadoIess(texto);
   _certIessCache = parsed;
@@ -1124,11 +1146,14 @@ export function procesarTextoCertificadoIess(texto, origen = 'texto', { soloVist
     }
     setVal('drv_tipo_cobertura', cob);
   }
-  if (parsed.afiliadoCedula) setVal('drv_afil_cedula', parsed.afiliadoCedula);
-  if (parsed.afiliadoNombre) setVal('drv_afil_nombre', parsed.afiliadoNombre);
   if (parsed.fecha && (!soloVista || !val('drv_fecha_actualizacion'))) setVal('drv_fecha_actualizacion', parsed.fecha);
   if (parsed.cedula && !val('drv_cedula')) setVal('drv_cedula', parsed.cedula);
   if (parsed.nombre && !val('drv_nombre_px')) setVal('drv_nombre_px', parsed.nombre);
+  if (parsed.afiliadoCedula) setVal('drv_afil_cedula', parsed.afiliadoCedula);
+  if (parsed.afiliadoNombre) setVal('drv_afil_nombre', parsed.afiliadoNombre);
+  if (!parsed.esDependiente) {
+    autocompletarAfiliadoSiMismoPaciente({ forzar: !soloVista });
+  }
 
   const badgeEl = document.getElementById('drvResumenIess');
   if (badgeEl) {
@@ -1235,39 +1260,39 @@ export function actualizarChecklistUI() {
     }
   }
 
-  // Ocultar modo "Grupal (2–3 juntas)" cuando solo se requiere 1 cédula individual
-  const permiteGrupal = esDep || esMenor || _filasCedulasCount > 1;
+  // Actualiza indicador y modo de cédulas según si es titular (1) o dependiente/menor (2–3)
+  const cfgCed = obtenerConfigCedulasPaso3();
   const swGrupal = document.getElementById('drvCedModoSwitch');
-  if (swGrupal) swGrupal.style.display = permiteGrupal ? 'inline-flex' : 'none';
-  if (!permiteGrupal && _modoSubidaCedulas === 'grupal') {
+  if (swGrupal) swGrupal.style.display = cfgCed.requiereMultiples ? 'inline-flex' : 'none';
+  if (!cfgCed.requiereMultiples && _modoSubidaCedulas === 'grupal') {
     _modoSubidaCedulas = 'individual';
   }
   renderizarSlotsPaso3();
+}
+
+function obtenerConfigCedulasPaso3() {
+  const esDep = Boolean(document.getElementById('drv_es_dependiente')?.checked);
+  const edadNum = parseInt(val('drv_edad'), 10);
+  const condEdad = val('drv_cond_edad') || 'A';
+  const esMenor = !isNaN(edadNum) && (condEdad !== 'A' || edadNum < 18);
+  const requiereMultiples = esDep || esMenor || _filasCedulasCount > 1;
+  const esperadas = esMenor && esDep ? 3 : (esDep || esMenor ? 2 : Math.max(1, _filasCedulasCount));
+  const etiqueta = esperadas === 1
+    ? '1 cédula (Paciente titular)'
+    : (esperadas === 2 ? '2 cédulas (Paciente + Afiliado)' : '3 cédulas (Paciente + Padres)');
+  return { esDep, esMenor, requiereMultiples, esperadas, etiqueta };
 }
 
 // =====================================================================
 // PASO 3: FOTOS DE CÉDULAS (1x1 O GRUPAL) + HOJA SSC + EDITOR CANVAS
 // =====================================================================
 export function cambiarModoSubidaCedulas(modo) {
+  const cfgCed = obtenerConfigCedulasPaso3();
   _modoSubidaCedulas = modo === 'grupal' ? 'grupal' : 'individual';
-  const permiteGrupal = _filasCedulasCount > 1
-    || Boolean(document.getElementById('drv_es_dependiente')?.checked)
-    || (() => {
-      const edadNum = parseInt(val('drv_edad'), 10);
-      return !isNaN(edadNum) && ((val('drv_cond_edad') || 'A') !== 'A' || edadNum < 18);
-    })();
-  const swGrupal = document.getElementById('drvCedModoSwitch');
-  if (swGrupal) swGrupal.style.display = permiteGrupal ? 'inline-flex' : 'none';
-  if (!permiteGrupal && _modoSubidaCedulas === 'grupal') {
+  if (!cfgCed.requiereMultiples) {
     _modoSubidaCedulas = 'individual';
   }
 
-  document.getElementById('btnDrvModoIndiv')?.classList.toggle('active', _modoSubidaCedulas === 'individual');
-  document.getElementById('btnDrvModoGrupal')?.classList.toggle('active', _modoSubidaCedulas === 'grupal');
-  const pInd = document.getElementById('drvPanelCedulasIndiv');
-  const pGrp = document.getElementById('drvPanelCedulasGrupal');
-  if (pInd) pInd.style.display = _modoSubidaCedulas === 'individual' ? 'block' : 'none';
-  if (pGrp) pGrp.style.display = _modoSubidaCedulas === 'grupal' ? 'block' : 'none';
   renderizarSlotsPaso3();
   guardarCamposTexto();
 }
@@ -1284,16 +1309,44 @@ export function setFilasCedulasCount(n) {
 const ETIQUETAS_FILAS = ['Paciente', 'Afiliado / Padre', 'Madre / 3ra Cédula'];
 
 export function renderizarSlotsPaso3() {
-  const permiteGrupal = _filasCedulasCount > 1
-    || Boolean(document.getElementById('drv_es_dependiente')?.checked)
-    || (() => {
-      const edadNum = parseInt(val('drv_edad'), 10);
-      return !isNaN(edadNum) && ((val('drv_cond_edad') || 'A') !== 'A' || edadNum < 18);
-    })();
+  const cfgCed = obtenerConfigCedulasPaso3();
   const swGrupal = document.getElementById('drvCedModoSwitch');
-  if (swGrupal) swGrupal.style.display = permiteGrupal ? 'inline-flex' : 'none';
-  if (!permiteGrupal && _modoSubidaCedulas === 'grupal') {
+  if (swGrupal) swGrupal.style.display = cfgCed.requiereMultiples ? 'inline-flex' : 'none';
+  if (!cfgCed.requiereMultiples && _modoSubidaCedulas === 'grupal') {
     _modoSubidaCedulas = 'individual';
+  }
+
+  const badgeEsp = document.getElementById('drvCedEsperadasBadge');
+  if (badgeEsp) {
+    badgeEsp.textContent = cfgCed.etiqueta;
+    if (cfgCed.requiereMultiples) {
+      badgeEsp.style.background = 'rgba(245, 158, 11, 0.14)';
+      badgeEsp.style.color = '#b45309';
+    } else {
+      badgeEsp.style.background = 'rgba(22, 163, 74, 0.12)';
+      badgeEsp.style.color = '#15803d';
+    }
+  }
+
+  const anvTitle = document.getElementById('drvCedAnvTitle');
+  const revTitle = document.getElementById('drvCedRevTitle');
+  const anvSub = document.getElementById('drvCedAnvSub');
+  const revSub = document.getElementById('drvCedRevSub');
+  if (!cfgCed.requiereMultiples) {
+    if (anvTitle) anvTitle.textContent = '1. Subir ANVERSO';
+    if (revTitle) revTitle.textContent = '2. Subir REVERSO';
+    if (anvSub) anvSub.textContent = '1 cédula — recorte automático con IA';
+    if (revSub) revSub.textContent = '1 cédula — recorte automático con IA';
+  } else if (_modoSubidaCedulas === 'grupal') {
+    if (anvTitle) anvTitle.textContent = '1. Subir ANVERSOS (juntos)';
+    if (revTitle) revTitle.textContent = '2. Subir REVERSOS (juntos)';
+    if (anvSub) anvSub.textContent = `Foto con las ${cfgCed.esperadas} cédulas juntas`;
+    if (revSub) revSub.textContent = `Foto con los ${cfgCed.esperadas} reversos juntos`;
+  } else {
+    if (anvTitle) anvTitle.textContent = '1. Agregar ANVERSO (1 por foto)';
+    if (revTitle) revTitle.textContent = '2. Agregar REVERSO (1 por foto)';
+    if (anvSub) anvSub.textContent = `Se agregarán una por una (hasta ${cfgCed.esperadas})`;
+    if (revSub) revSub.textContent = `Se agregarán una por una (hasta ${cfgCed.esperadas})`;
   }
 
   document.getElementById('btnDrvModoIndiv')?.classList.toggle('active', _modoSubidaCedulas === 'individual');
@@ -1360,7 +1413,12 @@ export function renderizarSlotsPaso3() {
     if (tb) tb.style.display = total >= 2 ? 'flex' : 'none';
 
     if (total === 0) {
-      contGrp.innerHTML = `<div class="text-muted small text-center py-2">Sube arriba una foto con 1, 2 o 3 cédulas (anversos y reversos). La app detecta cuántas hay y las empareja automáticamente.</div>`;
+      const hint = !cfgCed.requiereMultiples
+        ? 'Sube el anverso y el reverso de la cédula del paciente.'
+        : (_modoSubidaCedulas === 'grupal'
+          ? `Sube una foto con las ${cfgCed.esperadas} cédulas juntas (anversos y reversos).`
+          : `Sube las ${cfgCed.esperadas} cédulas una por una (anverso y reverso).`);
+      contGrp.innerHTML = `<div class="text-muted small text-center py-2">${hint}</div>`;
     } else {
       const rowsHtml = Array.from({ length: total }, (_, i) => {
         const a = anvs[i];
@@ -1395,9 +1453,10 @@ export function renderizarSlotsPaso3() {
         `;
       }).join('');
 
-      const canAddAnv = anvs.filter(Boolean).length < 3;
-      const canAddRev = revs.filter(Boolean).length < 3;
-      const addBtns = (canAddAnv || canAddRev)
+      const maxPermitidas = cfgCed.requiereMultiples ? 3 : 1;
+      const canAddAnv = anvs.filter(Boolean).length < maxPermitidas;
+      const canAddRev = revs.filter(Boolean).length < maxPermitidas;
+      const addBtns = (cfgCed.requiereMultiples && (canAddAnv || canAddRev))
         ? `<div class="d-flex flex-wrap justify-content-center gap-2 mt-2">
             ${canAddAnv ? `<label class="drv-btn-subtle py-1 px-3 mb-0" style="font-size:0.78rem; cursor:pointer;">+ Agregar otro anverso<input type="file" accept="image/*,.png,.jpg,.jpeg,.webp,.heic,.bmp,.PNG,.JPG,.JPEG" class="d-none" onchange="window.seleccionarFotoCedulaGrupal('anversos', this.files?.[0], true); this.value='';"></label>` : ''}
             ${canAddRev ? `<label class="drv-btn-subtle py-1 px-3 mb-0" style="font-size:0.78rem; cursor:pointer;">+ Agregar otro reverso<input type="file" accept="image/*,.png,.jpg,.jpeg,.webp,.heic,.bmp,.PNG,.JPG,.JPEG" class="d-none" onchange="window.seleccionarFotoCedulaGrupal('reversos', this.files?.[0], true); this.value='';"></label>` : ''}
@@ -1451,16 +1510,28 @@ export async function seleccionarFotoCedulaIndiv(fila, lado, file) {
 
 export async function seleccionarFotoCedulaGrupal(lado, file, append = false) {
   if (!file) return;
-  mostrarLoader('Detectando cédula(s)...', 'Analizando bordes automáticamente.');
+  const cfgCed = obtenerConfigCedulasPaso3();
+  const existentes = (_archivos.grupal[lado] || []).filter(Boolean).length;
+  const usarIndividual = Boolean(append) || !cfgCed.requiereMultiples || _modoSubidaCedulas === 'individual';
+  const modoDeteccion = usarIndividual ? 'individual' : 'grupal';
+  const maxTarjetas = usarIndividual ? 1 : 3;
+  // Si es dependiente y sube "Una por una", agregamos la siguiente cédula sin borrar la anterior
+  const appendEff = Boolean(append) || (usarIndividual && cfgCed.requiereMultiples && existentes > 0 && existentes < 3);
+
+  mostrarLoader(
+    usarIndividual ? 'Detectando cédula...' : 'Detectando cédulas juntas...',
+    usarIndividual ? 'Usando recorte individual de alta precisión.' : 'Separando y recortando bordes automáticamente.'
+  );
   try {
     const canvas = await cargarImagenSegura(file, 1800);
-    const tarjetas = await detectarTarjetasEnCanvas(canvas, { modo: 'grupal', maxTarjetas: 3 });
-    _modoSubidaCedulas = 'grupal';
+    const tarjetas = await detectarTarjetasEnCanvas(canvas, { modo: modoDeteccion, maxTarjetas });
     abrirEditorRecorte({
-      destino: { tipo: 'grupal', lado, append: Boolean(append) },
+      destino: { tipo: 'grupal', lado, append: appendEff, modoDeteccion, maxTarjetas },
       canvas,
       tarjetas,
-      titulo: `Recortar ${lado === 'anversos' ? 'ANVERSO(S)' : 'REVERSO(S)'} (${tarjetas.length} detectada${tarjetas.length === 1 ? '' : 's'})`
+      titulo: usarIndividual
+        ? `Recortar ${lado === 'anversos' ? 'ANVERSO' : 'REVERSO'} (1 cédula)`
+        : `Recortar ${lado === 'anversos' ? 'ANVERSO(S)' : 'REVERSO(S)'} (${tarjetas.length} detectada${tarjetas.length === 1 ? '' : 's'})`
     });
   } catch (err) {
     console.error(err);
@@ -1663,10 +1734,13 @@ export function abrirEditorRecorte({ destino, canvas, tarjetas, titulo, indiceIn
   if (tituloEl) tituloEl.textContent = titulo || 'Ajustar Recorte';
   const motorBadge = document.getElementById('drvEditorMotorBadge');
   if (motorBadge) motorBadge.textContent = etiquetaMotorDeteccion(obtenerUltimoMotorDeteccion());
+  const esMulti = destino.modoDeteccion
+    ? destino.modoDeteccion === 'grupal'
+    : (destino.tipo === 'grupal' || destino.tipo === 'auto_cedula');
   const btnIA = document.getElementById('btnDrvRedetectarIA');
-  if (btnIA) btnIA.style.display = (destino.tipo === 'grupal' || destino.tipo === 'auto_cedula') ? 'none' : 'inline-block';
+  if (btnIA) btnIA.style.display = esMulti ? 'none' : 'inline-block';
   const grpControls = document.getElementById('drvEditorGrupalControls');
-  if (grpControls) grpControls.style.display = (destino.tipo === 'grupal' || destino.tipo === 'auto_cedula') ? 'flex' : 'none';
+  if (grpControls) grpControls.style.display = esMulti ? 'flex' : 'none';
   renderizarChipsTarjetasEditor();
 
   const modalEl = document.getElementById('modalEditorCedula');
@@ -1717,7 +1791,9 @@ function renderizarChipsTarjetasEditor() {
 
 export async function redetectarConMotorEditor(motor = 'opencv') {
   if (!_editor.canvas || !_editor.destino) return;
-  const esGrupal = _editor.destino.tipo === 'grupal' || _editor.destino.tipo === 'auto_cedula';
+  const esGrupal = _editor.destino.modoDeteccion
+    ? _editor.destino.modoDeteccion === 'grupal'
+    : (_editor.destino.tipo === 'grupal' || _editor.destino.tipo === 'auto_cedula');
   const tipo = _editor.destino.tipo === 'ssc' ? 'carnet' : (_editor.destino.tipo === 'adjunto' ? 'libre' : 'cedula');
   mostrarLoader(motor === 'ia' ? 'Detectando con IA...' : 'Detectando con OpenCV...', 'Analizando bordes en tu navegador.');
   try {
@@ -2989,6 +3065,9 @@ async function _inicializarModuloDerivacionInterno() {
           const esMenor = !isNaN(edadNum) && ((val('drv_cond_edad') || 'A') !== 'A' || edadNum < 18);
           _filasCedulasCount = generarChecklistDocumentos({ esCampesino: esCamp, esDependiente: esDep, esMenor }).filasCedulasSugeridas;
           if (_filasCedulasCount <= 1) _modoSubidaCedulas = 'individual';
+          if (!esDep) {
+            autocompletarAfiliadoSiMismoPaciente({ forzar: false });
+          }
         }
         guardarCamposTexto();
         if (id === 'drv_es_campesino' || id === 'drv_es_dependiente') {

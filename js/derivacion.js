@@ -120,7 +120,7 @@ function escapeHtml(str) {
     .replace(/'/g, '&#39;');
 }
 
-function formatearEdadTexto(edad, condicion) {
+export function formatearEdadTexto(edad, condicion) {
   const e = limpio(edad);
   if (!e) return '';
   const n = Number(e);
@@ -854,6 +854,14 @@ export function construirNombreAdjuntoDerivacion(nombrePx, tipoDoc, fechaIso, ex
   return `${base}.${ext}`;
 }
 
+export function normalizarSexoAfiliado(sexoRaw) {
+  const s = up(sexoRaw);
+  if (!s) return '';
+  if (s === 'M' || s === 'HOMBRE' || s === 'MASCULINO') return 'MASCULINO';
+  if (s === 'F' || s === 'MUJER' || s === 'FEMENINO') return 'FEMENINO';
+  return s;
+}
+
 /**
  * Construye asunto exacto, fila de 24 columnas, TSV, cuerpo numerado 1..27 y HTML con bordes inline.
  */
@@ -873,8 +881,17 @@ export function construirCorreoDerivacion(d = {}) {
   const codProc = val('codigoProcedimiento');
   const nomProc = val('nombreProcedimiento');
   const genero = val('sexo');
-  const cedulaAfil = val('afiliadoCedula');
-  const nombreAfil = val('afiliadoNombre');
+  const cedulaAfilRaw = val('afiliadoCedula');
+  const nombreAfilRaw = val('afiliadoNombre');
+  const afilSexoRaw = val('afiliadoSexo');
+  const afilEdadRaw = val('afiliadoEdad');
+  const afilRelacionRaw = val('afiliadoRelacion');
+  const esMismoPaciente = Boolean(
+    (cedulaPx && cedulaAfilRaw && cedulaPx === cedulaAfilRaw) ||
+    (d.esDependiente === false && cedulaPx && !cedulaAfilRaw)
+  );
+  const cedulaAfil = esMismoPaciente ? (cedulaAfilRaw || cedulaPx) : cedulaAfilRaw;
+  const nombreAfil = esMismoPaciente ? (nombreAfilRaw || nombrePx) : nombreAfilRaw;
   const unidadDeriva = val('unidadDeriva');
   const espQueSolicita = val('especialidadQueSolicita');
   const medicoSolicita = val('medicoSolicita');
@@ -893,9 +910,9 @@ export function construirCorreoDerivacion(d = {}) {
   const tipoSeguro = val('tipoCobertura');
   const nivelAtencion = val('nivelAtencion') || 'III';
   const valida = val('profesionalValida') || medicoSolicita;
-  const afilSexo = val('afiliadoSexo');
-  const afilEdad = val('afiliadoEdad');
-  const afilRelacion = val('afiliadoRelacion');
+  const afilSexo = esMismoPaciente ? (afilSexoRaw || normalizarSexoAfiliado(genero)) : afilSexoRaw;
+  const afilEdad = esMismoPaciente ? (afilEdadRaw || edadTx) : afilEdadRaw;
+  const afilRelacion = esMismoPaciente ? (afilRelacionRaw || 'EL O ELLA MISMO') : afilRelacionRaw;
   const jefeServicio = val('jefeServicio');
 
   const condEdad = up(d.condicionEdad || 'A').slice(0, 1);

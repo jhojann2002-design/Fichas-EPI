@@ -471,6 +471,23 @@ await test('Nombres oficiales y correo exacto (Asunto + 24 columnas exactas + te
   assert.ok(correo.tablaHtml.includes('rgb(242,242,242)') && correo.tablaHtml.includes('background-color:#FFFFFF') && correo.tablaHtml.includes('font-size:11px'));
   assert.ok(correo.tablaHtml.includes('width:90px;') && correo.tablaHtml.includes('width:350px;'));
   assert.ok(correo.cuerpoHtml.includes('<br>') && !correo.cuerpoHtml.includes('white-space:pre-line'));
+
+  // Caso titular: afiliado es el mismo paciente -> autocompleta datos y parentesco "EL O ELLA MISMO"
+  const correoTitular = construirCorreoDerivacion({
+    areaSolicita: 'EMERGENCIA',
+    cedula: '1309998887',
+    nombrePaciente: 'PEREZ LOPEZ ANA MARIA',
+    edad: '34',
+    condicionEdad: 'A',
+    sexo: 'F',
+    afiliadoCedula: '1309998887',
+    esDependiente: false
+  });
+  assert.ok(correoTitular.cuerpoTexto.includes('22 Apellidos y Nombres: PEREZ LOPEZ ANA MARIA'));
+  assert.ok(correoTitular.cuerpoTexto.includes('23 Cédula de identidad: 1309998887'));
+  assert.ok(correoTitular.cuerpoTexto.includes('24 Sexo: FEMENINO'));
+  assert.ok(correoTitular.cuerpoTexto.includes('25 Edad: 34 AÑOS'));
+  assert.ok(correoTitular.cuerpoTexto.includes('26 Relación con el paciente: EL O ELLA MISMO'));
 });
 
 await test('PDF real con vendor/pdf-lib.min.js: A4 1/2/3 cédulas, Hoja SSC, rotación /Rotate 90 y WinAnsi', async () => {

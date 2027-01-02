@@ -3896,21 +3896,28 @@
         </button>
       </div>
 
-      <!-- FLUJO ÚNICO AUTOMÁTICO (detecta 1, 2 o 3 cédulas en la misma foto o agrega fotos separadas) -->
+      <!-- FLUJO ADAPTATIVO (1 cédula titular / 2-3 dependiente: juntas en 1 foto o una por una) -->
       <div class="drv-subcard mb-3">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+          <span id="drvCedEsperadasBadge" class="badge rounded-pill px-3 py-2" style="background: rgba(8,145,178,0.12); color: #0891b2; font-size: 0.78rem; font-weight: 700;">1 cédula (Titular)</span>
+          <div id="drvCedModoSwitch" class="drv-segmented" role="group" aria-label="Cómo subir las cédulas" style="display: none;">
+            <button type="button" id="btnDrvModoGrupal" class="drv-seg-btn active" onclick="window.cambiarModoSubidaCedulas('grupal')">Juntas en 1 foto</button>
+            <button type="button" id="btnDrvModoIndiv" class="drv-seg-btn" onclick="window.cambiarModoSubidaCedulas('individual')">Una por una</button>
+          </div>
+        </div>
         <div class="row g-2 mb-3">
           <div class="col-12 col-md-6">
             <label class="drv-dropzone drv-dropzone-sm w-100 h-100 text-center">
               <input type="file" accept="image/*,.png,.jpg,.jpeg,.webp,.heic,.bmp,.PNG,.JPG,.JPEG" class="d-none" onchange="window.seleccionarFotoCedulaGrupal('anversos', this.files?.[0], false); this.value='';">
-              <div class="fw-bold" style="font-size: 0.92rem;">1. Subir ANVERSO(S)</div>
-              <small class="text-muted">1 cédula o 2–3 juntas — detecta cuántas hay automáticamente</small>
+              <div class="fw-bold" style="font-size: 0.92rem;" id="drvCedAnvTitle">1. Subir ANVERSO</div>
+              <small class="text-muted" id="drvCedAnvSub">Solo 1 cédula — recorte automático</small>
             </label>
           </div>
           <div class="col-12 col-md-6">
             <label class="drv-dropzone drv-dropzone-sm w-100 h-100 text-center">
               <input type="file" accept="image/*,.png,.jpg,.jpeg,.webp,.heic,.bmp,.PNG,.JPG,.JPEG" class="d-none" onchange="window.seleccionarFotoCedulaGrupal('reversos', this.files?.[0], false); this.value='';">
-              <div class="fw-bold" style="font-size: 0.92rem;">2. Subir REVERSO(S)</div>
-              <small class="text-muted">1 cédula o 2–3 juntas — empareja automáticamente</small>
+              <div class="fw-bold" style="font-size: 0.92rem;" id="drvCedRevTitle">2. Subir REVERSO</div>
+              <small class="text-muted" id="drvCedRevSub">Solo 1 cédula — recorte automático</small>
             </label>
           </div>
         </div>
