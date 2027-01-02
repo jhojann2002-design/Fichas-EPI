@@ -813,18 +813,27 @@ function base64AFilePdf(base64, filename, mimeType = 'application/pdf') {
 
 function actualizarIndicadorExtensionIess(instalada) {
   const badge = document.getElementById('drvExtIessBadge');
+  const card = document.getElementById('drvIessQuickCard');
+  const installBox = document.getElementById('drvExtInstallBox');
+  const manualWrap = document.getElementById('drvIessManualWrap');
   const details = document.getElementById('drvExtInstallDetails');
+
   if (badge) {
-    if (instalada) {
-      badge.className = 'badge bg-success-subtle text-success-emphasis rounded-pill';
-      badge.textContent = 'Extensión lista';
-    } else {
-      badge.className = 'badge bg-secondary-subtle text-secondary-emphasis rounded-pill';
-      badge.textContent = 'Requiere extensión';
-    }
+    badge.classList.toggle('is-ready', instalada);
+    badge.textContent = instalada ? 'Extensión activa' : 'Sin extensión';
   }
-  if (details) {
-    details.open = !instalada;
+  if (card) {
+    card.classList.toggle('is-ready', instalada);
+  }
+  if (installBox) {
+    installBox.style.display = instalada ? 'none' : 'block';
+  }
+  if (manualWrap) {
+    // Si la extensión ya está instalada, ocultamos el botón manual de ir al portal
+    manualWrap.style.display = instalada ? 'none' : 'block';
+  }
+  if (details && instalada) {
+    details.open = false;
   }
 }
 
@@ -908,6 +917,42 @@ export async function verVistaPreviaCalificacionIess() {
     }
   }
   toast('warning', 'No se pudo generar la vista previa de este PDF.');
+}
+
+export async function copiarUrlChromeExtensions(btnEl) {
+  const url = 'chrome://extensions/';
+  let copiado = false;
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(url);
+      copiado = true;
+    }
+  } catch (_) {}
+  if (!copiado) {
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = url;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      copiado = document.execCommand('copy');
+      document.body.removeChild(ta);
+    } catch (_) {}
+  }
+  if (btnEl) {
+    const orig = btnEl.dataset.origHtml || btnEl.innerHTML;
+    btnEl.dataset.origHtml = orig;
+    btnEl.textContent = '¡Copiado! Pégalo en una pestaña nueva';
+    clearTimeout(btnEl._copyTimer);
+    btnEl._copyTimer = setTimeout(() => { btnEl.innerHTML = orig; }, 2400);
+  }
+  toast(
+    copiado ? 'success' : 'info',
+    copiado ? 'Copiado: chrome://extensions/' : 'Abre chrome://extensions/',
+    'Pégalo en la barra de direcciones de Chrome (por seguridad, Chrome no permite abrirlo directo desde una web).'
+  );
 }
 
 export async function eliminarCalificacionIess() {
@@ -3737,6 +3782,7 @@ if (typeof window !== 'undefined') {
   window.solicitarCertificadoIessExtension = solicitarCertificadoIessExtension;
   window.verVistaPreviaCalificacionIess = verVistaPreviaCalificacionIess;
   window.eliminarCalificacionIess = eliminarCalificacionIess;
+  window.copiarUrlChromeExtensions = copiarUrlChromeExtensions;
   window.procesarTextoCertificadoIess = procesarTextoCertificadoIess;
   window.manejarSubidaCalificacionIess = manejarSubidaCalificacionIess;
   window.cambiarModoSubidaCedulas = cambiarModoSubidaCedulas;

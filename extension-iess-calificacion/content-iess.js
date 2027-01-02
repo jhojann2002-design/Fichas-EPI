@@ -5,7 +5,120 @@
   const DETECTOR = IESS_RESULT_DETECTOR;
 
   const HOST_ID = 'iess-ext-calificacion-host';
+  const PRINT_STYLE_ID = 'iess-ext-print-clean-style';
+  const PRINT_CLASS = 'iess-ext-print-clean';
   const BTN_ACEPTAR_ID = 'formConsulta:btnAceptar';
+
+  function applyCleanPrintMode() {
+    let styleEl = document.getElementById(PRINT_STYLE_ID);
+    if (!styleEl) {
+      styleEl = document.createElement('style');
+      styleEl.id = PRINT_STYLE_ID;
+      styleEl.textContent = `
+        html.${PRINT_CLASS},
+        html.${PRINT_CLASS} body,
+        html.${PRINT_CLASS} body.login-body,
+        html.${PRINT_CLASS} #formConsulta,
+        html.${PRINT_CLASS} #formConsulta .ui-panelgrid,
+        html.${PRINT_CLASS} #formConsulta .ui-panelgrid-content,
+        html.${PRINT_CLASS} #formConsulta .ui-grid-row {
+          background: #ffffff !important;
+          background-color: #ffffff !important;
+          background-image: none !important;
+          margin: 0 !important;
+          padding: 0 !important;
+          height: auto !important;
+          min-height: 0 !important;
+        }
+        html.${PRINT_CLASS} body {
+          width: 740px !important;
+          max-width: 740px !important;
+        }
+        html.${PRINT_CLASS} #formConsulta > .ui-panelgrid > .ui-panelgrid-content > .ui-grid-row > .ui-grid-col-2 {
+          display: none !important;
+        }
+        html.${PRINT_CLASS} #formConsulta > .ui-panelgrid > .ui-panelgrid-content > .ui-grid-row > .ui-grid-col-8 {
+          width: 100% !important;
+          float: none !important;
+          padding: 0 !important;
+        }
+        html.${PRINT_CLASS} #formConsulta .ui-panel {
+          box-shadow: none !important;
+          border: 1px solid #d1d5db !important;
+          min-height: 0 !important;
+          margin: 0 !important;
+        }
+        html.${PRINT_CLASS} #formConsulta .ui-panel-content {
+          padding: 12px 16px !important;
+        }
+        html.${PRINT_CLASS} #formConsulta .ui-panelgrid-cell {
+          padding: 4px 6px !important;
+        }
+        html.${PRINT_CLASS} #formConsulta textarea {
+          overflow: visible !important;
+          resize: none !important;
+        }
+        html.${PRINT_CLASS} #formConsulta\\:generalMessages_container,
+        html.${PRINT_CLASS} #ui-datepicker-div,
+        html.${PRINT_CLASS} #textarea_simulator,
+        html.${PRINT_CLASS} .ui-selectonemenu-panel,
+        html.${PRINT_CLASS} .altcha-overlay-backdrop {
+          display: none !important;
+        }
+        @page {
+          size: A4 portrait;
+          margin: 0.28in;
+        }
+        @media print {
+          html, body, body.login-body {
+            background: #ffffff !important;
+            background-color: #ffffff !important;
+            background-image: none !important;
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+          }
+          #${HOST_ID} {
+            display: none !important;
+          }
+        }
+      `;
+      (document.head || document.documentElement).appendChild(styleEl);
+    }
+
+    document.documentElement.classList.add(PRINT_CLASS);
+
+    // Expande cualquier textarea (ej. Observación / acreditadores largos) para que no se recorte
+    const textareas = document.querySelectorAll('#formConsulta textarea');
+    for (let i = 0; i < textareas.length; i += 1) {
+      const ta = textareas[i];
+      ta.style.height = 'auto';
+      if (ta.scrollHeight > 0) {
+        ta.style.height = `${ta.scrollHeight + 6}px`;
+      }
+    }
+  }
+
+  function removeCleanPrintMode() {
+    document.documentElement.classList.remove(PRINT_CLASS);
+    const styleEl = document.getElementById(PRINT_STYLE_ID);
+    if (styleEl) styleEl.remove();
+  }
+
+  function computeSinglePageA4Scale() {
+    const form = document.getElementById('formConsulta') || document.body;
+    const rect = form.getBoundingClientRect();
+    const contentW = Math.max(rect.width || 0, form.scrollWidth || 0, 1);
+    const contentH = Math.max(rect.height || 0, form.scrollHeight || 0, 1);
+
+    // Área imprimible A4 con márgenes de 0.28 in a 96 dpi (con colchón de seguridad)
+    const printableW = 735;
+    const printableH = 1025;
+    const scaleW = printableW / contentW;
+    const scaleH = printableH / contentH;
+    const raw = Math.min(1, scaleW, scaleH);
+    // Redondeamos hacia abajo a 2 decimales para evitar que 1 px cree una 2da página
+    return Math.max(0.1, Math.min(1, Math.floor(raw * 100) / 100));
+  }
 
   let uiHost = null;
   let statusEl = null;
@@ -303,16 +416,19 @@
     if (msg.type === 'HIDE_FLOATING_UI') {
       setAceptarGuide(false);
       if (uiHost) uiHost.style.display = 'none';
-      // Esperamos dos frames para garantizar que los avisos y la flecha no aparezcan en el PDF
+      applyCleanPrintMode();
+      // Esperamos dos frames para garantizar que el fondo blanco, el ancho y los textareas se pinten
       requestAnimationFrame(() => {
         requestAnimationFrame(() => {
-          sendResponse({ ok: true });
+          const scale = computeSinglePageA4Scale();
+          sendResponse({ ok: true, scale });
         });
       });
       return true;
     }
 
     if (msg.type === 'SHOW_FLOATING_UI') {
+      removeCleanPrintMode();
       if (uiHost) uiHost.style.display = '';
       busy = false;
       if (msg.message) setUiStatus(msg.message, Boolean(msg.isError));

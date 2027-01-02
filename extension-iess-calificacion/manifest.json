@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Calificación IESS - Asistente PDF",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "description": "Abre el portal del IESS en una ventana pequeña, prellena cédula y contingencia, y genera el PDF (A4) cuando el usuario completa la verificación.",
   "permissions": [
     "debugger",

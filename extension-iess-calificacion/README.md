@@ -7,7 +7,7 @@ Esta extensión trabaja con tu página web para:
 4. Generar el PDF en tamaño **A4 con fondos** usando `chrome.debugger` y `Page.printToPDF`.
 5. Devolver el PDF a tu página con el nombre `calificacion_[cedula]_[fecha].pdf` y cerrar la ventana.
 
-> **Estado actual (v0.2.2):** configurada para `http://127.0.0.1:8765/` y `https://jhojann2002-design.github.io/Fichas-EPI/`, llena fecha + contingencia + cédula (sin dejar el foco atrapado en la cédula), muestra una flecha guía hacia **Aceptar**, y genera el PDF A4 automáticamente al detectar `CON COBERTURA IESS` o `SIN COBERTURA IESS`.
+> **Estado actual (v0.2.3):** configurada para `http://127.0.0.1:8765/` y `https://jhojann2002-design.github.io/Fichas-EPI/`, llena fecha + contingencia + cédula (sin dejar el foco atrapado en la cédula), muestra una flecha guía hacia **Aceptar**, elimina el fondo gris al imprimir y ajusta automáticamente la escala para guardar **todo en 1 sola hoja A4** (incluso certificados largos de dependientes).
 
 ---
 

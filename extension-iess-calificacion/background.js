@@ -604,8 +604,11 @@ async function generatePdfAndFinish(session) {
   let attached = false;
 
   try {
-    // Oculta el botón flotante antes de capturar el PDF A4
-    await sendTabMessageSafe(tabId, { type: 'HIDE_FLOATING_UI' });
+    // Oculta la UI flotante, limpia el fondo gris, expande el certificado y calcula
+    // la escala exacta para que SIEMPRE entre completo en 1 sola hoja A4.
+    const printPrep = await sendTabMessageSafe(tabId, { type: 'HIDE_FLOATING_UI' });
+    const rawScale = printPrep && typeof printPrep.scale === 'number' ? printPrep.scale : 1;
+    const scale = Math.max(0.1, Math.min(1, rawScale));
 
     await chrome.debugger.attach(debuggee, '1.3');
     attached = true;
@@ -614,10 +617,12 @@ async function generatePdfAndFinish(session) {
       printBackground: true,
       paperWidth: 8.27,   // A4: 210 mm
       paperHeight: 11.69, // A4: 297 mm
-      marginTop: 0.4,
-      marginBottom: 0.4,
-      marginLeft: 0.4,
-      marginRight: 0.4,
+      marginTop: 0.28,
+      marginBottom: 0.28,
+      marginLeft: 0.28,
+      marginRight: 0.28,
+      scale,
+      pageRanges: '1',
       preferCSSPageSize: false
     });
 
@@ -652,6 +657,7 @@ async function generatePdfAndFinish(session) {
   } catch (_) {
     session.generatingPdf = false;
     const message = 'No se pudo generar el PDF (verifica que DevTools no esté abierto en esta ventana).';
+    sendTabMessageSafe(tabId, { type: 'SHOW_FLOATING_UI', message, isError: true });
     notifyOrigin(session, {
       type: 'IESS_CERT_ERROR',
       code: 'ERROR_PDF',

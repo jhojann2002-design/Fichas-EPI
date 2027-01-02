@@ -3683,6 +3683,193 @@ body.modo-captura-movil .app-container {
   box-shadow: 0 8px 22px rgba(10, 132, 255, 0.38);
 }
 
+/* Paso 2B: Tarjeta rápida IESS sobria y adaptativa */
+.drv-ext-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  border: 1px solid var(--apple-border);
+  background: var(--apple-card);
+  color: var(--apple-text-muted);
+  white-space: nowrap;
+}
+
+.drv-ext-pill::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #f59e0b;
+  flex-shrink: 0;
+}
+
+.drv-ext-pill.is-ready {
+  background: rgba(22, 163, 74, 0.1);
+  border-color: rgba(22, 163, 74, 0.3);
+  color: #15803d;
+}
+
+[data-theme="dark"] .drv-ext-pill.is-ready {
+  color: #4ade80;
+}
+
+.drv-ext-pill.is-ready::before {
+  background: #16a34a;
+}
+
+.drv-iess-quick-card {
+  padding: 14px;
+  border-radius: 14px;
+  background: var(--apple-card);
+  border: 1px solid var(--apple-border);
+  border-left: 3.5px solid #0891b2;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.drv-iess-quick-card.is-ready {
+  border-left-color: #16a34a;
+}
+
+.drv-iess-quick-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.drv-iess-quick-title {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--apple-text);
+  letter-spacing: 0.01em;
+}
+
+.drv-ext-install-bar {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(8, 145, 178, 0.06);
+  border: 1px solid rgba(8, 145, 178, 0.22);
+}
+
+.drv-ext-install-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.drv-ext-dl-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 600;
+  text-decoration: none;
+  background: #0891b2;
+  color: #ffffff !important;
+  transition: filter 0.15s ease, transform 0.1s ease;
+}
+
+.drv-ext-dl-btn:hover {
+  filter: brightness(1.08);
+  transform: translateY(-1px);
+}
+
+.drv-ext-steps summary {
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: #0891b2;
+  cursor: pointer;
+  margin-top: 6px;
+  user-select: none;
+}
+
+[data-theme="dark"] .drv-ext-steps summary {
+  color: #22d3ee;
+}
+
+.drv-ext-steps ol {
+  margin: 6px 0 0;
+  padding-left: 18px;
+  font-size: 0.77rem;
+  line-height: 1.55;
+  color: var(--apple-text);
+}
+
+.drv-chip-copy {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(8, 145, 178, 0.35);
+  background: var(--apple-card);
+  color: #0891b2;
+  font-size: 0.73rem;
+  font-weight: 600;
+  cursor: pointer;
+  vertical-align: baseline;
+}
+
+[data-theme="dark"] .drv-chip-copy {
+  color: #22d3ee;
+}
+
+.drv-dropzone-compact {
+  flex-direction: row;
+  justify-content: flex-start;
+  text-align: left;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border-width: 1.5px;
+}
+
+.drv-dropzone-compact .drv-dropzone-icon {
+  width: 34px;
+  height: 34px;
+  margin-bottom: 0;
+  flex-shrink: 0;
+}
+
+.drv-iess-status-line {
+  margin-top: 8px;
+  font-size: 0.77rem;
+  line-height: 1.35;
+  font-weight: 500;
+}
+
+.drv-iess-divider {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 0 8px;
+  font-size: 0.71rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--apple-text-muted);
+}
+
+.drv-iess-divider::before,
+.drv-iess-divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--apple-border);
+}
+
 .drv-btn-iess-icon {
   width: 38px;
   height: 38px;

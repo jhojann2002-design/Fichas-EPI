@@ -3720,8 +3720,8 @@
           <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><path d="m9 15 2 2 4-4"></path></svg>
         </div>
         <div class="flex-grow-1">
-          <h5 class="fw-bold mb-0 drv-title">Paso 2 · Form. 053 digital y Calificación IESS</h5>
-          <small class="text-muted">Sube el PDF digital del 053 (directo del HCAM/HGP) y carga tu calificación IESS para generar el checklist exacto.</small>
+          <h5 class="fw-bold mb-0 drv-title">Paso 2 · Form. 053 y Calificación IESS</h5>
+          <small class="text-muted">Sube el 053 digital y carga la calificación IESS.</small>
         </div>
       </div>
 
@@ -3730,17 +3730,19 @@
       <div class="row g-3 mb-3">
         <!-- 2A: 053 digital -->
         <div class="col-12 col-lg-5">
-          <div class="drv-subcard h-100">
-            <div class="drv-section-title mb-2">A. PDF digital del Form. 053</div>
-            <label class="drv-dropzone w-100 mb-2" data-drv-drop="053">
+          <div class="drv-subcard h-100 d-flex flex-column">
+            <div class="d-flex align-items-center justify-content-between gap-2 mb-2">
+              <div class="drv-section-title">A. Form. 053 digital</div>
+              <span class="badge rounded-pill" style="background: rgba(8,145,178,0.12); color: #0891b2; font-size: 0.7rem;">PDF</span>
+            </div>
+            <label class="drv-dropzone w-100 flex-grow-1" data-drv-drop="053">
               <input type="file" accept="application/pdf" class="d-none" onchange="window.manejarSubida053Digital(this.files?.[0]); this.value='';">
               <div class="drv-dropzone-icon">
-                <svg xmlns="http://www.w3.org/2000/svg" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
+                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
               </div>
-              <div class="fw-semibold" style="font-size: 0.9rem;">Arrastra o selecciona el PDF 053</div>
-              <small class="text-muted">Solo versión digital del HCAM / HGP (no escaneado)</small>
+              <div class="fw-semibold" style="font-size: 0.9rem;">Arrastra o elige el PDF 053</div>
+              <small class="text-muted">Digital del HCAM / HGP</small>
             </label>
-            <small class="text-muted d-block">Completa especialidad, motivo, código CPT genérico y fecha/hora 053 sin pisar tu Epicrisis.</small>
             <div id="drvResumen053"></div>
           </div>
         </div>
@@ -3748,12 +3750,15 @@
         <!-- 2B: Calificación IESS -->
         <div class="col-12 col-lg-7">
           <div class="drv-subcard h-100">
-            <div class="drv-section-title mb-2">B. Calificación de Atención IESS</div>
-            <!-- Opción rápida con extensión de Chrome -->
-            <div class="p-2 p-md-3 rounded-3 mb-2" style="background: var(--apple-bg, #f5f5f7); border: 1px solid var(--apple-border, #e5e5ea);">
-              <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
-                <div class="fw-bold" style="font-size: 0.85rem;">Opción rápida (con extensión de Chrome)</div>
-                <span id="drvExtIessBadge" class="badge bg-secondary-subtle text-secondary-emphasis rounded-pill" style="font-size: 0.7rem;">Requiere extensión</span>
+            <div class="d-flex align-items-center justify-content-between gap-2 mb-2">
+              <div class="drv-section-title">B. Calificación IESS</div>
+              <span id="drvExtIessBadge" class="drv-ext-pill">Sin extensión</span>
+            </div>
+
+            <!-- Forma rápida (con extensión de Chrome) -->
+            <div id="drvIessQuickCard" class="drv-iess-quick-card mb-2">
+              <div class="drv-iess-quick-head">
+                <span class="drv-iess-quick-title">Rápido · Requiere extensión</span>
               </div>
               <div class="row g-2 align-items-end">
                 <div class="col-12 col-sm-5">
@@ -3774,45 +3779,55 @@
                   </button>
                 </div>
               </div>
-              <div id="drvIessExtEstado" class="small mt-2" style="display: none;"></div>
-              <details id="drvExtInstallDetails" class="mt-2 pt-2" style="border-top: 1px dashed var(--apple-border, #d2d2d7);">
-                <summary class="small fw-semibold" style="cursor: pointer; color: #0071e3;">¿No tienes la extensión? Descárgala e instálala</summary>
-                <div class="mt-2 small" style="line-height: 1.45;">
-                  <div class="mb-2">
-                    <a href="./extension-iess-calificacion.zip" download="extension-iess-calificacion.zip" class="btn btn-sm btn-outline-primary rounded-pill px-3 fw-semibold">
-                      Descargar extensión (.zip)
-                    </a>
-                  </div>
-                  <ol class="mb-1 ps-3">
-                    <li>Descarga el archivo <code>.zip</code> y descomprímelo en una carpeta fija.</li>
-                    <li>En Google Chrome abre <code>chrome://extensions/</code>.</li>
-                    <li>Activa <strong>Modo de desarrollador</strong> (arriba a la derecha).</li>
-                    <li>Pulsa <strong>Cargar descomprimida</strong>, elige la carpeta <code>extension-iess-calificacion</code> y recarga esta página.</li>
-                  </ol>
-                  <div class="text-muted" style="font-size: 0.74rem;">Si no deseas instalarla, usa directamente la opción manual de abajo.</div>
+              <div id="drvIessExtEstado" class="drv-iess-status-line" style="display: none;"></div>
+
+              <!-- Solo visible cuando la extensión NO está instalada -->
+              <div id="drvExtInstallBox" class="drv-ext-install-bar">
+                <div class="drv-ext-install-row">
+                  <span class="small fw-semibold" style="font-size: 0.78rem;">Instala la extensión para automatizarlo</span>
+                  <a href="./extension-iess-calificacion.zip" download="extension-iess-calificacion.zip" class="drv-ext-dl-btn">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+                    Descargar .zip
+                  </a>
                 </div>
-              </details>
+                <details id="drvExtInstallDetails" class="drv-ext-steps">
+                  <summary>Ver pasos de instalación (1 min)</summary>
+                  <ol>
+                    <li>Descomprime el <code>.zip</code> en una carpeta fija.</li>
+                    <li>Abre <button type="button" class="drv-chip-copy" onclick="window.copiarUrlChromeExtensions(this)" title="Copiar chrome://extensions/"><code>chrome://extensions/</code> · Copiar</button> en Chrome.</li>
+                    <li>Activa <strong>Modo de desarrollador</strong>.</li>
+                    <li><strong>Cargar descomprimida</strong> → elige la carpeta y recarga.</li>
+                  </ol>
+                </details>
+              </div>
             </div>
 
-            <div class="text-muted small fw-semibold mb-1" style="font-size: 0.78rem;">Opción manual (sin extensión): solo abre el sitio y pega la cédula</div>
-            <button type="button" class="drv-btn-iess-hero w-100 mb-2" onclick="window.abrirPortalIessConCedula()">
-              <div class="drv-btn-iess-icon" aria-hidden="true">
-                <svg xmlns="http://www.w3.org/2000/svg" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>
-              </div>
-              <div class="text-start flex-grow-1" style="min-width: 0;">
-                <div class="fw-bold" style="font-size: 0.92rem; line-height: 1.2;">Abrir portal IESS · Copia la cédula automáticamente</div>
-                <div style="font-size: 0.74rem; opacity: 0.9;">Pega (Ctrl+V) la cédula en el portal y sube el PDF o imagen aquí abajo</div>
-              </div>
-              <span class="drv-iess-pill-copy flex-shrink-0">COPIA C.I.</span>
-            </button>
-            <label class="drv-dropzone w-100 mb-2" data-drv-drop="iess">
+            <!-- Opción manual: se oculta automáticamente si la extensión está instalada -->
+            <div id="drvIessManualWrap">
+              <div class="drv-iess-divider">o sin extensión</div>
+              <button type="button" class="drv-btn-iess-hero w-100 mb-2 py-2" onclick="window.abrirPortalIessConCedula()">
+                <div class="drv-btn-iess-icon" aria-hidden="true">
+                  <svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>
+                </div>
+                <div class="text-start flex-grow-1" style="min-width: 0;">
+                  <div class="fw-bold" style="font-size: 0.86rem; line-height: 1.2;">Abrir portal IESS · Copia C.I.</div>
+                </div>
+                <span class="drv-iess-pill-copy flex-shrink-0">COPIA C.I.</span>
+              </button>
+            </div>
+
+            <!-- Subida compacta de respaldo -->
+            <label class="drv-dropzone drv-dropzone-compact w-100 mb-2" data-drv-drop="iess">
               <input type="file" accept="application/pdf,.pdf,image/*,.png,.jpg,.jpeg,.webp,.heic,.bmp,.PNG,.JPG,.JPEG" class="d-none" onchange="window.manejarSubidaCalificacionIess(this.files?.[0]); this.value='';">
               <div class="drv-dropzone-icon">
-                <svg xmlns="http://www.w3.org/2000/svg" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
+                <svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
               </div>
-              <div class="fw-semibold" style="font-size: 0.9rem;">Arrastra o selecciona el PDF o imagen de Calificación IESS</div>
-              <small class="text-muted">PDF generado con Ctrl+P o captura de pantalla del certificado</small>
+              <div style="min-width: 0;">
+                <div class="fw-semibold" style="font-size: 0.83rem; line-height: 1.2;">Subir PDF o imagen manualmente</div>
+                <small class="text-muted" style="font-size: 0.72rem;">O arrastra el archivo aquí</small>
+              </div>
             </label>
+
             <input type="hidden" id="drv_iess_texto">
             <div class="d-flex flex-wrap align-items-center gap-3 mt-1">
               <div class="form-check form-switch mb-0">
